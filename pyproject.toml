@@ -1,6 +1,6 @@
 [project]
 name = "cyberdrop-dl-patched"
-version = "10.17.1"
+version = "10.17.2"
 authors = [{name = "Jacob B", email = "admin@script-ware.net"}]
 classifiers = [
     "Development Status :: 5 - Production/Stable",
@@ -232,6 +232,7 @@ spaces_indent_inline_array = 4
 
 [tool.uv]
 default-groups = "all"
+exclude-newer = "7 days"
 required-version = ">=0.13.5"
 
 [tool.uv.build-backend]
