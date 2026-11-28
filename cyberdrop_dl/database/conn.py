@@ -123,9 +123,8 @@ def _log_query(query: str, name: str | None = None) -> None:
     query = query.strip()
     if query.count("\n") > 1:
         query = "\n" + query
-    if name:
-        name = f"[{name}]"
 
+    name = f"[{name}]" if name else ""
     logger.debug("[SQL]%s executing: %s", name, query)
 
 

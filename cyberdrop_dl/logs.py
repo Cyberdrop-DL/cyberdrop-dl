@@ -132,7 +132,7 @@ class CDLFormater(logging.Formatter):
     _CDL_FORMAT: ClassVar[logging.PercentStyle] = logging.PercentStyle("%(message)s")
 
     def formatMessage(self, record: logging.LogRecord) -> str:  # noqa: N802
-        if record.name.startswith("cyberdrop_dl"):
+        if record.name.startswith("cyberdrop_dl") or record.name == "__main__":
             content = self._CDL_FORMAT.format(record)
 
         else:
