@@ -132,7 +132,7 @@ async def _seed_duplicates(manager: Manager, base_dir: Path, *names: str) -> tup
         file = base_dir / name
         file.parent.mkdir(parents=True, exist_ok=True)
         _ = file.write_text("same content", encoding="utf8")
-        await manager.database.hash.insert_or_update_hash_db(_HASH, "xxh128", file, None, None)
+        await manager.database.hash.insert_file_and_hash(_HASH, "xxh128", file, None, None)
         files.append(file)
 
     return files, {_HASH: {files[0].stat().st_size: set(files)}}
