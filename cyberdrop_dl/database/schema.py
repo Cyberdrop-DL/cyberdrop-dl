@@ -77,18 +77,11 @@ class SchemaTable(Table, name="schema_version"):
             await db_conn.commit()
 
     def check_version(self) -> None:
-        error = None
-        if self.info.version is None:
-            error = f"Database has no schema information. Minimum required version: {REQUIRED_VERSION}"
-
-        elif self.info.version < REQUIRED_VERSION:
-            error = f"Incompatible database version detected. Current: {self.info.version!s} - Required: {REQUIRED_VERSION!s}"
-
-        if error:
-            exc = DatabaseError(error)
-            exc.add_note("Run 'cyberdrop-dl database transfer' to upgrade the database to a new version")
+        try:
+            check(self.info)
+        except DatabaseError as exc:
             exc.add_note(f"Full command: 'cyberdrop-dl database transfer '{self.db.path}'")
-            raise exc
+            raise
 
     async def update(self, version: Version = CURRENT_VERSION) -> None:
         if self.info.version == version:
@@ -102,6 +95,20 @@ class SchemaTable(Table, name="schema_version"):
         self.info.version = version
         if self.log_updates:
             logger.info(f"Updated database schema to {version!s}")
+
+
+def check(schema: Schema) -> None:
+    if schema.version is None:
+        error = f"Database has no schema information. Minimum required version: {REQUIRED_VERSION}"
+
+    elif schema.version < REQUIRED_VERSION:
+        error = f"Incompatible database version detected. Current: {schema.version!s} - Required: {REQUIRED_VERSION!s}"
+    else:
+        return
+
+    exc = DatabaseError(error)
+    exc.add_note("Run 'cyberdrop-dl database transfer' to upgrade the database to a new version")
+    raise exc
 
 
 @make_conn_aware

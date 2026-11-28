@@ -168,11 +168,11 @@ class Hasher:
     ) -> str | None:
         """Generates hash of a file."""
 
-        hash_value = await self.database.hash.get_file_hash_exists(file, hash_type)
+        hash_value = await self.database.hash.get_hash(file, hash_type)
         try:
             if not hash_value:
                 hash_value = await self.hash_file(file, hash_type)
-                await self.database.hash.insert_or_update_hash_db(
+                await self.database.hash.insert_file_and_hash(
                     hash_value,
                     hash_type,
                     file,
@@ -182,7 +182,7 @@ class Hasher:
                 self.tui.add_completed(hash_type)
             else:
                 self.tui.stats.prev_hashed += 1
-                await self.database.hash.insert_or_update_hash_db(
+                await self.database.hash.insert_file_and_hash(
                     hash_value,
                     hash_type,
                     file,

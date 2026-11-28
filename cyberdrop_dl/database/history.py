@@ -113,48 +113,51 @@ class HistoryTable(Table, name="media"):
         async with self.db.reader() as db_conn:
             return await db_conn.execute_and_check(query, params)
 
-    async def insert_incompleted(self, domain: str, media_item: MediaItem) -> None:
+    async def _update_no_crawler(self, media_item: MediaItem):
         url_path = media_item.db_path
-        download_filename = media_item.download_filename or ""
+        sql = "UPDATE media SET domain = ?, album_id = ? WHERE domain = 'no_crawler' and url_path = ? and referer = ?"
 
         async with self.db.writer() as db_conn, aio.closing(await db_conn.cursor()) as cursor:
-            query = (
-                "UPDATE media SET domain = ?, album_id = ? WHERE domain = 'no_crawler' and url_path = ? and referer = ?"
-            )
             try:
-                await cursor.execute(query, (domain, media_item.album_id, url_path, str(media_item.referer)))
+                await cursor.execute(sql, (media_item.domain, media_item.album_id, url_path, str(media_item.referer)))
             except IntegrityError:
                 delete_query = "DELETE FROM media WHERE domain = 'no_crawler' and url_path = ?"
                 await cursor.execute(delete_query, (url_path,))
 
-            insert_query = """
-            INSERT OR IGNORE INTO media (
+    async def insert_incompleted(self, domain: str, media_item: MediaItem) -> None:
+        sql = """
+        INSERT INTO media (
             domain, url_path, referer, album_id,
             download_path, download_filename,
             original_filename, completed, created_at
-            )
-            VALUES
-            (
-                ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP
+        )
+        VALUES (
+            :domain, :url_path, :referer, :album_id,
+            :download_path, :download_filename,
+            :original_filename, :completed, CURRENT_TIMESTAMP
+        )
+        ON CONFLICT(domain, url_path, original_filename)
+        DO UPDATE SET
+            download_filename = COALESCE(
+                NULLIF(:download_filename, ''),
+                media.download_filename
             );
-            """
-
+        """
+        async with self.db.writer() as db_conn, aio.closing(await db_conn.cursor()) as cursor:
+            await self._update_no_crawler(media_item)
             await cursor.execute(
-                insert_query,
-                (
-                    domain,
-                    url_path,
-                    str(media_item.referer),
-                    media_item.album_id,
-                    str(media_item.download_folder),
-                    download_filename,
-                    media_item.original_filename,
-                    0,
-                ),
+                sql,
+                {
+                    "domain": domain,
+                    "url_path": media_item.db_path,
+                    "referer": str(media_item.referer),
+                    "album_id": media_item.album_id,
+                    "download_path": str(media_item.download_folder),
+                    "download_filename": media_item.download_filename,
+                    "original_filename": media_item.original_filename,
+                    "completed": 0,
+                },
             )
-            if download_filename:
-                query = "UPDATE media SET download_filename = ? WHERE domain = ? and url_path = ?"
-                await cursor.execute(query, (download_filename, domain, url_path))
             await db_conn.commit()
 
     async def mark_complete(self, domain: str, media_item: MediaItem) -> None:
