@@ -283,7 +283,7 @@ def _log_scrape_error(self: _HasManager, error: _AppError, item: ScrapeItem | ya
 
 def _log_dl_error(self: Downloader, error: _AppError, item: MediaItem) -> None:
     logger.error(
-        "%s Failed: %s (%s) \n -> Referer: %",
+        "%s Failed: %s (%s) \n -> Referer: %s",
         self.log_prefix,
         item.url,
         error.app.msg,
