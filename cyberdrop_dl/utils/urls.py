@@ -1,9 +1,9 @@
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, cast, overload
+from typing import TYPE_CHECKING, overload
 
 import yarl
-from typing_extensions import TypeIs
+from typing_extensions import TypeIs, deprecated
 
 from cyberdrop_dl.utils import Deduper, is_blob_or_svg
 
@@ -13,6 +13,8 @@ if TYPE_CHECKING:
     from cyberdrop_dl.url_objects import AbsoluteHttpURL
 
 __tracebackhide__ = True
+
+type StringContainer = set[str] | list[str] | tuple[str, ...]
 
 
 def fix_query_params_encoding(link: str) -> str:
@@ -109,8 +111,9 @@ def _is_absolute_http_url(url: yarl.URL) -> TypeIs[AbsoluteHttpURL]:
     return url.absolute and url.scheme in {"http", "https"}
 
 
+@deprecated("use filter_query")
 def remove_query_params[T: yarl.URL](url: T, keep: tuple[str, ...]) -> T:
-    return cast("T", url.with_query([(name, value) for name, value in url.query.items() if name in keep] or None))
+    return filter_query(url, keep=keep)
 
 
 def is_ip_address(address: str) -> bool:
@@ -141,6 +144,43 @@ def sort_query[T: yarl.URL](item: Mapping[str, str] | T) -> list[tuple[str, str]
         return item.with_query(sort_query(item.query))
 
     return sorted(item.items())
+
+
+@overload
+def filter_query(
+    item: Mapping[str, str], keep: StringContainer = (), *, remove: StringContainer = ()
+) -> list[tuple[str, str]]: ...
+
+
+@overload
+def filter_query[T: yarl.URL](item: T, keep: StringContainer = (), *, remove: StringContainer = ()) -> T: ...
+
+
+def filter_query[T: yarl.URL](
+    item: Mapping[str, str] | T, keep: StringContainer = (), *, remove: StringContainer = ()
+) -> list[tuple[str, str]] | T:
+    """Remove keys by name
+
+    if `remove` is supplied, remove any key with a matching name
+    if `keep` is supplied, remove any key not with a matching name
+    """
+    if is_url(item):
+        return item.with_query(filter_query(item.query, keep))
+
+    assert keep or remove, "You should provide keep or remove options"
+    assert not (keep and remove), "You should provide keep or remove, but not both"
+
+    if keep:
+
+        def should_keep(val: object) -> bool:
+            return val in keep
+
+    else:
+
+        def should_keep(val: object) -> bool:
+            return val not in remove
+
+    return [(name, value) for name, value in item.items() if should_keep(name)]
 
 
 def path_qs(url: yarl.URL) -> str:

@@ -18,10 +18,11 @@ from cyberdrop_dl.models.types import AwareDatetime  # noqa: TC001
 from cyberdrop_dl.url_objects import AbsoluteHttpURL
 from cyberdrop_dl.utils import unique
 from cyberdrop_dl.utils.errors import error_handling_wrapper
+from cyberdrop_dl.utils.urls import filter_query
 
 if TYPE_CHECKING:
     import logging
-    from collections.abc import Generator
+    from collections.abc import AsyncGenerator, Generator, Mapping
 
     from cyberdrop_dl.config.crawlers import KemonoConfig
     from cyberdrop_dl.crawlers.crawler import SupportedDomains, SupportedPaths
@@ -102,6 +103,15 @@ class OnlyHavenAPI(KemonoAPI[UserPostModel]):
         post.setdefault("service", service)
         return self.__post__.model_validate(post)
 
+    async def dms(self, service: str, creator_id: str, query: Mapping[str, str] | None = None) -> AsyncGenerator[str]:
+        url = self.ENTRYPOINT / service / "user" / creator_id / "dms"
+        if query:
+            url = url.update_query(filter_query(query, self.VALID_QUERY_PARAMS))
+
+        async for dms in self.pager(url, key="dms"):
+            for dm in dms:
+                yield dm["id"]
+
 
 class OnlyHavenCrawler(KemonoBaseCrawler[OnlyHavenAPI]):
     SUPPORTED_DOMAINS: ClassVar[SupportedDomains] = ("cum.st",)
@@ -111,7 +121,8 @@ class OnlyHavenCrawler(KemonoBaseCrawler[OnlyHavenAPI]):
     SUPPORTED_PATHS: ClassVar[SupportedPaths] = {
         "Post": "/creators/<service>/<user_id>/post/<post_id>",
         "DM": "/creators/<service>/<user_id>/dm/<dm_id>",
-        "Creator": "/creators/<service>/<user_id>",
+        "Creator posts": "/creators/<service>/<user_id>",
+        "Creator DMs": "/creators/<service>/<user_id>?tab=dms",
         "Post Search": "/search?q=...",
     }
     DEFAULT_POST_TITLE_FORMAT: ClassVar[str] = "{date} - {id}"
@@ -125,14 +136,18 @@ class OnlyHavenCrawler(KemonoBaseCrawler[OnlyHavenAPI]):
         return self.config.crawlers.only_haven
 
     async def fetch(self, scrape_item: ScrapeItem) -> None:
-        match scrape_item.url.parts[1:]:
+        url = scrape_item.url
+        match url.parts[1:]:
             case ["creators", service, creator_id, "post", post_id]:
                 await self.post(scrape_item, service, creator_id, post_id)
             case ["creators", service, creator_id, "dm", dm_id]:
                 await self.dm(scrape_item, service, creator_id, dm_id)
             case ["creators", service, creator_id]:
-                await self.creator(scrape_item, service, creator_id)
-            case ["posts"] if search_query := scrape_item.url.query.get("q"):
+                if url.query.get("tab") == "dms":
+                    await self.creator_dms(scrape_item, service, creator_id)
+                else:
+                    await self.creator(scrape_item, service, creator_id)
+            case ["posts"] if search_query := url.query.get("q"):
                 await self.search(scrape_item, search_query)
             case _:
                 raise ValueError
@@ -141,6 +156,15 @@ class OnlyHavenCrawler(KemonoBaseCrawler[OnlyHavenAPI]):
     async def dm(self, scrape_item: ScrapeItem, service: str, creator_id: str, dm_id: str) -> None:
         post = await self.api.dm(service, creator_id, dm_id)
         await self._user_post(scrape_item, post)  # pyright: ignore[reportArgumentType]
+
+    @error_handling_wrapper
+    async def creator_dms(self, scrape_item: ScrapeItem, service: str, creator_id: str) -> None:
+        scrape_item.setup_as_profile("")
+        sleep = aio.periodic_sleep(10)
+        base_url = self.PRIMARY_URL / "creators" / service / creator_id / "dm"
+        async for dm_id in self.api.dms(service, creator_id, scrape_item.url.query):
+            self.create_task(self.run(scrape_item.create_child(base_url / dm_id)))
+            await sleep()
 
     @error_handling_wrapper
     async def _direct_file(self, scrape_item: ScrapeItem, url: AbsoluteHttpURL | None = None) -> None:
