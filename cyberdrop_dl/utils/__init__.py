@@ -5,7 +5,7 @@ import logging
 import operator
 import sys
 from collections.abc import Mapping
-from typing import TYPE_CHECKING, Any, Self, cast, overload
+from typing import TYPE_CHECKING, Any, Self, cast, final, overload
 
 from cyberdrop_dl.constants import MISSING
 from cyberdrop_dl.exceptions import ScrapeError
@@ -189,10 +189,64 @@ def strict_variadic(value: Any) -> tuple[Any, ...] | list[Any]:
     return (value,)
 
 
+@final
+class _NestedItemGetter:
+    def __init__(self, keys: tuple[str | int, ...]) -> None:
+        assert keys
+        self.keys: tuple[str | int, ...] = keys
+
+    def __call__(self, obj: Any) -> Any:
+        path: list[str | int] = []
+        for key in self.keys:
+            path.append(key)
+            try:
+                obj = obj[key]
+            except (KeyError, TypeError):
+                raise KeyError(str(path)) from None
+
+        return obj
+
+    def __repr__(self) -> str:
+        return f"{type(self).__name__}({', '.join(map(repr, self.keys))})"
+
+
+@final
+class _NestedItemSetter:
+    def __init__(self, keys: tuple[str | int, ...]) -> None:
+        assert keys
+        self.keys = keys
+        self._lead_keys = keys[:-1]
+        self._tail = keys[-1]
+
+    __repr__ = _NestedItemGetter.__repr__
+
+    def __call__(self, obj: Any, value: object) -> None:
+        for key in self._lead_keys:
+            try:
+                obj = obj[key]
+            except KeyError:
+                obj[key] = {}
+                obj = obj[key]
+
+        obj[self._tail] = value
+
+
+def nested_itemgetter(key: str | int, *keys: str | int) -> _NestedItemGetter:
+    return _NestedItemGetter((key, *keys))
+
+
+def nested_itemsetter(key: str | int, *keys: str | int) -> _NestedItemSetter:
+    return _NestedItemSetter((key, *keys))
+
+
+def identity[T](obj: T) -> T:
+    return obj
+
+
 class Deduper[R]:
     def __init__(self, get_key: Callable[[Any], R] | None = None) -> None:
         self.seen: set[R] = set()
-        self.get_key: Callable[[Any], R] = get_key if get_key is not None else lambda x: x
+        self.get_key: Callable[[Any], R] = get_key if get_key is not None else identity
 
     def __contains__(self, obj: Any) -> bool:
         lookup = self.get_key(obj)
