@@ -47,19 +47,19 @@ _HASHERS: Final = {
     HashAlgo.XXH128: xxhash.xxh128,
     HashAlgo.SHA256: hashlib.sha256,
 }
-_CHUNK_SIZE: Final = 1024 * 1024  # 1MB
+_1MB: Final = 1024 * 1024
 _CONCURRENCY: Final = 4
 
 
 def _compute_hash(file: Path, algorithm: HashAlgo | HashAlgoLiteral, shutdown: threading.Event | None = None) -> str:
     hasher = _HASHERS[HashAlgo(algorithm)]()
     with file.open("rb") as fp:
-        buffer = bytearray(_CHUNK_SIZE)
-        mem_view = memoryview(buffer)
-        while size := fp.readinto(buffer):
-            if shutdown and shutdown.is_set():
-                raise RuntimeError("Hasher shutting down")
-            hasher.update(mem_view[:size])
+        buffer = bytearray(_1MB)
+        with memoryview(buffer) as mem_view:
+            while size := fp.readinto(buffer):
+                if shutdown and shutdown.is_set():
+                    raise RuntimeError("Hasher shutting down")
+                hasher.update(mem_view[:size])
 
     return hasher.hexdigest()
 
@@ -72,7 +72,7 @@ async def hash_directory(hasher: Hasher) -> HashingStats:
         with hasher.tui():
             async with asyncio.TaskGroup() as tg:
                 async for file in aio.rglob(hasher.path, "*"):
-                    _ = tg.create_task(hasher.update_db_and_retrive_hash(file))
+                    _ = tg.create_task(hasher.compute_hashes(file))
 
     return hasher.stats
 
@@ -121,7 +121,7 @@ class Hasher:
             self._shutdown,
         )
 
-    async def update_db_and_retrive_hash(
+    async def compute_hashes(
         self,
         file: Path | str,
         original_filename: str | None = None,
@@ -138,28 +138,24 @@ class Hasher:
         except IsADirectoryError:
             return None
 
+        async def compute(hash_type: HashAlgoLiteral) -> str | None:
+            try:
+                return await self._compute_hash(file, original_filename, referer, hash_type)
+            except Exception:
+                logger.exception("Error computing %s hash of '%s'", hash_type, file)
+
         async with self._sem:
             with self.tui.new_file(file):
                 async with asyncio.TaskGroup() as tg:
                     logger.info("Computing hashes of '%s'", file)
-                    task_map = {
-                        algo: tg.create_task(
-                            self._update_db_and_retrive_hash(
-                                file,
-                                original_filename,
-                                referer,
-                                algo.value,
-                            )
-                        )
-                        for algo in self.hashes
-                    }
+                    task_map = {algo: tg.create_task(compute(algo.value)) for algo in self.hashes}
 
             hashes = {algo: result for algo, task in task_map.items() if (result := task.result()) is not None}
             logger.debug("Hashes of '%s'\n%s", file, hashes)
 
         return hashes.get(HashAlgo.XXH128)
 
-    async def _update_db_and_retrive_hash(
+    async def _compute_hash(
         self,
         file: Path,
         original_filename: str | None,
@@ -168,31 +164,29 @@ class Hasher:
     ) -> str | None:
         """Generates hash of a file."""
 
-        hash_value = await self.database.hash.get_hash(file, hash_type)
-        try:
-            if not hash_value:
-                hash_value = await self.hash_file(file, hash_type)
-                await self.database.hash.insert_file_and_hash(
-                    hash_value,
-                    hash_type,
-                    file,
-                    original_filename,
-                    referer,
-                )
-                self.tui.add_completed(hash_type)
-            else:
+        stat = await aio.stat(file)
+        modtime = int(stat.st_mtime)
+        size = stat.st_size
+        hash_match = await self.database.hash.get(file, hash_type)
+        if hash_match:
+            # TODO: should we invalidate by modtime?
+            if hash_match.size == size:
                 self.tui.stats.prev_hashed += 1
-                await self.database.hash.insert_file_and_hash(
-                    hash_value,
-                    hash_type,
-                    file,
-                    original_filename,
-                    referer,
-                )
-        except Exception:
-            logger.exception("Error computing %s hash of '%s'", hash_type, file)
-        else:
-            return hash_value
+                return hash_match.hash
+
+            logger.warning("Found matching hash for '%s' but size is different. Recomputing...", file)
+
+        hash_value = await self.hash_file(file, hash_type)
+        await self.database.hash.upsert_file(
+            original_filename,
+            referer,
+            file,
+            size=stat.st_size,
+            modtime=modtime,
+        )
+        await self.database.hash.upsert(hash_value, hash_type, file)
+        self.tui.add_completed(hash_type)
+        return hash_value
 
     async def _save_hash_result(self, media_item: MediaItem | FinishedDownload, hash_value: str) -> None:
         absolute_path = await aio.resolve(media_item.path)
@@ -226,7 +220,7 @@ class Hasher:
 
             assert item.original_filename
             with show_msg(f"Hashing {item.path.name}"):
-                hash_value = await self.update_db_and_retrive_hash(
+                hash_value = await self.compute_hashes(
                     item.path,
                     item.original_filename,
                     referer=item.referer,

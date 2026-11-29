@@ -34,6 +34,13 @@ class PruneStats:
     dry_run: bool = False
 
 
+@dataclasses.dataclass(slots=True, frozen=True, kw_only=True)
+class HashMatch:
+    hash: str
+    modtime: int
+    size: int
+
+
 @dataclasses.dataclass(slots=True)
 class HashTable(Table, name="hash"):
     cwd: Path = dataclasses.field(init=False, default_factory=lambda: Path.cwd().expanduser().resolve())
@@ -46,15 +53,30 @@ class HashTable(Table, name="hash"):
 
             await db_conn.commit()
 
-    async def get_hash(self, path: Path | str, hash_type: str) -> str | None:
-        query = "SELECT hash FROM hash WHERE folder= ? AND download_filename= ? AND hash_type= ? AND hash IS NOT NULL LIMIT 1;"
+    async def get(self, path: Path | str, hash_type: str) -> HashMatch | None:
+        sql = """
+        SELECT
+            hash.hash,
+            files.date,
+            files.file_size
+        FROM
+            hash
+            JOIN files ON hash.folder = files.folder
+            AND hash.download_filename = files.download_filename
+        WHERE
+            hash.folder = ?
+            AND hash.download_filename = ?
+            AND hash.hash_type = ?
+            AND hash.hash IS NOT NULL
+        LIMIT 1;
+        """
         path = self.cwd / path
         folder = str(path.parent)
         filename = path.name
 
         async with self.db.reader() as db_conn:
-            if row := await db_conn.execute_fetchone(query, (folder, filename, hash_type)):
-                return row["hash"]
+            if row := await db_conn.execute_fetchone(sql, (folder, filename, hash_type)):
+                return HashMatch(hash=row["hash"], modtime=row["date"], size=row["file_size"])
 
     async def get_files(
         self,
@@ -114,18 +136,7 @@ class HashTable(Table, name="hash"):
             # the memory, once it is over
             _path_exists_inner.cache_clear()
 
-    async def insert_file_and_hash(
-        self,
-        hash_value: str,
-        hash_algo: str,
-        file: Path | str,
-        original_filename: str | None,
-        referer: AbsoluteHttpURL | None,
-    ) -> None:
-        await self.insert_file(original_filename, referer, file)
-        await self.insert_hash(hash_value, hash_algo, file)
-
-    async def insert_hash(self, hash_value: str, hash_type: str, file: Path | str) -> None:
+    async def upsert(self, hash_value: str, hash_type: str, file: Path | str) -> None:
         sql = """
         INSERT INTO hash
            (hash, hash_type, folder, download_filename)
@@ -150,11 +161,14 @@ class HashTable(Table, name="hash"):
             )
             await db_conn.commit()
 
-    async def insert_file(
+    async def upsert_file(
         self,
         original_filename: str | None,
         referer: AbsoluteHttpURL | str | None,
         file: Path | str,
+        *,
+        size: int,
+        modtime: int,
     ) -> None:
         sql = """
         INSERT INTO files (
@@ -172,7 +186,6 @@ class HashTable(Table, name="hash"):
         """
 
         file = self.cwd / file
-        stat = await aio.stat(file)
         async with self.db.writer() as db_conn:
             await db_conn.execute_and_close(
                 sql,
@@ -180,9 +193,9 @@ class HashTable(Table, name="hash"):
                     "folder": str(file.parent),
                     "original_filename": original_filename,
                     "download_filename": file.name,
-                    "file_size": stat.st_size,
+                    "file_size": size,
                     "referer": str(referer) if referer else None,
-                    "date": int(stat.st_mtime),
+                    "date": modtime,
                 },
             )
             await db_conn.commit()
