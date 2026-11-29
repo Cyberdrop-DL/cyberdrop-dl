@@ -48,7 +48,7 @@ def _progress_tracker() -> Generator[_ProgressHook]:
 def create_db_path_w_timestamp(source: Path, db_version: Version | None = None, now: dt.datetime | None = None) -> Path:
     version = "UNKNOWN_VERSION" if db_version is None else db_version
     now_str = sanitize_filename(str(now or dates.now()))
-    return source.with_name(f"{source.stem}_{version}_{now_str}{source.suffix}")
+    return source.with_name(f"{source.stem}_{version}_{now_str}{source.suffix or '.db'}")
 
 
 def _normalize_paths(source: Path, /, destination: Path | None = None) -> tuple[Path, Path]:
