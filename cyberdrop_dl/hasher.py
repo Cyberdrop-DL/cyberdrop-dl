@@ -8,6 +8,7 @@ from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor
 from enum import StrEnum
 from pathlib import Path
+from stat import S_ISREG
 from typing import TYPE_CHECKING, Final, Literal, Self, final
 
 import xxhash
@@ -133,18 +134,28 @@ class Hasher:
             return None
 
         try:
-            if not await aio.get_size(file):
-                return None
-        except IsADirectoryError:
+            stat = await aio.stat(file)
+        except (OSError, ValueError):
             return None
 
+        if not S_ISREG(stat.st_mode):
+            return None
+
+        modtime = int(stat.st_mtime)
         hashes: dict[HashAlgo, str] = {}
 
         async def compute(hash_algo: HashAlgo) -> str | None:
             try:
-                result = await self._compute_hash(file, original_filename, referer, hash_algo)
+                result = await self._compute_hash(
+                    file,
+                    original_filename,
+                    referer,
+                    hash_algo,
+                    modtime=modtime,
+                    size=stat.st_size,
+                )
             except Exception:
-                logger.exception("Error computing %s hash of '%s'", hash_algo, file)
+                logger.exception("Error computing %s hash of '%s'", hash_algo.value, file)
 
             else:
                 hashes[hash_algo] = result
@@ -156,18 +167,20 @@ class Hasher:
                     for algo in self.hashes:
                         tg.create_task(compute(HashAlgo(algo.value)))
 
-            logger.debug("Hashes of '%s'\n%s", file, hashes)
-
+        logger.debug("Hashes of '%s'\n%s", file, dict(sorted(hashes.items())))
         return hashes.get(HashAlgo.XXH128)
 
-    async def _compute_hash(
-        self, file: Path, original_filename: str | None, referer: AbsoluteHttpURL | None, hash_algo: HashAlgo
+    async def _compute_hash(  # noqa: PLR0913
+        self,
+        file: Path,
+        original_filename: str | None,
+        referer: AbsoluteHttpURL | None,
+        hash_algo: HashAlgo,
+        *,
+        modtime: int,
+        size: int,
     ) -> str:
         """Generates hash of a file."""
-
-        stat = await aio.stat(file)
-        modtime = int(stat.st_mtime)
-        size = stat.st_size
         hash_match = await self.database.hash.get(file, hash_algo)
         if hash_match:
             # TODO: should we invalidate by modtime?
@@ -182,7 +195,7 @@ class Hasher:
             original_filename,
             referer,
             file,
-            size=stat.st_size,
+            size=size,
             modtime=modtime,
         )
         await self.database.hash.upsert(hash_value, hash_algo, file)
