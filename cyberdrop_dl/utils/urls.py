@@ -14,7 +14,7 @@ if TYPE_CHECKING:
 
 __tracebackhide__ = True
 
-type StringContainerButNotString = set[str] | list[str] | tuple[str, ...]
+type StringContainerButNotString = list[str] | tuple[str, ...] | set[str] | frozenset[str]
 
 
 def fix_query_params_encoding(link: str) -> str:

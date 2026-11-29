@@ -41,7 +41,9 @@ def _stat_raises(target: Path, error: OSError) -> Generator[None]:
 async def _add_file(database: Database, file: Path) -> None:
     file.parent.mkdir(parents=True, exist_ok=True)
     file.write_text(file.name, encoding="utf8")
-    await database.hash.insert_file_and_hash(_HASH, "md5", file, file.name, _REFERER)
+    stat = await aio.stat(file)
+    await database.hash.upsert_file(file.name, _REFERER, file, size=stat.st_size, modtime=int(stat.st_mtime))
+    await database.hash.upsert(_HASH, "md5", file)
 
 
 async def _count(database: Database, table: str) -> int:
@@ -104,7 +106,7 @@ class TestPruneMissingFiles:
     async def test_removes_every_hash_algo_of_a_missing_file(self, database: Database, tmp_cwd: Path) -> None:
         gone = tmp_cwd / "gone.txt"
         await _add_file(database, gone)
-        await database.hash.insert_hash(_HASH, "sha256", gone)
+        await database.hash.upsert(_HASH, "sha256", gone)
         assert await _count(database, "hash") == 2
         gone.unlink()
 
@@ -116,7 +118,7 @@ class TestPruneMissingFiles:
 
     async def test_removes_orphan_hash_row_with_no_files_row(self, database: Database, tmp_cwd: Path) -> None:
         orphan = tmp_cwd / "orphan.txt"
-        await database.hash.insert_hash(_HASH, "md5", orphan)
+        await database.hash.upsert(_HASH, "md5", orphan)
         assert await _count(database, "files") == 0
 
         stats = await database.hash.prune_missing_files()

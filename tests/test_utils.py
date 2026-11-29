@@ -10,7 +10,7 @@ import pytest
 from cyberdrop_dl.exceptions import InvalidExtensionError, NoExtensionError
 from cyberdrop_dl.filepath import get_filename_and_ext
 from cyberdrop_dl.url_objects import AbsoluteHttpURL
-from cyberdrop_dl.utils import file_browser, operators, text_editor
+from cyberdrop_dl.utils import file_browser, nested_itemgetter, nested_itemsetter, text_editor
 from cyberdrop_dl.utils.urls import fix_multi_slashes, is_within_domain, matches_any_host, parse_http_url
 
 
@@ -189,7 +189,7 @@ class TestTextEditor:
 def test_operators_nested_itemgetter() -> None:
     data = {}
 
-    get = operators.nested_itemgetter("a", "b")
+    get = nested_itemgetter("a", "b")
     with pytest.raises(KeyError, match=r"['a']"):
         get(data)
 
@@ -214,7 +214,7 @@ def test_operators_nested_itemgetter() -> None:
 def test_operators_nested_itemsetter() -> None:
     data = {}
 
-    update = operators.nested_itemsetter("a", "b")
+    update = nested_itemsetter("a", "b")
     update(data, 2)
 
     assert data == {"a": {"b": 2}}
