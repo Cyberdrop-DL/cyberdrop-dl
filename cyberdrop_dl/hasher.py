@@ -188,7 +188,7 @@ class Hasher:
                 self.tui.stats.prev_hashed += 1
                 return hash_match.hash
 
-            logger.warning("Found matching hash for '%s' but size is different. Recomputing...", file)
+            logger.warning("Found existing hash for download '%s' but sizes do not match. Recomputing...", file)
 
         hash_value = await self.hash_file(file, hash_algo)
         await self.database.hash.upsert_file(
