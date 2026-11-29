@@ -111,7 +111,7 @@ class Hasher:
     def stats(self) -> HashingStats:
         return self.tui.stats
 
-    async def hash_file(self, filename: Path | str, hash_type: HashAlgoLiteral) -> str:
+    async def hash_file(self, filename: Path | str, hash_type: HashAlgo) -> str:
         file_path = self._cwd / filename
         return await asyncio.get_running_loop().run_in_executor(
             self._pool,
@@ -138,36 +138,37 @@ class Hasher:
         except IsADirectoryError:
             return None
 
-        async def compute(hash_type: HashAlgoLiteral) -> str | None:
+        hashes: dict[HashAlgo, str] = {}
+
+        async def compute(hash_algo: HashAlgo) -> str | None:
             try:
-                return await self._compute_hash(file, original_filename, referer, hash_type)
+                result = await self._compute_hash(file, original_filename, referer, hash_algo)
             except Exception:
-                logger.exception("Error computing %s hash of '%s'", hash_type, file)
+                logger.exception("Error computing %s hash of '%s'", hash_algo, file)
+
+            else:
+                hashes[hash_algo] = result
 
         async with self._sem:
             with self.tui.new_file(file):
                 async with asyncio.TaskGroup() as tg:
                     logger.info("Computing hashes of '%s'", file)
-                    task_map = {algo: tg.create_task(compute(algo.value)) for algo in self.hashes}
+                    for algo in self.hashes:
+                        tg.create_task(compute(HashAlgo(algo.value)))
 
-            hashes = {algo: result for algo, task in task_map.items() if (result := task.result()) is not None}
             logger.debug("Hashes of '%s'\n%s", file, hashes)
 
         return hashes.get(HashAlgo.XXH128)
 
     async def _compute_hash(
-        self,
-        file: Path,
-        original_filename: str | None,
-        referer: AbsoluteHttpURL | None,
-        hash_type: HashAlgoLiteral,
-    ) -> str | None:
+        self, file: Path, original_filename: str | None, referer: AbsoluteHttpURL | None, hash_algo: HashAlgo
+    ) -> str:
         """Generates hash of a file."""
 
         stat = await aio.stat(file)
         modtime = int(stat.st_mtime)
         size = stat.st_size
-        hash_match = await self.database.hash.get(file, hash_type)
+        hash_match = await self.database.hash.get(file, hash_algo)
         if hash_match:
             # TODO: should we invalidate by modtime?
             if hash_match.size == size:
@@ -176,7 +177,7 @@ class Hasher:
 
             logger.warning("Found matching hash for '%s' but size is different. Recomputing...", file)
 
-        hash_value = await self.hash_file(file, hash_type)
+        hash_value = await self.hash_file(file, hash_algo)
         await self.database.hash.upsert_file(
             original_filename,
             referer,
@@ -184,8 +185,8 @@ class Hasher:
             size=stat.st_size,
             modtime=modtime,
         )
-        await self.database.hash.upsert(hash_value, hash_type, file)
-        self.tui.add_completed(hash_type)
+        await self.database.hash.upsert(hash_value, hash_algo, file)
+        self.tui.add_completed(hash_algo.value)
         return hash_value
 
     async def _save_hash_result(self, media_item: MediaItem | FinishedDownload, hash_value: str) -> None:
