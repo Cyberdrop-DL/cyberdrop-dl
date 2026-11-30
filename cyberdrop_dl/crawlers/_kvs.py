@@ -10,12 +10,13 @@ from typing import TYPE_CHECKING, Any, ClassVar, Literal, final
 
 import yarl
 
+from cyberdrop_dl import aio
 from cyberdrop_dl.crawlers.crawler import Crawler, SupportedPaths, URLConfig
 from cyberdrop_dl.exceptions import DownloadError, ScrapeError
 from cyberdrop_dl.mediaprops import Resolution
 from cyberdrop_dl.network.http import HTTPConfig
 from cyberdrop_dl.utils import css, extr_text, json_ld, open_graph
-from cyberdrop_dl.utils.dataclass import DictDataclass
+from cyberdrop_dl.utils.dataclass import DictDataclass, struct
 from cyberdrop_dl.utils.errors import error_handling_wrapper
 from cyberdrop_dl.utils.urls import name_from_url, parse_http_url
 
@@ -35,6 +36,7 @@ class KVSVideo:
     resolution: Resolution
 
 
+@final
 class Selector:
     UNAUTHORIZED = "div.video-holder:-soup-contains('This video is a private video')"
     FLASHVARS = "script:-soup-contains('video_id:')"
@@ -94,8 +96,8 @@ class KernelVideoSharingCrawler(Crawler, is_abc=True):
                 await self.search(scrape_item, query)
             case ["members", member_id, "public_videos" | "favourite_videos" | "private_videos", *_]:
                 await self.profile(scrape_item, member_id, entire_profile=False)
-            case ["members", member_id, *_]:
-                await self.profile(scrape_item, member_id)
+            case ["members", member_id] | ["members", member_id, ""]:
+                await self.profile(scrape_item, member_id, entire_profile=True)
             case ["videos" | "video", _, *_]:
                 await self.video(scrape_item)
             case ["albums" | "album", _]:
@@ -140,18 +142,18 @@ class KernelVideoSharingCrawler(Crawler, is_abc=True):
     async def profile(self, scrape_item: ScrapeItem, member_id: str, *, entire_profile: bool = False) -> None:
         profile_url = scrape_item.url.origin() / "members" / member_id
         soup = await self.request_soup(profile_url)
-        user_name = _extract_user_name(soup)
-        scrape_item.setup_as_profile(self.create_title(f"{user_name} [user]"))
+        profile = await _extract_profile(soup)
+        scrape_item.setup_as_profile(self.create_title(f"{profile.name} [user]"))
 
         if not entire_profile:
             await self._iter_videos(scrape_item, scrape_item.url)
             return
 
-        for selector, path in [
-            (Selector.Videos.PUBLIC, "public_videos"),
-            (Selector.Videos.PRIVATE, "private_videos"),
+        for should_scrape, path in [
+            (profile.has_public_videos, "public_videos"),
+            (profile.has_private_videos, "private_videos"),
         ]:
-            if soup.select_one(selector):
+            if should_scrape:
                 await self._iter_videos(scrape_item, profile_url / path)
 
     async def _iter_videos(self, scrape_item: ScrapeItem, url: AbsoluteHttpURL | None = None) -> None:
@@ -379,8 +381,20 @@ def _deobfuscate_url(video_url_str: str, license_token: Sequence[int]) -> Absolu
     return url.with_path("/".join(new_parts[1:]), keep_query=True, keep_fragment=True)
 
 
-def _extract_user_name(soup: BeautifulSoup) -> str:
-    return css.select_text(soup, Selector.USER_NAME).partition("'s Profile")[0].strip().removesuffix("'s Page")
+@struct
+class Profile:
+    name: str
+    has_public_videos: bool
+    has_private_videos: bool
+
+
+@aio.to_thread
+def _extract_profile(soup: BeautifulSoup) -> Profile:
+    return Profile(
+        name=css.select_text(soup, Selector.USER_NAME).partition("'s Profile")[0].strip().removesuffix("'s Page"),
+        has_public_videos=bool(soup.select_one(Selector.Videos.PUBLIC)),
+        has_private_videos=bool(soup.select_one(Selector.Videos.PRIVATE)),
+    )
 
 
 def _extract_album_id(soup: BeautifulSoup) -> str | None:
