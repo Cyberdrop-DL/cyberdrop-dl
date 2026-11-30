@@ -212,7 +212,7 @@ class DownloadClient:
         if media_item.is_segment or media_item.path.suffix != ".ts":
             return
 
-        logger.debug("Checking if %s is an actual MPEG-TS file", media_item.path)
+        logger.debug("Checking if '%s' is an actual MPEG-TS file", media_item.path)
         if not await _is_mpeg_video(media_item.partial_file):
             raise InvalidContentTypeError("text (possible typescript)", expecting="MPEG-TS")
 
