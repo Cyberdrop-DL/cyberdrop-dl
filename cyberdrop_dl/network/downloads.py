@@ -516,7 +516,7 @@ def resolve_download_dir(download_folder: Path, config: Config) -> Path:
 
 
 async def _is_mpeg_video(file: Path) -> bool:
-    "Check the file to make sure is an actual video and a typescript file"
+    "Check the file to make sure is an actual video and not a typescript file"
     if ffmpeg.is_installed():
         result = await ffmpeg.probe(file)
         return len(result.streams) > 0 or result.format.name == "mpegts"
