@@ -57,8 +57,6 @@ if env.DEBUG_MODE:
             operation = "This operation"
         raise RuntimeError(f"{operation} is slow and should run on another thread to not block the event loop")
 
-else:
-
     def _check_running_loop(name: str | None = None) -> None:  # noqa: ARG001
         return
 

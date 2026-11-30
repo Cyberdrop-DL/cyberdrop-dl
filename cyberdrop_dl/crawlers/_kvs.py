@@ -11,7 +11,7 @@ from typing import TYPE_CHECKING, Any, ClassVar, Literal, final
 import yarl
 
 from cyberdrop_dl import aio
-from cyberdrop_dl.crawlers.crawler import Crawler, SupportedPaths, URLConfig
+from cyberdrop_dl.crawlers.crawler import API, Crawler, SupportedPaths, URLConfig
 from cyberdrop_dl.exceptions import DownloadError, ScrapeError
 from cyberdrop_dl.mediaprops import Resolution
 from cyberdrop_dl.network.http import HTTPConfig
@@ -34,6 +34,7 @@ class KVSVideo:
     title: str
     url: AbsoluteHttpURL
     resolution: Resolution
+    uploaded_at: int | None = None
 
 
 @final
@@ -75,6 +76,9 @@ class KernelVideoSharingCrawler(Crawler, is_abc=True):
         if ensure_trailing_slash:
             cls.transform_url = cls.transform_kvs_url
             _ = URLConfig(trim=False)(cls)
+
+    def __post_init__(self) -> None:
+        self.ajax_api: KVSAjaxAPI = KVSAjaxAPI.from_crawler(self)
 
     @final
     @classmethod
@@ -209,48 +213,20 @@ class KernelVideoSharingCrawler(Crawler, is_abc=True):
         src = css.select(soup, Selector.IMAGE, "src")
         await self.direct_file(scrape_item, self.parse_url(src))
 
-    async def _ajax_pagination(  # noqa: PLR0913
+
+class KVSAjaxAPI(API):
+    async def pager(
         self,
         url: AbsoluteHttpURL,
-        block_id: str,
         *,
-        last_page: int | None = None,
-        mode: str = "async",
-        function: str = "get_block",
-        is_private: int = 0,
-        sort_by: str = "",
-        from_query_param_name: str = "from",
-        q: str | None = None,
-    ) -> AsyncIterator[BeautifulSoup]:
-        page_url = url.with_query(
-            mode=mode,
-            function=function,
-            block_id=block_id,
-            is_private=is_private,
-            sort_by=sort_by,
-        )
-        if q is not None:
-            page_url = page_url.update_query(q=q)
-
-        for page in itertools.count(2):
-            if last_page is not None and page > last_page:
-                break
-            page_url = page_url.update_query({from_query_param_name: page})
-            try:
-                soup = await self.request_soup(page_url)
-            except DownloadError as e:
-                if e.status == 404:
-                    break
-                raise
-
-            yield soup
-
-    async def _ajax_pager(
-        self, url: AbsoluteHttpURL, from_params: tuple[str, ...] | str = ("from",), init_page: int = 1
+        settings: KVSAjaxPagination,
+        from_params: tuple[str, ...] | str = ("from",),
+        init_page: int = 1,
     ) -> AsyncIterator[BeautifulSoup]:
         if isinstance(from_params, str):
             from_params = (from_params,)
 
+        url = url.update_query(settings.__json__())
         for page in itertools.count(init_page):
             try:
                 soup = await self.request_soup(url.update_query(dict.fromkeys(from_params, page)))
@@ -262,7 +238,7 @@ class KernelVideoSharingCrawler(Crawler, is_abc=True):
             yield soup
 
 
-@dataclasses.dataclass(slots=True, frozen=True)
+@struct
 class KVSAjaxPagination:
     block_id: str
     function: str = "get_block"
@@ -275,9 +251,6 @@ class KVSAjaxPagination:
 
     def __json__(self) -> dict[str, str | int]:
         return {k: v for k, v in self if v is not None}
-
-    def __call__(self, url: AbsoluteHttpURL) -> AbsoluteHttpURL:
-        return url.update_query(self.__json__())
 
 
 def extract_kvs_video(cls: Crawler, soup: BeautifulSoup) -> KVSVideo:
@@ -297,6 +270,8 @@ def extract_kvs_video(cls: Crawler, soup: BeautifulSoup) -> KVSVideo:
         title = open_graph.get_title(soup) or css.page_title(soup)
         assert title
         video.title = css.rstrip_domain(title, cls.DOMAIN)
+    if date_str := _extract_upload_date(soup):
+        video.uploaded_at = cls.parse_iso_date(date_str)
     return video
 
 
