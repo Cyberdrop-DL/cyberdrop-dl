@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+import codecs
 import itertools
 import logging
 import time
@@ -123,6 +124,7 @@ class DownloadClient:
             return False
         return None
 
+    @final
     async def _process_response(
         self,
         media_item: MediaItem,
@@ -206,6 +208,13 @@ class DownloadClient:
             await aio.unlink(media_item.partial_file, missing_ok=True)
             msg = f"Expected at least {media_item.size:,} bytes but only got {size:,} bytes"
             raise DownloadError("Corrupted File", msg)
+
+        if media_item.is_segment or media_item.path.suffix != ".ts":
+            return
+
+        logger.debug("Checking if '%s' is an actual MPEG-TS file", media_item.path)
+        if not await _is_mpeg_video(media_item.partial_file):
+            raise InvalidContentTypeError("text (possible typescript)", expecting="MPEG-TS")
 
     async def download_file(self, domain: str, media_item: MediaItem) -> bool:
         """Starts a file."""
@@ -364,8 +373,7 @@ def _check_content_type(content_type: str, ext: str) -> str | None:
     if context.IGNORE_CONTENT_TYPE.get():
         return
     if _is_html_or_text(content_type) and ext.lower() not in FileExt.TEXT:
-        msg = f"Received '{content_type}', was expecting binary payload"
-        raise InvalidContentTypeError(message=msg)
+        raise InvalidContentTypeError(content_type, expecting="binary payload")
 
 
 def _is_html_or_text(content_type: str) -> bool:
@@ -475,7 +483,16 @@ async def _check_response(media_item: MediaItem, resp: AbstractResponse[Any], re
     await check_http_status(resp)
 
     if not media_item.is_segment and (content_type := get_content_type(resp.headers)):
-        _check_content_type(content_type, media_item.ext)
+        try:
+            _check_content_type(content_type, media_item.ext)
+        except InvalidContentTypeError:
+            if media_item.ext != ".ts":
+                raise
+            logger.warning(
+                "Possible MPEG-TS file (.ts) but reported content type is '%s' (%s). Trying to download anyway",
+                content_type,
+                media_item.real_url,
+            )
 
     _check_for_placeholder_files(resp.headers)
 
@@ -496,3 +513,28 @@ def resolve_download_dir(download_folder: Path, config: Config) -> Path:
     # Only keep the fist subfolder (if any)
     subfolders = download_folder.relative_to(config.download_folder).parts
     return config.download_folder.joinpath(*subfolders[:1])
+
+
+async def _is_mpeg_video(file: Path) -> bool:
+    "Check the file to make sure is an actual video and not a typescript file"
+    if ffmpeg.is_installed():
+        result = await ffmpeg.probe(file)
+        return len(result.streams) > 0 or result.format.name == "mpegts"
+
+    return not await asyncio.to_thread(_is_utf8_file, file)
+
+
+def _is_utf8_file(file: Path) -> bool:
+    decoder = codecs.getincrementaldecoder("utf-8")()
+
+    try:
+        with file.open("rb") as fp:
+            while chunk := fp.read(8192):
+                decoder.decode(chunk)
+
+        decoder.decode(b"", final=True)
+
+    except UnicodeDecodeError:
+        return False
+    else:
+        return True
