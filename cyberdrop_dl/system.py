@@ -1,0 +1,94 @@
+from __future__ import annotations
+
+import logging
+import os
+import platform
+import sys
+
+__tracebackhide__ = True
+logger = logging.getLogger(__name__)
+
+
+if sys.version_info < (3, 13):
+
+    def is_gil_enabled() -> bool:
+        return True
+
+
+else:
+
+    def is_gil_enabled() -> bool:
+        return sys._is_gil_enabled()
+
+
+if os.name == "nt":
+    ADMIN_ERROR = "This process must NOT be run with administrator privileges."
+
+    def is_running_as_admin() -> bool:
+        import ctypes
+
+        try:
+            return ctypes.windll.shell32.IsUserAnAdmin() != 0
+        except Exception:  # noqa: BLE001
+            return False
+else:
+    ADMIN_ERROR = "This process must NOT be run with 'sudo'"  # pyright: ignore[reportConstantRedefinition]
+
+    def is_running_as_admin() -> bool:
+        return os.geteuid() == 0
+
+
+def ensure_not_running_as_admin() -> None:
+    if is_running_as_admin():
+        raise PermissionError(ADMIN_ERROR)
+
+
+def pretty_name() -> str:
+    system = platform.system()
+
+    if system == "Linux":
+        try:
+            return platform.freedesktop_os_release()["PRETTY_NAME"]
+        except OSError:
+            pass
+
+    if system == "Android" and sys.version_info >= (3, 13):
+        ver = platform.android_ver()
+        os_name = f"{system} {ver.release} "
+        for component in (ver.manufacturer, ver.model, ver.device):
+            if component:
+                os_name += f"({component})"
+        return os_name.strip()
+
+    default = platform.platform(aliased=True, terse=True).replace("-", " ")
+    if system == "Windows" and (edition := platform.win32_edition()):
+        return f"{default} {edition}"
+    return default
+
+
+def get_info() -> dict[str, str | bool]:
+    import sqlite3
+    import ssl
+
+    import certifi
+    import wassima
+
+    system_info = (
+        {
+            "prefix": sys.prefix,
+            "executable": sys.executable,
+            "GIL enabled": is_gil_enabled(),
+        }
+        | platform.uname()._asdict()
+        | {
+            "architecture": str(platform.architecture()),
+            "python": f"{platform.python_version()} {platform.python_implementation()}",
+            "common_name": pretty_name(),
+            "sqlite": sqlite3.sqlite_version,
+            "certifi": certifi.__version__,
+            "wassima": wassima.__version__,
+            "openSSL": ssl.OPENSSL_VERSION,
+        }
+    )
+    _ = system_info.pop("node", None)
+    return system_info

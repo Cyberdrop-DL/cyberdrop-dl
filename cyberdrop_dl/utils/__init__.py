@@ -3,7 +3,6 @@ from __future__ import annotations
 import itertools
 import logging
 import operator
-import sys
 from collections.abc import Mapping
 from typing import TYPE_CHECKING, Any, Self, cast, final, overload
 
@@ -53,57 +52,6 @@ class TextExtractor:
                 yield self(start, end)
             except ValueError:
                 return
-
-
-def get_system_information() -> dict[str, Any]:
-    import platform
-    import sqlite3
-    import ssl
-
-    import certifi
-    import wassima
-
-    def get_common_name() -> str:
-        system = platform.system()
-
-        if system == "Linux":
-            try:
-                return platform.freedesktop_os_release()["PRETTY_NAME"]
-            except OSError:
-                pass
-
-        if system == "Android" and sys.version_info >= (3, 13):
-            ver = platform.android_ver()
-            os_name = f"{system} {ver.release}"
-            for component in (ver.manufacturer, ver.model, ver.device):
-                if component:
-                    os_name += f" ({component})"
-            return os_name
-
-        default = platform.platform(aliased=True, terse=True).replace("-", " ")
-        if system == "Windows" and (edition := platform.win32_edition()):
-            return f"{default} {edition}"
-        return default
-
-    system_info = (
-        {
-            "prefix": sys.prefix,
-            "executable": sys.executable,
-            "GIL enabled": sys._is_gil_enabled() if sys.version_info >= (3, 13) else True,
-        }
-        | platform.uname()._asdict()
-        | {
-            "architecture": str(platform.architecture()),
-            "python": f"{platform.python_version()} {platform.python_implementation()}",
-            "common_name": get_common_name(),
-            "sqlite": sqlite3.sqlite_version,
-            "certifi": certifi.__version__,
-            "wassima": wassima.__version__,
-            "openSSL": ssl.OPENSSL_VERSION,
-        }
-    )
-    _ = system_info.pop("node", None)
-    return system_info
 
 
 def is_blob_or_svg(link: str) -> bool:
