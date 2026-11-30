@@ -239,7 +239,7 @@ class MediaItem:
     json_check: Callable[..., None] | None = None
 
     def __post_init__(self) -> None:
-        self.ext = self.ext or Path(self.filename).suffix
+        self.ext = (self.ext or Path(self.filename).suffix).lower()
         self.id = self.domain, self.db_path
         self.original_filename = self.original_filename or self.filename
         if self.url.scheme == "metadata":
