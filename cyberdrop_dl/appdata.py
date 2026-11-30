@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, final
 
 from cyberdrop_dl import env
+from cyberdrop_dl.constants import MODE_755
 
 if TYPE_CHECKING:
     from collections.abc import Iterator
@@ -29,7 +30,7 @@ def _windows_appdata() -> Path:
         return _win_appdata
 
     appdata = Path(os.environ["APPDATA"]) / _appname
-    appdata.mkdir(parents=True, exist_ok=True)
+    appdata.mkdir(mode=MODE_755, parents=True, exist_ok=True)
     anchor = appdata / "cdl.anchor"
     anchor.touch()
     try:
@@ -170,7 +171,7 @@ class AppData:
             self.db_file.parent,
             self.logs_folder,
         }:
-            folder.mkdir(parents=True, exist_ok=True)
+            folder.mkdir(mode=MODE_755, parents=True, exist_ok=True)
 
 
 if __name__ == "__main__":

@@ -3,6 +3,7 @@ import time
 from pathlib import Path
 
 from cyberdrop_dl.appdata import AppData
+from cyberdrop_dl.constants import MODE_755
 from cyberdrop_dl.exceptions import CDLConfigRuntimeErrorsGroup
 
 logger = logging.getLogger(__name__)
@@ -41,7 +42,7 @@ def _move_database(source: Path, dest: Path) -> None:
 
     import shutil
 
-    dest.parent.mkdir(parents=True, exist_ok=True)
+    dest.parent.mkdir(mode=MODE_755, parents=True, exist_ok=True)
     _ = shutil.move(source, dest)
     logger.info("Database moved to '%s'", dest)
     time.sleep(3)

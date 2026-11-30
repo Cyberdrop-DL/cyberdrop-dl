@@ -10,6 +10,7 @@ from typing import TYPE_CHECKING
 
 from rich.progress import BarColumn, Progress, TaskProgressColumn, TextColumn, TimeRemainingColumn
 
+from cyberdrop_dl.constants import MODE_755
 from cyberdrop_dl.database.conn import stdlib_connect
 from cyberdrop_dl.database.schema import Version, detect_version
 from cyberdrop_dl.filepath import sanitize_filename
@@ -69,7 +70,7 @@ def _normalize_paths(source: Path, /, destination: Path | None = None) -> tuple[
         if destination.exists():
             raise FileExistsError(errno.EEXIST, f"The destination already exists: '{destination}'")
 
-        destination.parent.mkdir(parents=True, exist_ok=True)
+        destination.parent.mkdir(mode=MODE_755, parents=True, exist_ok=True)
 
     return source, destination
 

@@ -20,6 +20,7 @@ from rich.padding import Padding
 from rich.text import Text, TextType
 
 from cyberdrop_dl import context, env, tracebacks
+from cyberdrop_dl.constants import MODE_755
 from cyberdrop_dl.exceptions import CDLConfigRuntimeErrorsGroup
 from cyberdrop_dl.utils import dates, truncated_preview
 
@@ -374,7 +375,7 @@ def setup_file_logging(
     level: int = logging.DEBUG,
     log_http_traffic: bool = True,
 ) -> Generator[None]:
-    file.parent.mkdir(parents=True, exist_ok=True)
+    file.parent.mkdir(mode=MODE_755, parents=True, exist_ok=True)
     import mega
 
     LOG_HTTP_TRAFFIC.set(log_http_traffic)
