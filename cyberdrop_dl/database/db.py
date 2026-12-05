@@ -129,8 +129,7 @@ class Database:
         self._in_use = True
         self.is_new = not await aio.get_size(self.path)
         await self._transfer()
-        self._pool_mgr.connect_writer()
-        await self._pool_mgr.get_writer().__aenter__()
+        await self._pool_mgr.connect_writer().__aenter__()
         await self.create_tables()
         await self._pool_mgr.init_pool()
         return self
