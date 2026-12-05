@@ -54,7 +54,7 @@ class Database:
         await self.schema.create()
         if self.has_backup or self.is_new:
             await self.schema.update()
-            await user_version.aupdate(self.conn, user_version.UP_TO_DATE)
+            await user_version.update(self.conn, user_version.UP_TO_DATE)
 
         self.schema.info = await asyncio.to_thread(get_schema, self.path)
         if not self.is_new:

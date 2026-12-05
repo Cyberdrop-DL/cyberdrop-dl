@@ -6,12 +6,10 @@ import contextlib
 import enum
 from typing import TYPE_CHECKING
 
-from cyberdrop_dl import aio
+from cyberdrop_dl.database import make_conn_aware
 
 if TYPE_CHECKING:
     import sqlite3
-
-    from cyberdrop_dl import aiosqlite
 
 
 class Marker(enum.IntFlag):
@@ -31,23 +29,13 @@ UP_TO_DATE = (
 )
 
 
+@make_conn_aware
 def get(conn: sqlite3.Connection) -> Marker:
     with contextlib.closing(conn.execute("PRAGMA user_version;")) as cursor:
         return Marker(cursor.fetchone()[0])
 
 
+@make_conn_aware
 def update(conn: sqlite3.Connection, new_version: Marker) -> None:
     value = int(Marker(new_version))
     conn.execute(f"PRAGMA user_version = {value} ;").close()
-
-
-async def aget(conn: aiosqlite.Connection) -> Marker:
-    async with aio.closing(await conn.execute("PRAGMA user_version;")) as cursor:
-        row = await cursor.fetchone()
-        assert row is not None
-        return Marker(row[0])
-
-
-async def aupdate(conn: aiosqlite.Connection, new_version: Marker) -> None:
-    value = int(Marker(new_version))
-    await (await conn.execute(f"PRAGMA user_version = {value} ;")).close()

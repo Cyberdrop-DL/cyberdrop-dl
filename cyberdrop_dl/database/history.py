@@ -224,7 +224,7 @@ async def apply_fixes(db_conn: aiosqlite.Connection) -> None:
 
 
 async def _fix_domains(db_conn: aiosqlite.Connection) -> None:
-    version = await user_version.aget(db_conn)
+    version = await user_version.get(db_conn)
     if user_version.Marker.DOMAINS_FIXED in version:
         return
 
@@ -242,7 +242,7 @@ async def _fix_domains(db_conn: aiosqlite.Connection) -> None:
         await (await db_conn.executescript(updates)).close()
         await db_conn.commit()
         new_user_version = version | user_version.Marker.DOMAINS_FIXED
-        await user_version.aupdate(db_conn, new_user_version)
+        await user_version.update(db_conn, new_user_version)
 
 
 def try_wrap[T](fn: Callable[..., T]) -> Callable[..., T]:
@@ -259,7 +259,7 @@ def try_wrap[T](fn: Callable[..., T]) -> Callable[..., T]:
 async def _fix_referers(db_conn: aiosqlite.Connection) -> None:
     from cyberdrop_dl.crawlers import Registry
 
-    version = await user_version.aget(db_conn)
+    version = await user_version.get(db_conn)
     if user_version.Marker.REFERERS_FIXED_AT_10_15_4 in version:
         return
 
@@ -274,7 +274,7 @@ async def _fix_referers(db_conn: aiosqlite.Connection) -> None:
         await (await db_conn.executescript(updates)).close()
         await db_conn.commit()
         new_user_version = version | user_version.Marker.REFERERS_FIXED_AT_10_15_4
-        await user_version.aupdate(db_conn, new_user_version)
+        await user_version.update(db_conn, new_user_version)
 
 
 async def _custom_fixes(db_conn: aiosqlite.Connection) -> None:
@@ -284,7 +284,7 @@ async def _custom_fixes(db_conn: aiosqlite.Connection) -> None:
     if not custom_fixes:
         return
 
-    version = await user_version.aget(db_conn)
+    version = await user_version.get(db_conn)
     if user_version.Marker.CUSTOM_FIXES_AT_10_15_4 in version:
         return
 
@@ -294,7 +294,7 @@ async def _custom_fixes(db_conn: aiosqlite.Connection) -> None:
             await fix(db_conn)
 
         new_user_version = version | user_version.Marker.CUSTOM_FIXES_AT_10_15_4
-        await user_version.aupdate(db_conn, new_user_version)
+        await user_version.update(db_conn, new_user_version)
 
 
 @contextlib.contextmanager
