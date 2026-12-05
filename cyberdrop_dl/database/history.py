@@ -15,8 +15,7 @@ from .definitions import CREATE_HISTORY, CREATE_MEDIA_INDEX
 if TYPE_CHECKING:
     from collections.abc import Callable, Generator, Sequence
 
-    import aiosqlite
-
+    from cyberdrop_dl import aiosqlite
     from cyberdrop_dl.crawlers.crawler import Crawler
     from cyberdrop_dl.url_objects import AbsoluteHttpURL, MediaItem
 
@@ -30,7 +29,7 @@ class HistoryTable(Table, name="media"):
     async def create(self) -> None:
         async with self.db.writer() as db_conn:
             await db_conn.execute_and_close(CREATE_HISTORY)
-            await (await db_conn.executescript(CREATE_MEDIA_INDEX)).close()
+            await (await db_conn.executescript(CREATE_MEDIA_INDEX)).aclose()
             await db_conn.commit()
 
     async def apply_updates(self) -> None:
@@ -111,7 +110,8 @@ class HistoryTable(Table, name="media"):
             params = domain, *referer_list
 
         async with self.db.reader() as db_conn:
-            return await db_conn.execute_and_check(query, params)
+            row = await db_conn.execute_fetchone(query, params)
+            return row is not None
 
     async def _update_no_crawler(self, media_item: MediaItem):
         url_path = media_item.db_path
@@ -199,7 +199,8 @@ class HistoryTable(Table, name="media"):
     async def check_filename_exists(self, filename: str) -> bool:
         query = "SELECT 1 FROM media WHERE download_filename = ? LIMIT 1"
         async with self.db.reader() as db_conn:
-            return await db_conn.execute_and_check(query, (filename,))
+            row = await db_conn.execute_fetchone(query, (filename,))
+            return row is not None
 
     async def get_downloaded_filename(self, domain: str, media_item: MediaItem) -> str | None:
         """Returns the downloaded filename from the database."""

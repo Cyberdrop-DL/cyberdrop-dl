@@ -13,8 +13,7 @@ from .common import Table
 from .definitions import CREATE_FILES, CREATE_HASH, CREATE_HASH_INDEX
 
 if TYPE_CHECKING:
-    import aiosqlite
-
+    from cyberdrop_dl import aiosqlite
     from cyberdrop_dl.database.conn import DBConnection
     from cyberdrop_dl.url_objects import AbsoluteHttpURL
 
@@ -108,7 +107,8 @@ class HashTable(Table, name="hash"):
 
         query = "SELECT 1 FROM hash WHERE hash.hash_type = ? AND hash.hash = ? LIMIT 1;"
         async with self.db.reader() as db_conn:
-            return await db_conn.execute_and_check(query, (hash_type, hash_value))
+            row = await db_conn.execute_fetchone(query, (hash_type, hash_value))
+            return row is not None
 
     async def prune_missing_files(self, *, dry_run: bool = False) -> PruneStats:
         """Delete every `hash` and `files` row whose file is no longer on disk."""

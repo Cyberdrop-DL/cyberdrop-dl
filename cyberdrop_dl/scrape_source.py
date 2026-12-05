@@ -16,7 +16,7 @@ if TYPE_CHECKING:
     import datetime as dt
     from collections.abc import AsyncGenerator, Generator, Iterable, Mapping
 
-    import aiosqlite
+    from cyberdrop_dl import aiosqlite
 
 logger = logging.getLogger(__name__)
 

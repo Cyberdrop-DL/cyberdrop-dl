@@ -8,10 +8,9 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Final
 from unittest.mock import patch
 
-import aiosqlite
 import pytest
 
-from cyberdrop_dl import aio, context, scrape_mapper
+from cyberdrop_dl import aio, aiosqlite, context, scrape_mapper
 from cyberdrop_dl.config import Config
 from cyberdrop_dl.crawlers.crawler import _prepare_download_path
 from cyberdrop_dl.database import common, make_conn_aware, schema
