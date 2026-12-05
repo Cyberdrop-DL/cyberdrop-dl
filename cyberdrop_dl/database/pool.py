@@ -74,11 +74,12 @@ class PoolManager:
             raise RuntimeError("There is no active connection")
         return self._writer
 
-    async def connect_writer(self) -> None:
+    def connect_writer(self) -> DBConnection:
         if self._writer is not None:
             raise RuntimeError("A writer connection is already available")
 
-        self._writer = await connect(self.path, "db-writer")
+        self._writer = connect(self.path, "db-writer")
+        return self.get_writer()
 
     @contextlib.asynccontextmanager
     async def writer(self) -> AsyncGenerator[DBConnection]:
@@ -122,7 +123,7 @@ class PoolManager:
         try:
             async with asyncio.TaskGroup() as tg:
                 if self._writer is not None:
-                    tg.create_task(self._writer.close())
+                    tg.create_task(self._writer.aclose())
                 if self._pool is not None:
                     tg.create_task(self._pool.aclose())
         finally:
