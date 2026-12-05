@@ -31,7 +31,7 @@ Once you have `uv` installed, follow these steps:
 1. Clone the repo
 
    ```powershell
-   git clone "https://github.com/Cyberdrop-DL/cyberdrop-dl"
+   git clone --recurse-submodules "https://github.com/Cyberdrop-DL/cyberdrop-dl"
    cd cyberdrop-dl
    ```
 
