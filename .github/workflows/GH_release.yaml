@@ -17,6 +17,7 @@ jobs:
         uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
+          submodules: true
 
       - name: Check for version tag
         id: check_tag
