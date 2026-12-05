@@ -6,7 +6,6 @@ import time
 from sqlite3 import IntegrityError
 from typing import TYPE_CHECKING, Any, override
 
-from cyberdrop_dl import aio
 from cyberdrop_dl.database import user_version
 
 from .common import Table
@@ -117,7 +116,7 @@ class HistoryTable(Table, name="media"):
         url_path = media_item.db_path
         sql = "UPDATE media SET domain = ?, album_id = ? WHERE domain = 'no_crawler' and url_path = ? and referer = ?"
 
-        async with self.db.writer() as db_conn, aio.closing(await db_conn.cursor()) as cursor:
+        async with self.db.writer() as db_conn, contextlib.aclosing(await db_conn.cursor()) as cursor:
             try:
                 await cursor.execute(sql, (media_item.domain, media_item.album_id, url_path, str(media_item.referer)))
             except IntegrityError:
@@ -143,7 +142,7 @@ class HistoryTable(Table, name="media"):
                 media.download_filename
             );
         """
-        async with self.db.writer() as db_conn, aio.closing(await db_conn.cursor()) as cursor:
+        async with self.db.writer() as db_conn, contextlib.aclosing(await db_conn.cursor()) as cursor:
             await self._update_no_crawler(media_item)
             await cursor.execute(
                 sql,
@@ -217,7 +216,7 @@ class HistoryTable(Table, name="media"):
 
 async def apply_fixes(db_conn: aiosqlite.Connection) -> None:
     cursor = await db_conn.execute("PRAGMA busy_timeout = 100;")
-    await (await cursor.execute("PRAGMA locking_mode = EXCLUSIVE;")).close()
+    await (await cursor.execute("PRAGMA locking_mode = EXCLUSIVE;")).aclose()
     await _fix_domains(db_conn)
     await _fix_referers(db_conn)
     await _custom_fixes(db_conn)
@@ -239,7 +238,7 @@ async def _fix_domains(db_conn: aiosqlite.Connection) -> None:
                 ("goonbox", "jpg5.su"),
             ]
         )
-        await (await db_conn.executescript(updates)).close()
+        await (await db_conn.executescript(updates)).aclose()
         await db_conn.commit()
         new_user_version = version | user_version.Marker.DOMAINS_FIXED
         await user_version.update(db_conn, new_user_version)
@@ -271,7 +270,7 @@ async def _fix_referers(db_conn: aiosqlite.Connection) -> None:
             await db_conn.create_function(fn_name, 1, try_wrap(fix), deterministic=True)
             updates += f"UPDATE OR REPLACE media SET referer = {fn_name}(referer) WHERE domain = '{crawler.DOMAIN}';"  # noqa: S608
 
-        await (await db_conn.executescript(updates)).close()
+        await (await db_conn.executescript(updates)).aclose()
         await db_conn.commit()
         new_user_version = version | user_version.Marker.REFERERS_FIXED_AT_10_15_4
         await user_version.update(db_conn, new_user_version)

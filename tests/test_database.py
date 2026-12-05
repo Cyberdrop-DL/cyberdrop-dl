@@ -174,7 +174,7 @@ async def test_automatic_database_transfer_creates_backup(tmp_cwd: Path) -> None
     async with Database(db_file):
         pass
 
-    async with aio.closing(await connect(db_file)) as conn:
+    async with connect(db_file) as conn:
         files = await conn.execute_fetchall("SELECT * FROM files")
         cursor = await conn.execute("SELECT name FROM sqlite_master WHERE name = 'temp'")
         temp = await cursor.fetchone()
@@ -191,11 +191,11 @@ async def test_automatic_database_transfer_creates_backup(tmp_cwd: Path) -> None
 
 async def test_pre_allocation(tmp_cwd: Path) -> None:
     db_file = tmp_cwd / "test_db.db"
-    async with aio.closing(await connect(db_file)) as db:
+    async with connect(db_file) as db:
         size = await aio.get_size(db_file)
         assert size == 0
 
-    async with aio.closing(await connect(db_file)) as db:
+    async with connect(db_file) as db:
         await common.pre_allocate_250mb(db)
 
     size = await aio.get_size(db_file)

@@ -27,7 +27,7 @@ class DBReadConnPool:
         self._stack: contextlib.AsyncExitStack = contextlib.AsyncExitStack()
 
     async def _new_conn(self, idx: int) -> None:
-        conn = await self._stack.enter_async_context(aio.closing(await connect(self.path, name=f"db-reader-{idx}")))
+        conn = await self._stack.enter_async_context(connect(self.path, name=f"db-reader-{idx}"))
         await conn.execute_and_close("PRAGMA query_only=ON")
         self._queue.put_nowait(conn)
 
