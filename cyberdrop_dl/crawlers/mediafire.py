@@ -23,8 +23,7 @@ from cyberdrop_dl.utils.errors import error_handling_wrapper
 if TYPE_CHECKING:
     from collections.abc import AsyncGenerator, Mapping
 
-    import aiosqlite
-
+    from cyberdrop_dl import aiosqlite
     from cyberdrop_dl.url_objects import ScrapeItem
 
 

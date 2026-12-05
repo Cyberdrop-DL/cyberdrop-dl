@@ -35,5 +35,6 @@
     "**/.ruff_cache",
     "**/.pytest_cache",
     "**/.tox",
+    "**/vendor/aiosqlite",
   ],
 }

@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING, Any, Concatenate, Protocol, overload
 if TYPE_CHECKING:
     from collections.abc import Callable, Coroutine
 
-    import aiosqlite
+    from cyberdrop_dl import aiosqlite
 
 
 class ConnectionAwareCallable[**P, T](Protocol):

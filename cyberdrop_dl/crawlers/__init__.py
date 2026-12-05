@@ -7,8 +7,7 @@ import weakref
 from collections.abc import Awaitable, Callable
 from typing import TYPE_CHECKING, ClassVar
 
-import aiosqlite
-
+from cyberdrop_dl import aiosqlite
 from cyberdrop_dl.url_objects import AbsoluteHttpURL, is_absolute_http_url
 
 if TYPE_CHECKING:

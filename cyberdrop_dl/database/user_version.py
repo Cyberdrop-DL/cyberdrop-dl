@@ -11,7 +11,7 @@ from cyberdrop_dl import aio
 if TYPE_CHECKING:
     import sqlite3
 
-    import aiosqlite
+    from cyberdrop_dl import aiosqlite
 
 
 class Marker(enum.IntFlag):
