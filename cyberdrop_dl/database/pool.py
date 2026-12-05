@@ -27,7 +27,7 @@ class DBReadConnPool:
         self._stack: contextlib.AsyncExitStack = contextlib.AsyncExitStack()
 
     async def _new_conn(self, idx: int) -> None:
-        conn = await self._stack.enter_async_context(aio.closing(await connect(self.path, name=f"db-reader-{idx}")))
+        conn = await self._stack.enter_async_context(connect(self.path, name=f"db-reader-{idx}"))
         await conn.execute_and_close("PRAGMA query_only=ON")
         self._queue.put_nowait(conn)
 
@@ -74,11 +74,12 @@ class PoolManager:
             raise RuntimeError("There is no active connection")
         return self._writer
 
-    async def connect_writer(self) -> None:
+    def connect_writer(self) -> DBConnection:
         if self._writer is not None:
             raise RuntimeError("A writer connection is already available")
 
-        self._writer = await connect(self.path, "db-writer")
+        self._writer = connect(self.path, "db-writer")
+        return self.get_writer()
 
     @contextlib.asynccontextmanager
     async def writer(self) -> AsyncGenerator[DBConnection]:
@@ -122,7 +123,7 @@ class PoolManager:
         try:
             async with asyncio.TaskGroup() as tg:
                 if self._writer is not None:
-                    tg.create_task(self._writer.close())
+                    tg.create_task(self._writer.aclose())
                 if self._pool is not None:
                     tg.create_task(self._pool.aclose())
         finally:

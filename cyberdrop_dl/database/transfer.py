@@ -7,7 +7,6 @@ import sys
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from cyberdrop_dl import aio
 from cyberdrop_dl.database import user_version
 from cyberdrop_dl.database.backup import (
     backup_database,
@@ -180,7 +179,7 @@ def _create_new_database(path: Path) -> None:
 def _apply_fixes(db_path: Path) -> None:
 
     async def fix() -> None:
-        async with aio.closing(await connect(db_path)) as conn:
+        async with connect(db_path) as conn:
             await apply_fixes(conn)
 
     asyncio.run(fix())

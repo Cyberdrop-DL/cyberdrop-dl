@@ -1,13 +1,12 @@
 from __future__ import annotations
 
+import contextlib
 import dataclasses
 import functools
 import logging
 import os
 from pathlib import Path
 from typing import TYPE_CHECKING, override
-
-from cyberdrop_dl import aio
 
 from .common import Table
 from .definitions import CREATE_FILES, CREATE_HASH, CREATE_HASH_INDEX
@@ -46,7 +45,7 @@ class HashTable(Table, name="hash"):
 
     @override
     async def create(self) -> None:
-        async with self.db.writer() as db_conn, aio.closing(await db_conn.cursor()) as cursor:
+        async with self.db.writer() as db_conn, contextlib.aclosing(await db_conn.cursor()) as cursor:
             for query in (CREATE_FILES, CREATE_HASH, CREATE_HASH_INDEX):
                 await cursor.execute(query)
 

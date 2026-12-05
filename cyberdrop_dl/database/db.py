@@ -54,7 +54,7 @@ class Database:
         await self.schema.create()
         if self.has_backup or self.is_new:
             await self.schema.update()
-            await user_version.aupdate(self.conn, user_version.UP_TO_DATE)
+            await user_version.update(self.conn, user_version.UP_TO_DATE)
 
         self.schema.info = await asyncio.to_thread(get_schema, self.path)
         if not self.is_new:
@@ -67,7 +67,7 @@ class Database:
         try:
             await self._create_tables()
         except Exception:
-            await self.conn.close()
+            await self.conn.aclose()
             if self.is_new:
                 try:
                     await aio.unlink(self.path, missing_ok=True)
@@ -115,13 +115,12 @@ class Database:
         "Connect to db with a single connection for simple operations"
         self = cls(path)
         self.is_new = not await aio.get_size(self.path)
-        await self._pool_mgr.connect_writer()
-        try:
-            self._in_use = True
-            yield self
-        finally:
-            await self.conn.close()
-            self._in_use = False
+        async with self._pool_mgr.connect_writer():
+            try:
+                self._in_use = True
+                yield self
+            finally:
+                self._in_use = False
 
     async def __aenter__(self) -> Self:
         if self._in_use:
@@ -130,7 +129,7 @@ class Database:
         self._in_use = True
         self.is_new = not await aio.get_size(self.path)
         await self._transfer()
-        await self._pool_mgr.connect_writer()
+        await self._pool_mgr.connect_writer().__aenter__()
         await self.create_tables()
         await self._pool_mgr.init_pool()
         return self
