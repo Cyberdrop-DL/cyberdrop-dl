@@ -16,7 +16,7 @@ if TYPE_CHECKING:
     from cyberdrop_dl.url_objects import ScrapeItem
 
 
-_M3U8_SERVER = AbsoluteHttpURL("https://surrit.com/")
+_M3U8_SERVER = AbsoluteHttpURL("https://c.surrit.com/")
 _COLLECTION_TYPES = "makers", "search", "genres", "labels", "tags"
 
 
