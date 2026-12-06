@@ -56,6 +56,7 @@ TERMUX = {
 
 FILEDITCH_WAIT = int(_env("FILEDITCH_WAIT") or 20)
 GOFILE_SALT = _env("GOFILE_SALT")
+FINDR_IGNORE_SOURCE = _cast_bool(_env("FINDR_IGNORE_SOURCE"))
 TWITTER_MAX_EMPTY_PAGES = int(_env("TWITTER_MAX_EMPTY_PAGES") or 10)
 
 ALL_VARS = dict(sorted(ALL_VARS.items()))  # pyright: ignore[reportConstantRedefinition]

@@ -3,7 +3,7 @@ from __future__ import annotations
 import itertools
 from typing import TYPE_CHECKING, Any, ClassVar, override
 
-from cyberdrop_dl import aio
+from cyberdrop_dl import aio, env
 from cyberdrop_dl.crawlers.crawler import API, Crawler, SupportedPaths
 from cyberdrop_dl.url_objects import AbsoluteHttpURL
 from cyberdrop_dl.utils import css
@@ -76,13 +76,15 @@ class FindrCrawler(Crawler):
         album = await self.api.album(album_id)
 
         if album.provider in self.api.PROVIDERS_W_COLLECTIONS:
-            cols, links = await aio.gather(
+            collections, links = await aio.gather(
                 self.api.album.collections(album_id),
                 self.api.album.links(album_id),
                 fail_fast=False,
             )
-            children = itertools.chain(cols, links)
+            children = itertools.chain(collections, links)
 
+        elif env.FINDR_IGNORE_SOURCE:
+            children = await self.api.album.links(album_id)
         else:
             children = [album.original_url]
 
