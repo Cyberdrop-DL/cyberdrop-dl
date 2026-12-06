@@ -5,7 +5,11 @@ import os
 import platform
 import sys
 
+from cyberdrop_dl import env
+
 __tracebackhide__ = True
+
+
 logger = logging.getLogger(__name__)
 
 
@@ -22,7 +26,8 @@ else:
 
 
 if os.name == "nt":
-    ADMIN_ERROR = "This process must NOT be run with administrator privileges."
+    ADMIN_ERROR = "This process should NOT be run as administrator"
+    ADMIN_NAME = "admin"
 
     def is_running_as_admin() -> bool:
         import ctypes
@@ -32,15 +37,16 @@ if os.name == "nt":
         except Exception:  # noqa: BLE001
             return False
 else:
-    ADMIN_ERROR = "This process must NOT be run with 'sudo'"  # pyright: ignore[reportConstantRedefinition]
+    ADMIN_ERROR = "This process should NOT be run with 'sudo'"  # pyright: ignore[reportConstantRedefinition]
+    ADMIN_NAME = "superuser"  # pyright: ignore[reportConstantRedefinition]
 
     def is_running_as_admin() -> bool:
         return os.geteuid() == 0
 
 
 def ensure_not_running_as_admin() -> None:
-    if is_running_as_admin():
-        raise PermissionError(ADMIN_ERROR)
+    if not env.CI and is_running_as_admin():
+        logger.warning(ADMIN_ERROR)
 
 
 def pretty_name() -> str:
@@ -78,6 +84,7 @@ def get_info() -> dict[str, str | bool]:
             "prefix": sys.prefix,
             "executable": sys.executable,
             "GIL enabled": is_gil_enabled(),
+            "running as": ADMIN_NAME if is_running_as_admin() else "user",
         }
         | platform.uname()._asdict()
         | {
