@@ -80,6 +80,7 @@ jobs:
 
       - name: Replace symlinks
         if: startsWith(matrix.os, 'windows')
+        shell: bash
         run: rm cyberdrop_dl/aiosqlite; cp -a vendor/aiosqlite/aiosqlite cyberdrop_dl/aiosqlite;
 
       - name: Install uv
