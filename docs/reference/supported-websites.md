@@ -56,7 +56,7 @@ See: <https://script-ware.gitbook.io/cyberdrop-dl/reference/config/crawlers#disa
 
 ## Supported sites
 
-List of sites supported by cyberdrop-dl-patched as of version 10.17.1
+List of sites supported by cyberdrop-dl-patched as of version 10.18.0
 
 ### 1fichier
 
@@ -2098,16 +2098,17 @@ List of sites supported by cyberdrop-dl-patched as of version 10.17.1
 
 **Supported Paths**:
 
-- Collections:
-  - `artist`
-  - `character`
-  - `favorites`
-  - `group`
-  - `parody`
-  - `search`
-  - `tag`
+- Collection:
+  - `/favorites`
+  - `/search?q=<query>`
 - Gallery:
   - `/g/<gallery_id>`
+- Tag:
+  - `/artist/<slug>`
+  - `/character/<slug>`
+  - `/group/<slug>`
+  - `/parody/<slug>`
+  - `/tag/<slug>`
 
 ### NoodleMagazine
 
@@ -2295,7 +2296,9 @@ List of sites supported by cyberdrop-dl-patched as of version 10.17.1
 
 **Supported Paths**:
 
-- Creator:
+- Creator DMs:
+  - `/creators/<service>/<user_id>?tab=dms`
+- Creator posts:
   - `/creators/<service>/<user_id>`
 - DM:
   - `/creators/<service>/<user_id>/dm/<dm_id>`
@@ -2341,6 +2344,7 @@ List of sites supported by cyberdrop-dl-patched as of version 10.17.1
   - `/cw/<creator>`
 - Direct Media:
   - `.patreonusercontent.com/...`
+  - `/api/media/<media_id>`
   - `/media-u/v3/<media_id>`
   - `stream.mux.com/...`
 - Post:
@@ -2362,6 +2366,7 @@ List of sites supported by cyberdrop-dl-patched as of version 10.17.1
   - `/cw/<creator>`
 - Direct Media:
   - `.patreonusercontent.com/...`
+  - `/api/media/<media_id>`
   - `/media-u/v3/<media_id>`
   - `stream.mux.com/...`
 - Post:
@@ -3275,6 +3280,22 @@ List of sites supported by cyberdrop-dl-patched as of version 10.17.1
 
 - Video:
   - `/video/...`
+
+### Thirstpics
+
+**Primary URL**: [https://thirstpics.cc](https://thirstpics.cc)
+
+**Supported Domains**: `thirstpics.*`
+
+**Supported Paths**:
+
+- Album:
+  - `/a/<album_id>`
+- Image:
+  - `/i/<id>.<ext>`
+  - `/p/<page_id>`
+  - `/t/<id>.<ext>`
+  - `/v/<id>.<ext>`
 
 ### ThisVid
 
