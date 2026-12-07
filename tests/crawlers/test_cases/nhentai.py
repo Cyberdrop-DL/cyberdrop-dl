@@ -8,6 +8,7 @@ TEST_CASES = [
                 "referer": "https://nhentai.net/g/363796",
                 "album_id": "363796",
                 "uploaded_at": 1624512830,
+                "download_folder": "re:[Tamabi] Bukiyou na Shitagokoro - A Clumsy Ulterior Motive ( (nHentai)",
             }
         ],
         "count": 25,
