@@ -45,12 +45,13 @@ class CLIarguments:
 
 def open_folder(folder: Path) -> None:
     if not folder.exists():
+        from cyberdrop_dl.constants import MODE_755
         from cyberdrop_dl.prompts import ask_should_create_folder
 
         if not ask_should_create_folder(folder):
             return
 
-        folder.mkdir(parents=True)
+        folder.mkdir(mode=MODE_755, parents=True)
 
     from cyberdrop_dl.utils import file_browser
 

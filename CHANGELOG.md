@@ -22,7 +22,31 @@ All notable changes to this project will be documented here. For more details, v
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## UNRELEASED
+## [10.17.3] - 2026-11-28
+
+### Fixed
+
+- Errors trying to log some failed downloads
+
+## [10.17.2] - 2026-11-28
+
+### Changed
+
+- Redact sensitive authentication info from HTTP headers and request payloads in the main log file
+
+### Deprecated
+
+- Python compiled with an SQLite version lower than v3.37.0 won't be supported on the next major release
+
+### Fixed
+
+- `retry` commands not working from the CLI
+
+## [10.17.1] - 2026-11-26
+
+### Changed:
+
+- Create a backup of the entire database before any auto update
 
 ### Added
 
@@ -32,7 +56,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Handle media with malformed/no names (Patreon)
 
-## [10.17.0] - 2026-11-26
+## [10.17.0] - 2026-11-22
 
 ### Added
 

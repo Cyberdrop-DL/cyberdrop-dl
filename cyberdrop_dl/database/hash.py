@@ -1,20 +1,19 @@
 from __future__ import annotations
 
+import contextlib
 import dataclasses
 import functools
 import logging
 import os
 from pathlib import Path
-from typing import TYPE_CHECKING, cast
-
-from cyberdrop_dl import aio
+from typing import TYPE_CHECKING, override
 
 from .common import Table
 from .definitions import CREATE_FILES, CREATE_HASH, CREATE_HASH_INDEX
 
 if TYPE_CHECKING:
-    import aiosqlite
-
+    from cyberdrop_dl import aiosqlite
+    from cyberdrop_dl.database.conn import DBConnection
     from cyberdrop_dl.url_objects import AbsoluteHttpURL
 
 
@@ -33,69 +32,73 @@ class PruneStats:
     dry_run: bool = False
 
 
+@dataclasses.dataclass(slots=True, frozen=True, kw_only=True)
+class HashMatch:
+    hash: str
+    modtime: int
+    size: int
+
+
 @dataclasses.dataclass(slots=True)
 class HashTable(Table, name="hash"):
     cwd: Path = dataclasses.field(init=False, default_factory=lambda: Path.cwd().expanduser().resolve())
 
+    @override
     async def create(self) -> None:
-        async with self.db.writer() as db_conn:
+        async with self.db.writer() as db_conn, contextlib.aclosing(await db_conn.cursor()) as cursor:
             for query in (CREATE_FILES, CREATE_HASH, CREATE_HASH_INDEX):
-                await db_conn.execute(query)
+                await cursor.execute(query)
 
             await db_conn.commit()
 
-    async def get_file_hash_exists(self, path: Path | str, hash_type: str) -> str | None:
-        query = "SELECT hash FROM hash WHERE folder= ? AND download_filename= ? AND hash_type= ? AND hash IS NOT NULL LIMIT 1;"
+    async def get(self, path: Path | str, hash_type: str) -> HashMatch | None:
+        sql = """
+        SELECT
+            hash.hash,
+            files.date,
+            files.file_size
+        FROM
+            hash
+            JOIN files ON hash.folder = files.folder
+            AND hash.download_filename = files.download_filename
+        WHERE
+            hash.folder = ?
+            AND hash.download_filename = ?
+            AND hash.hash_type = ?
+            AND hash.hash IS NOT NULL
+        LIMIT 1;
+        """
         path = self.cwd / path
         folder = str(path.parent)
         filename = path.name
 
         async with self.db.reader() as db_conn:
-            cursor = await db_conn.execute(query, (folder, filename, hash_type))
-            if row := await cursor.fetchone():
-                return row["hash"]
+            if row := await db_conn.execute_fetchone(sql, (folder, filename, hash_type)):
+                return HashMatch(hash=row["hash"], modtime=row["date"], size=row["file_size"])
 
-    async def get_files_with_hash_matches(
+    async def get_files(
         self,
         hash_value: str,
         size: int,
-        hash_algo: str | None = None,
+        hash_algo: str,
     ) -> list[aiosqlite.Row]:
-        if hash_algo:
-            query = """
-            SELECT
-              files.folder,
-              files.download_filename,
-              files.date
-            FROM
-              hash
-              JOIN files ON hash.folder = files.folder
-              AND hash.download_filename = files.download_filename
-            WHERE
-              hash.hash = ?
-              AND files.file_size = ?
-              AND hash.hash_type = ?;
-            """
-
-        else:
-            query = """
-            SELECT
-              files.folder,
-              files.download_filename
-            FROM
-              hash
-              JOIN files ON hash.folder = files.folder
-              AND hash.download_filename = files.download_filename
-            WHERE
-              hash.hash = ?
-              AND files.file_size = ?
-              AND hash.hash_type = ?;
-            """
+        sql = """
+        SELECT
+            files.folder,
+            files.download_filename,
+            files.date
+        FROM
+            hash
+            JOIN files ON hash.folder = files.folder
+            AND hash.download_filename = files.download_filename
+        WHERE
+            hash.hash = ?
+            AND files.file_size = ?
+            AND hash.hash_type = ?;
+        """
 
         async with self.db.reader() as db_conn:
-            rows = await db_conn.execute_fetchall(query, (hash_value, size, hash_algo))
-
-        return cast("list[aiosqlite.Row]", rows)
+            return await db_conn.execute_fetchall(sql, (hash_value, size, hash_algo))
 
     async def check_hash_exists(self, hash_type: str, hash_value: str) -> bool:
         if self.ignore_history:
@@ -103,8 +106,8 @@ class HashTable(Table, name="hash"):
 
         query = "SELECT 1 FROM hash WHERE hash.hash_type = ? AND hash.hash = ? LIMIT 1;"
         async with self.db.reader() as db_conn:
-            cursor = await db_conn.execute(query, (hash_type, hash_value))
-            return await cursor.fetchone() is not None
+            row = await db_conn.execute_fetchone(query, (hash_type, hash_value))
+            return row is not None
 
     async def prune_missing_files(self, *, dry_run: bool = False) -> PruneStats:
         """Delete every `hash` and `files` row whose file is no longer on disk."""
@@ -132,80 +135,67 @@ class HashTable(Table, name="hash"):
             # the memory, once it is over
             _path_exists_inner.cache_clear()
 
-    async def insert_or_update_hash_db(
-        self,
-        hash_value: str,
-        hash_algo: str,
-        file: Path | str,
-        original_filename: str | None,
-        referer: AbsoluteHttpURL | None,
-    ) -> None:
-        await self.insert_or_update_hashes(hash_value, hash_algo, file)
-        await self.insert_or_update_file(original_filename, referer, file)
-
-    async def insert_or_update_hashes(self, hash_value: str, hash_type: str, file: Path | str) -> None:
-        query = """
-        INSERT INTO hash (
-          hash, hash_type, folder, download_filename
-        )
+    async def upsert(self, hash_value: str, hash_type: str, file: Path | str) -> None:
+        sql = """
+        INSERT INTO hash
+           (hash, hash_type, folder, download_filename)
         VALUES
-          (?, ?, ?, ?) ON CONFLICT(
-            download_filename, folder, hash_type
-          ) DO
-        UPDATE
-        SET
-          hash = ?;
+           (:hash, :hash_type, :folder, :download_filename)
+        ON CONFLICT
+           (download_filename, folder, hash_type)
+        DO UPDATE SET
+            hash = :hash;
         """
 
-        full_path = self.cwd / file
-        download_filename = full_path.name
-        folder = str(full_path.parent)
+        file = self.cwd / file
         async with self.db.writer() as db_conn:
-            await db_conn.execute(query, (hash_value, hash_type, folder, download_filename, hash_value))
+            await db_conn.execute_and_close(
+                sql,
+                {
+                    "hash": hash_value,
+                    "hash_type": hash_type,
+                    "folder": str(file.parent),
+                    "download_filename": file.name,
+                },
+            )
             await db_conn.commit()
 
-    async def insert_or_update_file(
+    async def upsert_file(
         self,
         original_filename: str | None,
         referer: AbsoluteHttpURL | str | None,
         file: Path | str,
+        *,
+        size: int,
+        modtime: int,
     ) -> None:
-        query = """
+        sql = """
         INSERT INTO files (
-          folder, original_filename, download_filename,
-          file_size, referer, date
+          folder, original_filename, download_filename, file_size, referer, date
         )
         VALUES
-          (?, ?, ?, ?, ?, ?) ON CONFLICT(download_filename, folder) DO
-        UPDATE
-        SET
-          original_filename = ?,
-          file_size = ?,
-          referer = ?,
-          date = ?;
+          (:folder, :original_filename, :download_filename, :file_size, :referer, :date)
+        ON CONFLICT
+          (download_filename, folder)
+        DO UPDATE SET
+          original_filename = :original_filename ,
+          file_size = :file_size ,
+          referer = :referer ,
+          date = :date ;
         """
-        referer_ = str(referer) if referer else None
-        full_path = self.cwd / file
-        download_filename = full_path.name
-        folder = str(full_path.parent)
-        stat = await aio.stat(full_path)
-        file_size = stat.st_size
-        file_date = int(stat.st_mtime)
+
+        file = self.cwd / file
         async with self.db.writer() as db_conn:
-            await db_conn.execute(
-                query,
-                (
-                    folder,
-                    original_filename,
-                    download_filename,
-                    file_size,
-                    referer_,
-                    file_date,
-                    original_filename,
-                    file_size,
-                    referer_,
-                    file_date,
-                ),
+            await db_conn.execute_and_close(
+                sql,
+                {
+                    "folder": str(file.parent),
+                    "original_filename": original_filename,
+                    "download_filename": file.name,
+                    "file_size": size,
+                    "referer": str(referer) if referer else None,
+                    "date": modtime,
+                },
             )
             await db_conn.commit()
 
@@ -232,19 +222,18 @@ def _path_exists_inner(path: str) -> bool:
     return True
 
 
-async def _register_path_exists(db_conn: aiosqlite.Connection) -> None:
+async def _register_path_exists(db_conn: DBConnection) -> None:
     # Deterministic does not memoize calls with different arguments, that is what the cache above is
     # for. It lets SQLite treat the call as a pure expression, which is what we want here
     await db_conn.create_function(_PATH_EXISTS, 2, _path_exists, deterministic=True)
 
 
-async def _delete_missing(db_conn: aiosqlite.Connection, table: str) -> int:
-    cursor = await db_conn.execute(f"DELETE FROM {table} {_WHERE_MISSING};")  # noqa: S608
+async def _delete_missing(db_conn: DBConnection, table: str) -> int:
+    cursor = await db_conn.execute_and_close(f"DELETE FROM {table} {_WHERE_MISSING};")  # noqa: S608
     return cursor.rowcount
 
 
-async def _count_missing(db_conn: aiosqlite.Connection, table: str) -> int:
-    cursor = await db_conn.execute(f"SELECT COUNT(*) AS count FROM {table} {_WHERE_MISSING};")  # noqa: S608
-    row = await cursor.fetchone()
+async def _count_missing(db_conn: DBConnection, table: str) -> int:
+    row = await db_conn.execute_fetchone(f"SELECT COUNT(*) AS count FROM {table} {_WHERE_MISSING};")  #  # noqa: S608
     assert row is not None
     return row["count"]

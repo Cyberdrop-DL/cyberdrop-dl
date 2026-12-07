@@ -10,7 +10,7 @@ import pytest
 
 from cyberdrop_dl import aio, program_ui
 from cyberdrop_dl.__main__ import run_cdl
-from cyberdrop_dl.database import Database
+from cyberdrop_dl.database.db import Database
 from cyberdrop_dl.database.hash import _path_exists, _path_exists_inner
 from cyberdrop_dl.url_objects import AbsoluteHttpURL
 
@@ -41,11 +41,13 @@ def _stat_raises(target: Path, error: OSError) -> Generator[None]:
 async def _add_file(database: Database, file: Path) -> None:
     file.parent.mkdir(parents=True, exist_ok=True)
     file.write_text(file.name, encoding="utf8")
-    await database.hash.insert_or_update_hash_db(_HASH, "md5", file, file.name, _REFERER)
+    stat = await aio.stat(file)
+    await database.hash.upsert_file(file.name, _REFERER, file, size=stat.st_size, modtime=int(stat.st_mtime))
+    await database.hash.upsert(_HASH, "md5", file)
 
 
 async def _count(database: Database, table: str) -> int:
-    async with database.reader() as db_conn:
+    async with database._pool_mgr.reader() as db_conn:
         cursor = await db_conn.execute(f"SELECT COUNT(*) AS count FROM {table};")  # noqa: S608
         row = await cursor.fetchone()
         assert row is not None
@@ -53,7 +55,7 @@ async def _count(database: Database, table: str) -> int:
 
 
 async def _filenames(database: Database, table: str) -> set[str]:
-    async with database.reader() as db_conn:
+    async with database._pool_mgr.reader() as db_conn:
         rows = await db_conn.execute_fetchall(f"SELECT download_filename FROM {table};")  # noqa: S608
         return {row["download_filename"] for row in rows}
 
@@ -104,7 +106,7 @@ class TestPruneMissingFiles:
     async def test_removes_every_hash_algo_of_a_missing_file(self, database: Database, tmp_cwd: Path) -> None:
         gone = tmp_cwd / "gone.txt"
         await _add_file(database, gone)
-        await database.hash.insert_or_update_hashes(_HASH, "sha256", gone)
+        await database.hash.upsert(_HASH, "sha256", gone)
         assert await _count(database, "hash") == 2
         gone.unlink()
 
@@ -116,7 +118,7 @@ class TestPruneMissingFiles:
 
     async def test_removes_orphan_hash_row_with_no_files_row(self, database: Database, tmp_cwd: Path) -> None:
         orphan = tmp_cwd / "orphan.txt"
-        await database.hash.insert_or_update_hashes(_HASH, "md5", orphan)
+        await database.hash.upsert(_HASH, "md5", orphan)
         assert await _count(database, "files") == 0
 
         stats = await database.hash.prune_missing_files()

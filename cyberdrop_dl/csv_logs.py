@@ -124,7 +124,8 @@ class CSVLogsManager:
                 referer=referer,
                 parent=parent,
                 origin=origin,
-            )
+            ),
+            name=f"Errors from {url}",
         )
 
     def write_scrape_error(
@@ -141,7 +142,8 @@ class CSVLogsManager:
                 error=error_message,
                 origin=origin,
                 parent=parent,
-            )
+            ),
+            name=f"Errors from {url}",
         )
 
     def write_response(
@@ -169,7 +171,7 @@ def _write_resp_to_disk(
 ) -> None:
     ext = ".json" if "json" in response.content_type else ".html"
     file = _prepare_resp_file(folder, url, response.created_at, ext)
-    file.parent.mkdir(exist_ok=True)
+    file.parent.mkdir(mode=constants.MODE_755, exist_ok=True)
     try:
         _ = file.write_text(response.create_report(exc), "utf8")
     except OSError as e:

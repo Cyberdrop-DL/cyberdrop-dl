@@ -117,6 +117,11 @@ class FlaresolverrError(_UIError):
 class InvalidContentTypeError(_UIError):
     UI_MSG: str = "Invalid Content Type"
 
+    def __init__(self, received: str, *, expecting: str) -> None:
+        self.received: str = received
+        self.expecting: str = expecting
+        super().__init__(message=f"Received '{received}', was expecting {expecting}")
+
 
 class FileNameError(CDLBaseError):
     def __str__(self) -> str:

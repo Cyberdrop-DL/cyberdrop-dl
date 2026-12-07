@@ -11,7 +11,7 @@ from pydantic.fields import FieldInfo  # noqa: TC002
 
 from cyberdrop_dl import env
 from cyberdrop_dl.constants import DEFAULT_PARAMETER
-from cyberdrop_dl.utils import fast_cache, operators
+from cyberdrop_dl.utils import fast_cache, nested_itemgetter, nested_itemsetter
 
 if TYPE_CHECKING:
     from collections.abc import Generator, Iterable
@@ -155,14 +155,14 @@ def merge_dicts(
     additive_keys: Iterable[tuple[str, ...]] = (),
 ) -> dict[str, Any]:
     for keys in additive_keys:
-        get = operators.nested_itemgetter(*keys)
+        get = nested_itemgetter(*keys)
         try:
             current_value, new_value = get(dict1), get(dict2)
         except KeyError:
             continue
         else:
             new_value = merge_additive_args(current_value, new_value)
-            operators.nested_itemsetter(*keys)(dict2, new_value)
+            nested_itemsetter(*keys)(dict2, new_value)
 
     return _merge_dicts(dict1, dict2)
 

@@ -338,7 +338,7 @@ class VKCatalog(API.Endpoint[VKAPI]):
                 "enabled_features": "[]",
             },
         )
-        next_from = resp["section"]["next_from"]
+        next_from = resp["section"].get("next_from")
         return CatalogSection(section_id, next_from, resp["videos"])
 
 

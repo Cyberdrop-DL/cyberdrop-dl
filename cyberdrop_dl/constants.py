@@ -20,6 +20,7 @@ LOGS_DATE_FORMAT = "%Y_%m_%d"
 START_TIME = time.monotonic()
 STARTUP_TIME_STR = dt.datetime.now().strftime(LOGS_DATETIME_FORMAT)  # noqa: DTZ005
 CDL_USER_AGENT = f"cyberdrop-dl/{__version__}"
+MODE_755 = 0o755
 
 
 MISSING: Any = Sentinel("MISSING")

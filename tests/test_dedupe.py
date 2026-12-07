@@ -7,6 +7,7 @@ from unittest.mock import patch
 
 import pytest
 
+from cyberdrop_dl import aio
 from cyberdrop_dl.config import Config
 from cyberdrop_dl.csv_logs import CSVFiles
 from cyberdrop_dl.dedupe import Czkawka, _delete_file, _filter_db_matches
@@ -132,7 +133,9 @@ async def _seed_duplicates(manager: Manager, base_dir: Path, *names: str) -> tup
         file = base_dir / name
         file.parent.mkdir(parents=True, exist_ok=True)
         _ = file.write_text("same content", encoding="utf8")
-        await manager.database.hash.insert_or_update_hash_db(_HASH, "xxh128", file, None, None)
+        stat = await aio.stat(file)
+        await manager.database.hash.upsert_file(None, None, file, size=stat.st_size, modtime=int(stat.st_mtime))
+        await manager.database.hash.upsert(_HASH, "xxh128", file)
         files.append(file)
 
     return files, {_HASH: {files[0].stat().st_size: set(files)}}

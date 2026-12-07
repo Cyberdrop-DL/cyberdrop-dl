@@ -16,7 +16,7 @@ if TYPE_CHECKING:
     import sqlite3
     from collections.abc import Generator, Iterable
 
-    from cyberdrop_dl.database import Database
+    from cyberdrop_dl.database.db import Database
     from cyberdrop_dl.hasher import FileHashes
     from cyberdrop_dl.manager import Manager
 
@@ -64,7 +64,7 @@ class Czkawka:
 
     async def _dedupe(self, file_hashes: FileHashes, tg: asyncio.TaskGroup) -> None:
         async def delete_dupes(hash_value: str, size: int, paths: set[Path]) -> None:
-            db_matches = await self.database.hash.get_files_with_hash_matches(hash_value, size, "xxh128")
+            db_matches = await self.database.hash.get_files(hash_value, size, "xxh128")
             for original, file in _filter_db_matches(db_matches, self.base_dir):
                 if file not in paths:
                     continue

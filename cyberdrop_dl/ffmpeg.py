@@ -337,6 +337,7 @@ class Format:
     bitrate: int | None
     duration: TruncatedFloat | None
     tags: Tags
+    name: str | None
 
     @classmethod
     def from_dict(cls, format_info: dict[str, Any]) -> Self:
@@ -347,6 +348,7 @@ class Format:
             duration=_parse_duration(format_info.get("duration") or tags.get("duration")),
             bitrate=int(format_info.get("bitrate") or format_info.get("bit_rate") or 0) or None,
             tags=tags,
+            name=format_info.get("format_name"),
         )
 
 

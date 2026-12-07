@@ -1,16 +1,20 @@
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, cast, overload
+from typing import TYPE_CHECKING, overload
 
 import yarl
-from typing_extensions import TypeIs
+from typing_extensions import TypeIs, deprecated
 
 from cyberdrop_dl.utils import Deduper, is_blob_or_svg
 
 if TYPE_CHECKING:
-    from collections.abc import Callable, Iterable, Mapping
+    from collections.abc import Callable, Mapping
 
     from cyberdrop_dl.url_objects import AbsoluteHttpURL
+
+__tracebackhide__ = True
+
+type StringContainerButNotString = list[str] | tuple[str, ...] | set[str] | frozenset[str]
 
 
 def fix_query_params_encoding(link: str) -> str:
@@ -32,7 +36,7 @@ def str_to_url(url: str) -> yarl.URL:
         raise ValueError("Empty URL", url)
 
     if is_blob_or_svg(url):
-        raise ValueError(f"Invalid blob URL: {url}")
+        raise ValueError(f"Invalid URL (Blob): {url}")
 
     clean_url = fix_multi_slashes(fix_query_params_encoding(url))
     return yarl.URL(clean_url, encoded="%" in clean_url)
@@ -89,7 +93,7 @@ def ensure_trailing_slash(url: AbsoluteHttpURL) -> AbsoluteHttpURL:
     return url.with_path((url / "").path, keep_query=True, keep_fragment=True)
 
 
-def matches_any_host(url: yarl.URL, hosts: Iterable[str]) -> bool:
+def matches_any_host(url: yarl.URL, hosts: StringContainerButNotString) -> bool:
     if not url.host:
         return False
 
@@ -107,8 +111,9 @@ def _is_absolute_http_url(url: yarl.URL) -> TypeIs[AbsoluteHttpURL]:
     return url.absolute and url.scheme in {"http", "https"}
 
 
+@deprecated("use filter_query")
 def remove_query_params[T: yarl.URL](url: T, keep: tuple[str, ...]) -> T:
-    return cast("T", url.with_query([(name, value) for name, value in url.query.items() if name in keep] or None))
+    return filter_query(url, keep=keep)
 
 
 def is_ip_address(address: str) -> bool:
@@ -139,6 +144,45 @@ def sort_query[T: yarl.URL](item: Mapping[str, str] | T) -> list[tuple[str, str]
         return item.with_query(sort_query(item.query))
 
     return sorted(item.items())
+
+
+@overload
+def filter_query(
+    item: Mapping[str, str], keep: StringContainerButNotString = (), *, remove: StringContainerButNotString = ()
+) -> list[tuple[str, str]]: ...
+
+
+@overload
+def filter_query[T: yarl.URL](
+    item: T, keep: StringContainerButNotString = (), *, remove: StringContainerButNotString = ()
+) -> T: ...
+
+
+def filter_query[T: yarl.URL](
+    item: Mapping[str, str] | T, keep: StringContainerButNotString = (), *, remove: StringContainerButNotString = ()
+) -> list[tuple[str, str]] | T:
+    """Remove keys by name
+
+    if `remove` is supplied, remove any key with a matching name
+    if `keep` is supplied, remove any key not with a matching name
+    """
+    if is_url(item):
+        return item.with_query(filter_query(item.query, keep))
+
+    assert keep or remove, "You should provide keep or remove options"
+    assert not (keep and remove), "You should provide keep or remove, but not both"
+
+    if keep:
+
+        def should_keep(val: object) -> bool:
+            return val in keep
+
+    else:
+
+        def should_keep(val: object) -> bool:
+            return val not in remove
+
+    return [(name, value) for name, value in item.items() if should_keep(name)]
 
 
 def path_qs(url: yarl.URL) -> str:

@@ -10,12 +10,13 @@ from typing import TYPE_CHECKING, Any, ClassVar, Literal, final
 
 import yarl
 
-from cyberdrop_dl.crawlers.crawler import Crawler, SupportedPaths, URLConfig
+from cyberdrop_dl import aio
+from cyberdrop_dl.crawlers.crawler import API, Crawler, SupportedPaths, URLConfig
 from cyberdrop_dl.exceptions import DownloadError, ScrapeError
 from cyberdrop_dl.mediaprops import Resolution
 from cyberdrop_dl.network.http import HTTPConfig
 from cyberdrop_dl.utils import css, extr_text, json_ld, open_graph
-from cyberdrop_dl.utils.dataclass import DictDataclass
+from cyberdrop_dl.utils.dataclass import DictDataclass, struct
 from cyberdrop_dl.utils.errors import error_handling_wrapper
 from cyberdrop_dl.utils.urls import name_from_url, parse_http_url
 
@@ -33,8 +34,10 @@ class KVSVideo:
     title: str
     url: AbsoluteHttpURL
     resolution: Resolution
+    uploaded_at: int | None = None
 
 
+@final
 class Selector:
     UNAUTHORIZED = "div.video-holder:-soup-contains('This video is a private video')"
     FLASHVARS = "script:-soup-contains('video_id:')"
@@ -74,6 +77,9 @@ class KernelVideoSharingCrawler(Crawler, is_abc=True):
             cls.transform_url = cls.transform_kvs_url
             _ = URLConfig(trim=False)(cls)
 
+    def __post_init__(self) -> None:
+        self.ajax_api: KVSAjaxAPI = KVSAjaxAPI.from_crawler(self)
+
     @final
     @classmethod
     def transform_kvs_url(cls, url: AbsoluteHttpURL) -> AbsoluteHttpURL:
@@ -94,8 +100,8 @@ class KernelVideoSharingCrawler(Crawler, is_abc=True):
                 await self.search(scrape_item, query)
             case ["members", member_id, "public_videos" | "favourite_videos" | "private_videos", *_]:
                 await self.profile(scrape_item, member_id, entire_profile=False)
-            case ["members", member_id, *_]:
-                await self.profile(scrape_item, member_id)
+            case ["members", member_id] | ["members", member_id, ""]:
+                await self.profile(scrape_item, member_id, entire_profile=True)
             case ["videos" | "video", _, *_]:
                 await self.video(scrape_item)
             case ["albums" | "album", _]:
@@ -140,18 +146,18 @@ class KernelVideoSharingCrawler(Crawler, is_abc=True):
     async def profile(self, scrape_item: ScrapeItem, member_id: str, *, entire_profile: bool = False) -> None:
         profile_url = scrape_item.url.origin() / "members" / member_id
         soup = await self.request_soup(profile_url)
-        user_name = _extract_user_name(soup)
-        scrape_item.setup_as_profile(self.create_title(f"{user_name} [user]"))
+        profile = await _extract_profile(soup)
+        scrape_item.setup_as_profile(self.create_title(f"{profile.name} [user]"))
 
         if not entire_profile:
             await self._iter_videos(scrape_item, scrape_item.url)
             return
 
-        for selector, path in [
-            (Selector.Videos.PUBLIC, "public_videos"),
-            (Selector.Videos.PRIVATE, "private_videos"),
+        for should_scrape, path in [
+            (profile.has_public_videos, "public_videos"),
+            (profile.has_private_videos, "private_videos"),
         ]:
-            if soup.select_one(selector):
+            if should_scrape:
                 await self._iter_videos(scrape_item, profile_url / path)
 
     async def _iter_videos(self, scrape_item: ScrapeItem, url: AbsoluteHttpURL | None = None) -> None:
@@ -207,48 +213,20 @@ class KernelVideoSharingCrawler(Crawler, is_abc=True):
         src = css.select(soup, Selector.IMAGE, "src")
         await self.direct_file(scrape_item, self.parse_url(src))
 
-    async def _ajax_pagination(  # noqa: PLR0913
+
+class KVSAjaxAPI(API):
+    async def pager(
         self,
         url: AbsoluteHttpURL,
-        block_id: str,
         *,
-        last_page: int | None = None,
-        mode: str = "async",
-        function: str = "get_block",
-        is_private: int = 0,
-        sort_by: str = "",
-        from_query_param_name: str = "from",
-        q: str | None = None,
-    ) -> AsyncIterator[BeautifulSoup]:
-        page_url = url.with_query(
-            mode=mode,
-            function=function,
-            block_id=block_id,
-            is_private=is_private,
-            sort_by=sort_by,
-        )
-        if q is not None:
-            page_url = page_url.update_query(q=q)
-
-        for page in itertools.count(2):
-            if last_page is not None and page > last_page:
-                break
-            page_url = page_url.update_query({from_query_param_name: page})
-            try:
-                soup = await self.request_soup(page_url)
-            except DownloadError as e:
-                if e.status == 404:
-                    break
-                raise
-
-            yield soup
-
-    async def _ajax_pager(
-        self, url: AbsoluteHttpURL, from_params: tuple[str, ...] | str = ("from",), init_page: int = 1
+        settings: KVSAjaxPagination,
+        from_params: tuple[str, ...] | str = ("from",),
+        init_page: int = 1,
     ) -> AsyncIterator[BeautifulSoup]:
         if isinstance(from_params, str):
             from_params = (from_params,)
 
+        url = url.update_query(settings.__json__())
         for page in itertools.count(init_page):
             try:
                 soup = await self.request_soup(url.update_query(dict.fromkeys(from_params, page)))
@@ -260,7 +238,7 @@ class KernelVideoSharingCrawler(Crawler, is_abc=True):
             yield soup
 
 
-@dataclasses.dataclass(slots=True, frozen=True)
+@struct
 class KVSAjaxPagination:
     block_id: str
     function: str = "get_block"
@@ -273,9 +251,6 @@ class KVSAjaxPagination:
 
     def __json__(self) -> dict[str, str | int]:
         return {k: v for k, v in self if v is not None}
-
-    def __call__(self, url: AbsoluteHttpURL) -> AbsoluteHttpURL:
-        return url.update_query(self.__json__())
 
 
 def extract_kvs_video(cls: Crawler, soup: BeautifulSoup) -> KVSVideo:
@@ -295,6 +270,8 @@ def extract_kvs_video(cls: Crawler, soup: BeautifulSoup) -> KVSVideo:
         title = open_graph.get_title(soup) or css.page_title(soup)
         assert title
         video.title = css.rstrip_domain(title, cls.DOMAIN)
+    if date_str := _extract_upload_date(soup):
+        video.uploaded_at = cls.parse_iso_date(date_str)
     return video
 
 
@@ -379,8 +356,20 @@ def _deobfuscate_url(video_url_str: str, license_token: Sequence[int]) -> Absolu
     return url.with_path("/".join(new_parts[1:]), keep_query=True, keep_fragment=True)
 
 
-def _extract_user_name(soup: BeautifulSoup) -> str:
-    return css.select_text(soup, Selector.USER_NAME).partition("'s Profile")[0].strip().removesuffix("'s Page")
+@struct
+class Profile:
+    name: str
+    has_public_videos: bool
+    has_private_videos: bool
+
+
+@aio.to_thread
+def _extract_profile(soup: BeautifulSoup) -> Profile:
+    return Profile(
+        name=css.select_text(soup, Selector.USER_NAME).partition("'s Profile")[0].strip().removesuffix("'s Page"),
+        has_public_videos=bool(soup.select_one(Selector.Videos.PUBLIC)),
+        has_private_videos=bool(soup.select_one(Selector.Videos.PRIVATE)),
+    )
 
 
 def _extract_album_id(soup: BeautifulSoup) -> str | None:

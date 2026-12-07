@@ -1,22 +1,24 @@
 from __future__ import annotations
 
-import asyncio
 import dataclasses
 import html
-from typing import TYPE_CHECKING, NamedTuple, cast, overload
+from typing import TYPE_CHECKING, cast, final, overload
 
-from bs4 import BeautifulSoup
+from bs4 import BeautifulSoup, ResultSet
 from bs4.filter import SoupStrainer
 
+from cyberdrop_dl import aio
 from cyberdrop_dl.exceptions import ScrapeError
-from cyberdrop_dl.utils import catch, strict_variadic
+from cyberdrop_dl.utils import catch, strict_variadic, transform_generator
 
 if TYPE_CHECKING:
-    from collections.abc import Generator
+    from collections.abc import Coroutine, Generator, Iterable, Iterator
 
     from bs4.element import Tag
 
     from cyberdrop_dl.constants import HttpMethod
+
+__tracebackhide__ = True
 
 
 def _choose_html_parser() -> str:
@@ -30,21 +32,34 @@ def _choose_html_parser() -> str:
 
 HTML_PARSER = _choose_html_parser()
 
+may_block = aio.may_block("select")
+
+
+@may_block
+def _soup_select(tag: Tag, selector: str) -> ResultSet[Tag]:
+    return tag.select(selector)
+
+
+@may_block
+def _soup_select_one(tag: Tag, selector: str) -> Tag | None:
+    return tag.select_one(selector)
+
+
+@may_block
+def _soup_iselect(tag: Tag, selector: str) -> Iterator[Tag]:
+    return tag.css.iselect(selector)
+
 
 class SelectorError(ScrapeError):
     def __init__(self, message: str | None = None) -> None:
         super().__init__(422, message)
 
 
-class CssAttributeSelector(NamedTuple):
-    element: str
+@final
+@dataclasses.dataclass(slots=True, frozen=True)
+class Selector:
+    css: str
     attribute: str = ""
-
-    def __call__(self, soup: Tag) -> str:
-        return select(soup, self.element, self.attribute)
-
-    def text(self, tag: Tag) -> str:
-        return select_text(tag, self.element)
 
 
 @dataclasses.dataclass(slots=True)
@@ -54,25 +69,27 @@ class HTMLForm:
     inputs: dict[str, str | None]
 
 
+def _normalize_selector(selector: Selector | str, attribute: str | None = None) -> tuple[str, str | None]:
+    if type(selector) is Selector:
+        return selector.css, selector.attribute
+    return selector, attribute
+
+
 def _select_one(tag: Tag, selector: str) -> Tag:
     """Same as `tag.select_one` but asserts the result is not `None`"""
-    result = tag.select_one(selector)
+    result = _soup_select_one(tag, selector)
     if result is None:
         raise SelectorError(f"{selector} tag not found")
     return result
 
 
-def select_text(tag: Tag, selector: str, *, strip: bool = True, decompose: str | None = None) -> str:
+def select_text(tag: Tag, selector: Selector | str, *, strip: bool = True, decompose: str | None = None) -> str:
     """Same as `tag.select_one.get_text(strip=strip)` but asserts the result is not `None`"""
+    selector, _ = _normalize_selector(selector, None)
     inner_tag = select(tag, selector)
     if decompose:
-        for trash in inner_tag.select(decompose):
-            trash.decompose()
+        _decompose(tag, decompose)
     return text(inner_tag, strip=strip)
-
-
-def select_tag_text(html: str, tag_name: str) -> str:
-    return select_text(soup(html, parse_only=tag_name), tag_name)
 
 
 def attr_or_none(tag: Tag, *attributes: str) -> str | None:
@@ -104,6 +121,7 @@ def attr(tag: Tag, *attributes: str) -> str:
     raise SelectorError(f"{attributes = } not found")
 
 
+@may_block
 def text(tag: Tag, *, strip: bool = True) -> str:
     return tag.get_text(strip=strip)
 
@@ -116,7 +134,12 @@ def select(tag: Tag, selector: str) -> Tag: ...
 def select(tag: Tag, selector: str, attribute: str) -> str: ...
 
 
-def select(tag: Tag, selector: str, attribute: str | None = None) -> Tag | str:
+@overload
+def select(tag: Tag, selector: Selector) -> str: ...
+
+
+def select(tag: Tag, selector: Selector | str, attribute: str | None = None) -> Tag | str:
+    selector, attribute = _normalize_selector(selector, attribute)
     inner_tag = _select_one(tag, selector)
     if not attribute:
         return inner_tag
@@ -124,16 +147,21 @@ def select(tag: Tag, selector: str, attribute: str | None = None) -> Tag | str:
 
 
 @overload
-def iselect(tag: Tag, selector: str) -> Generator[Tag]: ...
+def iselect(tag: Tag, selector: str) -> Iterable[Tag]: ...
 
 
 @overload
-def iselect(tag: Tag, selector: str, attribute: str) -> Generator[str]: ...
+def iselect(tag: Tag, selector: Selector) -> Iterable[str]: ...
 
 
-def iselect(tag: Tag, selector: str, attribute: str | None = None) -> Generator[Tag] | Generator[str]:
+@overload
+def iselect(tag: Tag, selector: str, attribute: str) -> Iterable[str]: ...
+
+
+def iselect(tag: Tag, selector: Selector | str, attribute: str | None = None) -> Iterable[Tag] | Iterable[str]:
     """Same as `tag.select(selector)`, but it returns a generator instead of a list."""
-    tags = tag.css.iselect(selector)
+    selector, attribute = _normalize_selector(selector, attribute)
+    tags = _soup_iselect(tag, selector)
     if not attribute:
         yield from tags
 
@@ -143,13 +171,13 @@ def iselect(tag: Tag, selector: str, attribute: str | None = None) -> Generator[
                 yield attr
 
 
-def iselect_text(soup: Tag, /, selector: str, contains: tuple[str, ...] | str = ()) -> Generator[str]:
+def iselect_text(soup: Tag, /, selector: Selector | str, contains: tuple[str, ...] | str = ()) -> Iterable[str]:
+    selector, _ = _normalize_selector(selector, None)
     contains = strict_variadic(contains)
     for tag in iselect(soup, selector):
         content = text(tag)
-        for key in contains:
-            if key not in content:
-                continue
+        if contains and not all(key in content for key in contains):
+            continue
         yield content
 
 
@@ -170,9 +198,15 @@ def best_from_srcset(srcset: str) -> str:
     return options[best]
 
 
-def decompose(tag: Tag, selector: str) -> None:
-    for inner_tag in tag.select(selector):
+def _decompose(tag: Tag, selector: Selector | str) -> None:
+    selector, _ = _normalize_selector(selector, None)
+    for inner_tag in _soup_select(tag, selector):
         inner_tag.decompose()
+
+
+def decompose(tag: Tag, *selectors: Selector | str) -> None:
+    for trash in selectors:
+        _decompose(tag, trash)
 
 
 def rstrip_domain(title: str, domain: str) -> str:
@@ -214,20 +248,58 @@ def where(selector1: str, selector2: str, *selectors: str) -> str:
     return ":where(" + ", ".join(selectors) + ")"
 
 
+@may_block
 def soup(content: str, parse_only: tuple[str, ...] | str | None = None) -> BeautifulSoup:
     if not content:
         raise ScrapeError(204, "Received empty HTML response")
     return BeautifulSoup(content, HTML_PARSER, parse_only=SoupStrainer(parse_only) if parse_only is not None else None)
 
 
-async def asoup(content: str, parse_only: tuple[str, ...] | str | None = None) -> BeautifulSoup:
-    return await asyncio.to_thread(soup, content, parse_only)
-
-
 unescape = html.unescape
-iframes = CssAttributeSelector("iframe", "src")
-images = CssAttributeSelector("img", "srcset")
-links = CssAttributeSelector(":any-link", "href")
+
+IFRAME = Selector("iframe", "src")
+IMAGE = Selector("img", "srcset")
+ANY_LINK = Selector(":any-link", "href")
+VIDEO_SOURCE = Selector("video source", "src")
 
 select_or_none = catch(select, SelectorError)
 select_text_or_none = catch(select_text, SelectorError)
+select_all = transform_generator(list)(iselect)
+
+
+aselect = aio.to_thread(select)
+aselect_text = aio.to_thread(select_text)
+aiselect_text = aio.to_thread(transform_generator(list)(iselect_text))
+asoup = aio.to_thread(soup)
+apage_title = aio.to_thread(page_title)
+
+
+@overload
+def aiselect(tag: Tag, selector: str) -> aio.AsyncIteratorWrapper[Tag]: ...
+
+
+@overload
+def aiselect(tag: Tag, selector: Selector) -> Coroutine[None, None, list[str]]: ...
+
+
+@overload
+def aiselect(tag: Tag, selector: str, attribute: str) -> Coroutine[None, None, list[str]]: ...
+
+
+def aiselect(
+    tag: Tag, selector: Selector | str, attribute: str | None = None
+) -> Coroutine[None, None, list[str]] | aio.AsyncIteratorWrapper[Tag]:
+    selector, attribute = _normalize_selector(selector, attribute)
+    if attribute:
+        return _aselect_all_w_attributes(tag, selector, attribute)
+    return _aiselect_tags(tag, selector)
+
+
+@aio.to_thread
+def _aselect_all_w_attributes(tag: Tag, selector: str, attribute: str) -> list[str]:
+    return list(iselect(tag, selector, attribute))
+
+
+@aio.iterable_to_thread
+def _aiselect_tags(tag: Tag, selector: str) -> Iterable[Tag]:
+    return iselect(tag, selector)

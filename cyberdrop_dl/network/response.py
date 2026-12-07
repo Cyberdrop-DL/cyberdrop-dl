@@ -233,8 +233,7 @@ class AbstractResponse(ABC, Generic[_ResponseT]):
 
     def __check_content_type(self, content_type: str, *additional_content_types: str, expecting: str) -> None:
         if not any(type_ in self.content_type for type_ in (content_type, *additional_content_types)):
-            msg = f"Received {self.content_type}, was expecting {expecting}"
-            raise InvalidContentTypeError(message=msg)
+            raise InvalidContentTypeError(self.content_type, expecting=expecting)
 
 
 class _AIOHTTPResponse(AbstractResponse[ClientResponse]):

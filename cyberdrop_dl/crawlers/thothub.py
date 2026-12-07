@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, ClassVar, final
 
-from cyberdrop_dl.crawlers._kvs import KernelVideoSharingCrawler
+from cyberdrop_dl.crawlers._kvs import KernelVideoSharingCrawler, KVSAjaxPagination
 from cyberdrop_dl.crawlers.crawler import URLConfig
 from cyberdrop_dl.url_objects import AbsoluteHttpURL
 from cyberdrop_dl.utils import css
@@ -63,12 +63,14 @@ class ThotHubCrawler(KernelVideoSharingCrawler, ensure_trailing_slash=True):
         else:
             block_id, from_name = "list_videos_common_videos_list", "from"
 
-        async for soup in self._ajax_pagination(
+        async for soup in self.ajax_api.pager(
             scrape_item.url,
-            block_id=block_id,
-            sort_by="post_date",
-            q=query,
-            from_query_param_name=from_name,
+            settings=KVSAjaxPagination(
+                block_id=block_id,
+                sort_by="post_date",
+                q=query,
+            ),
+            from_params=from_name,
         ):
             for new_scrape_item in self.iter_children(scrape_item, soup, Selector.VIDEOS):
                 self.create_task(self.run(new_scrape_item))

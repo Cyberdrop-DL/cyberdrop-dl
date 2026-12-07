@@ -22,6 +22,7 @@ jobs:
         with:
           ref: ${{ github.ref_name }}
           persist-credentials: false
+          submodules: true
       - name: Install uv
         uses: astral-sh/setup-uv@v10.3.2
         with:
@@ -39,6 +40,6 @@ jobs:
       - name: Install Python 3.13
         run: uv python install 3.13
       - name: Build
-        run: uv build
+        run: make build
       - name: Publish
         run: uv publish

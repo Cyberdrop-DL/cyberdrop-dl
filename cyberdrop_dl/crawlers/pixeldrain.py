@@ -110,7 +110,7 @@ class PixelDrainProxyCrawler(Crawler):
 
 @HTTPConfig(rate_limit=(10, 1))
 @DownloadConfig(slots=2)
-@URLConfig(strict_host_match=True)
+@URLConfig(strict_host_match=True, ignore_fragment=False)
 class PixelDrainCrawler(Crawler):
     SUPPORTED_DOMAINS: ClassVar[SupportedDomains] = (
         "pixeldrain.com",

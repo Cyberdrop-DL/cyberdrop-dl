@@ -21,10 +21,9 @@ def _table(title: str | None, headers: Sequence[str], rows: Iterable[Row]) -> st
 
 
 def generate_report() -> str:
-    from cyberdrop_dl import __version__, dependencies, ffmpeg
+    from cyberdrop_dl import __version__, dependencies, ffmpeg, system
     from cyberdrop_dl.__main__ import __file__ as entrypoint
     from cyberdrop_dl.appdata import AppData
-    from cyberdrop_dl.utils import get_system_information
 
     return "\n".join(
         [
@@ -41,7 +40,7 @@ def generate_report() -> str:
             _table(
                 "System",
                 ["Name", "Value"],
-                _unpack(get_system_information().items()),
+                _unpack(system.get_info().items()),
             ),
             _table(
                 "AppData",

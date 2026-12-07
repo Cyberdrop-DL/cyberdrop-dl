@@ -4,16 +4,17 @@ import contextlib
 import logging
 import time
 from sqlite3 import IntegrityError
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, override
+
+from cyberdrop_dl.database import user_version
 
 from .common import Table
 from .definitions import CREATE_HISTORY, CREATE_MEDIA_INDEX
 
 if TYPE_CHECKING:
-    from collections.abc import Callable, Generator
+    from collections.abc import Callable, Generator, Sequence
 
-    import aiosqlite
-
+    from cyberdrop_dl import aiosqlite
     from cyberdrop_dl.crawlers.crawler import Crawler
     from cyberdrop_dl.url_objects import AbsoluteHttpURL, MediaItem
 
@@ -23,10 +24,11 @@ logger = logging.getLogger(__name__)
 
 
 class HistoryTable(Table, name="media"):
+    @override
     async def create(self) -> None:
         async with self.db.writer() as db_conn:
-            await db_conn.execute(CREATE_HISTORY)
-            await db_conn.executescript(CREATE_MEDIA_INDEX)
+            await db_conn.execute_and_close(CREATE_HISTORY)
+            await (await db_conn.executescript(CREATE_MEDIA_INDEX)).aclose()
             await db_conn.commit()
 
     async def apply_updates(self) -> None:
@@ -41,8 +43,7 @@ class HistoryTable(Table, name="media"):
 
         query = "SELECT referer, completed FROM media WHERE domain = ? and url_path = ? LIMIT 1;"
         async with self.db.reader() as db_conn:
-            cursor = await db_conn.execute(query, (domain, db_path))
-            row = await cursor.fetchone()
+            row = await db_conn.execute_fetchone(query, (domain, db_path))
 
         if row:
             return row["referer"], bool(row["completed"])
@@ -51,7 +52,7 @@ class HistoryTable(Table, name="media"):
     async def update_referer(self, domain: str, db_path: str, referer: AbsoluteHttpURL) -> None:
         query = "UPDATE media SET referer = ? WHERE domain = ? and url_path = ?"
         async with self.db.writer() as db_conn:
-            await db_conn.execute(query, (str(referer), domain, db_path))
+            await db_conn.execute_and_close(query, (str(referer), domain, db_path))
             await db_conn.commit()
 
     async def query_album(self, domain: str, album_id: str) -> dict[str, bool]:
@@ -87,86 +88,94 @@ class HistoryTable(Table, name="media"):
     async def set_album_id(self, domain: str, media_item: MediaItem) -> None:
         query = "UPDATE media SET album_id = ? WHERE domain = ? and url_path = ?"
         async with self.db.writer() as db_conn:
-            await db_conn.execute(query, (media_item.album_id, domain, media_item.db_path))
+            await db_conn.execute_and_close(query, (media_item.album_id, domain, media_item.db_path))
             await db_conn.commit()
 
-    async def check_complete_by_referer(self, domain: str | None, referer: AbsoluteHttpURL) -> bool:
+    async def check_complete_by_referer(self, domain: str | None, referers: Sequence[AbsoluteHttpURL]) -> bool:
         if self.ignore_history:
             return False
 
+        if not referers:
+            raise ValueError("At least one referer must be provided")
+
+        placeholders = ",".join("?" for _ in referers)
+        referer_list = [str(r) for r in referers]
+
         if domain is None:
-            query = "SELECT 1 FROM media WHERE referer = ? AND completed != 0 LIMIT 1"
-            params = (str(referer),)
+            query = f"SELECT 1 FROM media WHERE referer IN ({placeholders}) AND completed = 1 LIMIT 1"  # noqa: S608
+            params = referer_list
         else:
-            query = "SELECT 1 FROM media WHERE domain = ? AND referer = ? AND completed != 0 LIMIT 1"
-            params = domain, str(referer)
+            query = f"SELECT 1 FROM media WHERE domain = ? AND referer IN ({placeholders}) AND completed = 1 LIMIT 1"  # noqa: S608
+            params = domain, *referer_list
 
         async with self.db.reader() as db_conn:
-            cursor = await db_conn.execute(query, params)
-            return await cursor.fetchone() is not None
+            row = await db_conn.execute_fetchone(query, params)
+            return row is not None
 
-    async def insert_incompleted(self, domain: str, media_item: MediaItem) -> None:
+    async def _update_no_crawler(self, media_item: MediaItem):
         url_path = media_item.db_path
-        download_filename = media_item.download_filename or ""
+        sql = "UPDATE media SET domain = ?, album_id = ? WHERE domain = 'no_crawler' and url_path = ? and referer = ?"
 
-        async with self.db.writer() as db_conn:
-            cursor = await db_conn.cursor()
-            query = (
-                "UPDATE media SET domain = ?, album_id = ? WHERE domain = 'no_crawler' and url_path = ? and referer = ?"
-            )
+        async with self.db.writer() as db_conn, contextlib.aclosing(await db_conn.cursor()) as cursor:
             try:
-                await cursor.execute(query, (domain, media_item.album_id, url_path, str(media_item.referer)))
+                await cursor.execute(sql, (media_item.domain, media_item.album_id, url_path, str(media_item.referer)))
             except IntegrityError:
                 delete_query = "DELETE FROM media WHERE domain = 'no_crawler' and url_path = ?"
                 await cursor.execute(delete_query, (url_path,))
 
-            insert_query = """
-            INSERT OR IGNORE INTO media (
+    async def insert_incompleted(self, domain: str, media_item: MediaItem) -> None:
+        sql = """
+        INSERT INTO media (
             domain, url_path, referer, album_id,
             download_path, download_filename,
             original_filename, completed, created_at
-            )
-            VALUES
-            (
-                ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP
+        )
+        VALUES (
+            :domain, :url_path, :referer, :album_id,
+            :download_path, :download_filename,
+            :original_filename, :completed, CURRENT_TIMESTAMP
+        )
+        ON CONFLICT(domain, url_path, original_filename)
+        DO UPDATE SET
+            download_filename = COALESCE(
+                NULLIF(:download_filename, ''),
+                media.download_filename
             );
-            """
-
+        """
+        async with self.db.writer() as db_conn, contextlib.aclosing(await db_conn.cursor()) as cursor:
+            await self._update_no_crawler(media_item)
             await cursor.execute(
-                insert_query,
-                (
-                    domain,
-                    url_path,
-                    str(media_item.referer),
-                    media_item.album_id,
-                    str(media_item.download_folder),
-                    download_filename,
-                    media_item.original_filename,
-                    0,
-                ),
+                sql,
+                {
+                    "domain": domain,
+                    "url_path": media_item.db_path,
+                    "referer": str(media_item.referer),
+                    "album_id": media_item.album_id,
+                    "download_path": str(media_item.download_folder),
+                    "download_filename": media_item.download_filename,
+                    "original_filename": media_item.original_filename,
+                    "completed": 0,
+                },
             )
-            if download_filename:
-                query = "UPDATE media SET download_filename = ? WHERE domain = ? and url_path = ?"
-                await cursor.execute(query, (download_filename, domain, url_path))
             await db_conn.commit()
 
     async def mark_complete(self, domain: str, media_item: MediaItem) -> None:
         query = "UPDATE media SET completed = 1, completed_at = CURRENT_TIMESTAMP WHERE domain = ? and url_path = ?"
         async with self.db.writer() as db_conn:
-            await db_conn.execute(query, (domain, media_item.db_path))
+            await db_conn.execute_and_close(query, (domain, media_item.db_path))
             await db_conn.commit()
 
     async def add_filesize(self, item: MediaItem) -> None:
         assert item.size is not None
         query = """UPDATE media SET file_size=? WHERE domain = ? and url_path = ?"""
         async with self.db.writer() as db_conn:
-            await db_conn.execute(query, (item.size, item.domain, item.db_path))
+            await db_conn.execute_and_close(query, (item.size, item.domain, item.db_path))
             await db_conn.commit()
 
     async def add_duration(self, domain: str, media_item: MediaItem) -> None:
         query = "UPDATE media SET duration=? WHERE domain = ? and url_path = ?"
         async with self.db.writer() as db_conn:
-            await db_conn.execute(query, (media_item.duration, domain, media_item.db_path))
+            await db_conn.execute_and_close(query, (media_item.duration, domain, media_item.db_path))
             await db_conn.commit()
 
     async def get_duration(self, domain: str, media_item: MediaItem) -> float | None:
@@ -176,22 +185,21 @@ class HistoryTable(Table, name="media"):
         url_path = media_item.db_path
         query = "SELECT duration FROM media WHERE domain = ? and url_path = ? LIMIT 1"
         async with self.db.reader() as db_conn:
-            cursor = await db_conn.execute(query, (domain, url_path))
-            if row := await cursor.fetchone():
+            if row := await db_conn.execute_fetchone(query, (domain, url_path)):
                 return row["duration"]
 
     async def add_download_filename(self, domain: str, media_item: MediaItem) -> None:
         url_path = media_item.db_path
         query = "UPDATE media SET download_filename=? WHERE domain = ? and url_path = ? and download_filename = ''"
         async with self.db.writer() as db_conn:
-            await db_conn.execute(query, (media_item.download_filename, domain, url_path))
+            await db_conn.execute_and_close(query, (media_item.download_filename, domain, url_path))
             await db_conn.commit()
 
     async def check_filename_exists(self, filename: str) -> bool:
         query = "SELECT 1 FROM media WHERE download_filename = ? LIMIT 1"
         async with self.db.reader() as db_conn:
-            cursor = await db_conn.execute(query, (filename,))
-            return await cursor.fetchone() is not None
+            row = await db_conn.execute_fetchone(query, (filename,))
+            return row is not None
 
     async def get_downloaded_filename(self, domain: str, media_item: MediaItem) -> str | None:
         """Returns the downloaded filename from the database."""
@@ -202,18 +210,23 @@ class HistoryTable(Table, name="media"):
         url_path = media_item.db_path
         query = "SELECT download_filename FROM media WHERE domain = ? and url_path = ? LIMIT 1"
         async with self.db.reader() as db_conn:
-            cursor = await db_conn.execute(query, (domain, url_path))
-            if row := await cursor.fetchone():
+            if row := await db_conn.execute_fetchone(query, (domain, url_path)):
                 return row["download_filename"]
 
 
 async def apply_fixes(db_conn: aiosqlite.Connection) -> None:
+    cursor = await db_conn.execute("PRAGMA busy_timeout = 100;")
+    await (await cursor.execute("PRAGMA locking_mode = EXCLUSIVE;")).aclose()
     await _fix_domains(db_conn)
     await _fix_referers(db_conn)
     await _custom_fixes(db_conn)
 
 
 async def _fix_domains(db_conn: aiosqlite.Connection) -> None:
+    version = await user_version.get(db_conn)
+    if user_version.Marker.DOMAINS_FIXED in version:
+        return
+
     with _timed_update("old database domains"):
         updates = "\n".join(
             f"UPDATE OR REPLACE media SET domain = '{current}' WHERE domain = '{old}';"  # noqa: S608
@@ -225,8 +238,10 @@ async def _fix_domains(db_conn: aiosqlite.Connection) -> None:
                 ("goonbox", "jpg5.su"),
             ]
         )
-        await db_conn.executescript(updates)
+        await (await db_conn.executescript(updates)).aclose()
         await db_conn.commit()
+        new_user_version = version | user_version.Marker.DOMAINS_FIXED
+        await user_version.update(db_conn, new_user_version)
 
 
 def try_wrap[T](fn: Callable[..., T]) -> Callable[..., T]:
@@ -243,6 +258,10 @@ def try_wrap[T](fn: Callable[..., T]) -> Callable[..., T]:
 async def _fix_referers(db_conn: aiosqlite.Connection) -> None:
     from cyberdrop_dl.crawlers import Registry
 
+    version = await user_version.get(db_conn)
+    if user_version.Marker.REFERERS_FIXED_AT_10_15_4 in version:
+        return
+
     updates = ""
     with _timed_update("old database referers"):
         for crawler, fix in Registry.db_referer_fixes():
@@ -251,8 +270,10 @@ async def _fix_referers(db_conn: aiosqlite.Connection) -> None:
             await db_conn.create_function(fn_name, 1, try_wrap(fix), deterministic=True)
             updates += f"UPDATE OR REPLACE media SET referer = {fn_name}(referer) WHERE domain = '{crawler.DOMAIN}';"  # noqa: S608
 
-        await db_conn.executescript(updates)
+        await (await db_conn.executescript(updates)).aclose()
         await db_conn.commit()
+        new_user_version = version | user_version.Marker.REFERERS_FIXED_AT_10_15_4
+        await user_version.update(db_conn, new_user_version)
 
 
 async def _custom_fixes(db_conn: aiosqlite.Connection) -> None:
@@ -262,10 +283,17 @@ async def _custom_fixes(db_conn: aiosqlite.Connection) -> None:
     if not custom_fixes:
         return
 
+    version = await user_version.get(db_conn)
+    if user_version.Marker.CUSTOM_FIXES_AT_10_15_4 in version:
+        return
+
     with _timed_update("custom database fixes"):
         for crawler, fix in custom_fixes:
             logger.info("Applying '%s' fix (%s)", crawler.DOMAIN, fix.__name__)
             await fix(db_conn)
+
+        new_user_version = version | user_version.Marker.CUSTOM_FIXES_AT_10_15_4
+        await user_version.update(db_conn, new_user_version)
 
 
 @contextlib.contextmanager

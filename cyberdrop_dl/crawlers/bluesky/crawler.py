@@ -7,7 +7,7 @@ from cyberdrop_dl.crawlers.bluesky.types import Media
 from cyberdrop_dl.crawlers.crawler import Crawler, SupportedDomains, SupportedPaths
 from cyberdrop_dl.mediaprops import Resolution
 from cyberdrop_dl.url_objects import AbsoluteHttpURL
-from cyberdrop_dl.utils import operators, traversal
+from cyberdrop_dl.utils import nested_itemgetter, traversal
 from cyberdrop_dl.utils.errors import error_handling_wrapper
 
 if TYPE_CHECKING:
@@ -131,7 +131,7 @@ def _extract_media(record: Mapping[str, Any]) -> Generator[Media]:
     for path, blob in traversal.traverse(record, is_blob):
         blob = _normalize_blob(blob)
         asset_path = path[:-1]
-        asset = operators.nested_itemgetter(*asset_path)(record) if asset_path else record
+        asset = nested_itemgetter(*asset_path)(record) if asset_path else record
         cid = blob["ref"]["$link"]
         if (ratio := asset.get("aspectRatio")) and "$type" in ratio:
             ratio.pop("$type")
