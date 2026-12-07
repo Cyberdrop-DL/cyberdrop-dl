@@ -42,6 +42,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Some URLs being skipped as duplicates if they come from the same listing (PixelDrain/Nova)
 - All videos being skipped when downloading a profile (ashemaletube)
 - `403 - Forbidden` on videos (missav)
+- Handle new obfuscated video URLs (xHamster)
 
 ## [10.17.3] - 2026-11-28
 

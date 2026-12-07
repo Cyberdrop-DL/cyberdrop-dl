@@ -2,11 +2,10 @@ from __future__ import annotations
 
 import base64
 import codecs
-import dataclasses
 import itertools
 import json
 from enum import IntEnum
-from typing import TYPE_CHECKING, Any, ClassVar, Self, override
+from typing import TYPE_CHECKING, Any, ClassVar, Self, final, override
 
 from cyberdrop_dl import aio
 from cyberdrop_dl.crawlers.crawler import API, Crawler, SupportedPaths
@@ -14,7 +13,8 @@ from cyberdrop_dl.exceptions import ScrapeError
 from cyberdrop_dl.mediaprops import Resolution
 from cyberdrop_dl.network.http import HTTPConfig
 from cyberdrop_dl.url_objects import AbsoluteHttpURL
-from cyberdrop_dl.utils import extr_text, next_or_error, traversal, xor_decrypt
+from cyberdrop_dl.utils import b64_pad, extr_text, next_or_error, traversal, xor_decrypt
+from cyberdrop_dl.utils.dataclass import struct
 from cyberdrop_dl.utils.errors import error_handling_wrapper
 from cyberdrop_dl.utils.urls import URLDeduper, parse_http_url
 
@@ -28,6 +28,7 @@ _ALLOW_AV1 = False
 _DECRYPTION_KEY = b"xh7999"
 
 
+@final
 class Selector:
     VIDEO = "a.video-thumb__image-container"
     GALLERY = "[data-gallery-id] > a[href]"
@@ -46,7 +47,7 @@ def _decrypt_url(raw_url: str) -> str | None:
         return _decode_hex_url(raw_url)
 
     try:
-        decoded_url = base64.b64decode(raw_url)
+        decoded_url = base64.b64decode(b64_pad(raw_url))
         if decoded_url.startswith(b"xor_"):
             return xor_decrypt(decoded_url[4:], _DECRYPTION_KEY)
         if decoded_url.startswith(b"rot13_"):
@@ -115,6 +116,7 @@ class XhamsterCrawler(Crawler):
             case _:
                 raise ValueError
 
+    @override
     @classmethod
     def transform_url(cls, url: AbsoluteHttpURL) -> AbsoluteHttpURL:
         url = super().transform_url(url)
@@ -204,29 +206,46 @@ class XhamsterCrawler(Crawler):
         scrape_item.uploaded_at = video.created
         m3u8 = debrid_link = None
 
-        if best_format := video.best_mp4:
+        if video.best_mp4:
             debrid_link = video.best_mp4.url
-        else:
-            best_format = video.best_hls
-            m3u8, _ = await self.request_m3u8_playlist(video.best_hls.url)
+            vcodec = video.best_mp4.codec.name.lower()
+            res = video.best_mp4.resolution
 
-        filename = self.create_custom_filename(
-            video.title,
-            ext := ".mp4",
-            file_id=video.id,
-            video_codec=best_format.codec.name.lower(),
-            resolution=best_format.resolution,
-        )
+        elif video.best_hls:
+            vcodec = video.best_hls.codec.name.lower()
+            m3u8, info = await self.request_m3u8_playlist(video.best_hls.url)
+            res = info.resolution
+
+        else:
+            self.log.warning("Unable to parse any video formats from player config. Trying to get default video")
+            src = await self._default_video(scrape_item.url)
+            m3u8, info = await self.request_m3u8_playlist(src)
+            res, vcodec = info.resolution, info.codecs.video
 
         await self.handle_file(
             scrape_item.url,
             scrape_item,
-            video.id + ext,
-            custom_filename=filename,
+            video.id + (ext := ".mp4"),
+            ext,
+            custom_filename=self.create_custom_filename(
+                video.title,
+                ext,
+                file_id=video.id,
+                video_codec=vcodec,
+                resolution=res,
+            ),
             m3u8=m3u8,
             debrid_link=debrid_link,
             thumbnail=video.thumb,
+            metadata=video,
         )
+
+    async def _default_video(self, url: AbsoluteHttpURL) -> AbsoluteHttpURL:
+        soup = await self.request_soup(url)
+        for src in self.iter_urls(soup, "link[rel=preload][href]"):
+            if src.suffix == ".m3u8" and src.host == "video-nss.xhcdn.com":
+                return src
+        raise ScrapeError(422, "Unable to find any video source")
 
 
 class XHamsterAPI(API):
@@ -259,7 +278,7 @@ class XHamsterAPI(API):
         return User(name=info.get("displayName") or info["name"], page_url=web_page_url)
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@struct
 class User:
     name: str
     page_url: AbsoluteHttpURL
@@ -271,19 +290,19 @@ class Codec(IntEnum):
     AV1 = 3 if _ALLOW_AV1 else 0
 
 
-@dataclasses.dataclass(frozen=True, order=True, slots=True)
+@struct(order=True)
 class Format:
     resolution: Resolution
     codec: Codec
     url: AbsoluteHttpURL
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
+@struct
 class Video:
     id: str
     title: str
     created: int
-    best_hls: Format
+    best_hls: Format | None
     best_mp4: Format | None
     thumb: str | None
 
@@ -316,7 +335,7 @@ def _parse_video(initials: dict[str, Any], video_id: str | None = None) -> Video
         id=video_id,
         title=video["title"],
         created=video.get("created") or video["addTime"],
-        best_hls=max(hls_sources),
+        best_hls=max(hls_sources, default=None),
         best_mp4=max(mp4_sources, default=None),
         thumb=video.get("thumbURL") or video.get("posterUrl"),
     )
@@ -338,16 +357,20 @@ def _parse_xplayer_sources(xplayer_sources: dict[str, Any]) -> Iterable[Format]:
             if quality == "auto":
                 quality = None
 
-            url = _parse_url(url)
+            try:
+                url = _parse_url(url)
+            except ScrapeError as e:
+                XhamsterCrawler.get_logger().warning(e.message)
+                continue
+
             if url in seen_urls:
                 continue
 
             res = Resolution.parse(quality)
-            if res == Resolution.unknown() and (multi := next((p for p in url.parts if p.startswith("multi=")), None)):
-                best = next_or_error(reversed(multi.split(",")), "multi stream")
-                res = Resolution.parse(best.partition(":")[0])
+            if res == Resolution.unknown():
+                res = _res_from_url(url)
 
-            yield Format(res, Codec[codec.upper()], url)
+            yield Format(resolution=res, codec=Codec[codec.upper()], url=url)
 
     standard_sources: dict[str, list[dict[str, Any]]] = xplayer_sources.get("standard", {})
     for codec, formats_list in standard_sources.items():
@@ -357,6 +380,15 @@ def _parse_xplayer_sources(xplayer_sources: dict[str, Any]) -> Iterable[Format]:
     hls_sources: dict[str, dict[str, str]] = xplayer_sources.get("hls", {})
     for codec, format_dict in hls_sources.items():
         yield from parse_format(format_dict, codec)
+
+
+def _res_from_url(url: AbsoluteHttpURL) -> Resolution:
+    for p in url.parts:
+        if p.startswith("multi="):
+            best = next_or_error(reversed(p.split(",")), "multi stream")
+            return Resolution.parse(best.partition(":")[0])
+
+    return Resolution.unknown()
 
 
 def _ensure_signed_32int(int32: int) -> int:
@@ -472,7 +504,7 @@ def _decode_hex_url(encrypted_url: str) -> str:
     return decoded_array.decode("utf-8")
 
 
-@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
+@struct
 class Gallery:
     id: str
     title: str
@@ -495,7 +527,7 @@ class Gallery:
         )
 
 
-@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
+@struct
 class Image:
     id: int
     src: AbsoluteHttpURL
