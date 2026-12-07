@@ -648,7 +648,7 @@ wheels = [
 
 [[package]]
 name = "cyberdrop-dl-patched"
-version = "10.18.0.dev0"
+version = "10.18.0"
 source = { editable = "." }
 default-groups = "all"
 dependencies = [
