@@ -323,6 +323,22 @@ class RateLimiter(AsyncLimiter):
         return cls(max_rate=0, time_period=1)
 
 
+def apply_limiter[T](limiter: RateLimiter) -> Callable[[AsyncIterable[T]], AsyncGenerator[T]]:
+    async def new_gen(gen: AsyncIterable[T]) -> AsyncGenerator[T]:
+        async with maybe_aclosing(gen):
+            aiterator = aiter(gen)
+            while True:
+                await limiter.acquire()
+                try:
+                    value = await anext(aiterator)
+                except StopAsyncIteration:
+                    return
+                else:
+                    yield value
+
+    return new_gen
+
+
 @dataclasses.dataclass(slots=True, eq=False)
 class AsyncIOWrapper[AnyStr: (bytes, str)]:
     """An asynchronous context manager wrapper for a file object."""

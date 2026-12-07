@@ -169,8 +169,41 @@ class Tag:
     is_community: bool | None = None
 
 
+@struct
+class RateLimits:
+    gallery: aio.RateLimiter
+    tag: aio.RateLimiter
+    galleries_tagged: aio.RateLimiter
+    search: aio.RateLimiter
+    favorites: aio.RateLimiter
+
+
 class NHentaiAPI(API):
+    # https://nhentai.net/api/v2/docs
     ENTRYPOINT: ClassVar[AbsoluteHttpURL] = AbsoluteHttpURL("https://nhentai.net/api/v2")
+
+    def auth_headers(self) -> dict[str, str]:
+        if token := self.client.get_cookies(NHentaiCrawler.PRIMARY_URL).get("access_token"):
+            return {"Authorization": f"User {token}"}
+        return {}
+
+    def __post_init__(self) -> None:
+        if self.auth_headers():
+            self.limits: RateLimits = RateLimits(
+                gallery=aio.RateLimiter.w_no_burst(45, 60),
+                tag=aio.RateLimiter.w_no_burst(30, 60),
+                galleries_tagged=aio.RateLimiter.w_no_burst(30, 60),
+                search=aio.RateLimiter.w_no_burst(20, 60),
+                favorites=aio.RateLimiter.w_no_burst(20, 60),
+            )
+        else:
+            self.limits = RateLimits(
+                gallery=aio.RateLimiter.w_no_burst(20, 60),
+                tag=aio.RateLimiter.w_no_burst(15, 60),
+                galleries_tagged=aio.RateLimiter.w_no_burst(15, 60),
+                search=aio.RateLimiter.w_no_burst(10, 60),
+                favorites=aio.RateLimiter.w_no_burst(10, 60),
+            )
 
     @disk_cached_method(key="cdns", ttl=86_400 * 15)
     async def _get_cdns(self) -> dict[str, list[str]]:
@@ -186,11 +219,14 @@ class NHentaiAPI(API):
 
     async def gallery(self, gid: str) -> Gallery:
         url = self.ENTRYPOINT / "galleries" / gid
-        return await self.request_json(url)
+        async with self.limits.gallery:
+            return await self.request_json(url, headers=self.auth_headers())
 
     async def tag(self, tag_type: str, slug: str) -> Tag:
         url = self.ENTRYPOINT / "tags" / tag_type / slug
-        resp = await self.request_json(url)
+        async with self.limits.tag:
+            resp = await self.request_json(url, headers=self.auth_headers())
+
         return deserialize(Tag, resp)
 
     def galleries_tagged(
@@ -198,34 +234,29 @@ class NHentaiAPI(API):
     ) -> AsyncGenerator[list[int]]:
         sort = sort or "date"
         url = (self.ENTRYPOINT / "galleries/tagged").with_query(tag_id=tag_id, sort=sort)
-        return self._pager(url, init_page=init_page)
+        return aio.apply_limiter(self.limits.galleries_tagged)(self._pager(url, init_page=init_page))
 
     def search(
         self, query: str, *, sort: str | None = "date", init_page: str | int | None = 1
     ) -> AsyncGenerator[list[int]]:
         sort = sort or "date"
         url = (self.ENTRYPOINT / "search").with_query(query=query, sort=sort)
-        return self._pager(url, init_page=init_page)
+        return aio.apply_limiter(self.limits.search)(self._pager(url, init_page=init_page))
 
     def favorites(self, query_filter: str | None = None, init_page: str | int | None = 1) -> AsyncGenerator[list[int]]:
-        token = self.cookies.get("access_token")
-        if not token:
+        if not self.auth_headers():
             raise LoginError("No cookies provided to download favorites")
 
         url = self.ENTRYPOINT / "favorites"
         if query_filter:
             url = url.update_query(q=query_filter)
 
-        return self._pager(url, init_page=init_page, headers={"Authorization": f"User {token}"})
+        return aio.apply_limiter(self.limits.favorites)(self._pager(url, init_page=init_page))
 
-    async def _pager(
-        self,
-        url: AbsoluteHttpURL,
-        init_page: str | int | None = 1,
-        headers: dict[str, str] | None = None,
-    ) -> AsyncGenerator[list[int]]:
+    async def _pager(self, url: AbsoluteHttpURL, init_page: str | int | None = 1) -> AsyncGenerator[list[int]]:
         init_page = int(init_page or 1)
-        headers = headers or {}
+        headers = self.auth_headers()
+
         for page in itertools.count(init_page):
             resp = await self.request_json(url.update_query(page=page), headers=headers)
             yield [g["id"] for g in resp["result"]]
