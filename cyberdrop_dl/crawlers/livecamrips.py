@@ -56,5 +56,6 @@ class LiveCamRipsCrawler(Crawler):
     async def model(self, scrape_item: ScrapeItem) -> None:
         scrape_item.setup_as_profile("")
         async for soup in self.web_pager(scrape_item.url):
-            for new_item in self.iter_children(scrape_item, soup, ".tm-video-item > a"):
+            urls = await self.extr_urls(soup, ".tm-video-item > a")
+            for new_item in scrape_item.create_children(urls):
                 self.create_task(self.run(new_item))

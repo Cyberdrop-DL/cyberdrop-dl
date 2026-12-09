@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, ClassVar
+from typing import TYPE_CHECKING, ClassVar, final, override
 
 from cyberdrop_dl.crawlers._fluid_player import FluidPlayerCrawler
 from cyberdrop_dl.url_objects import AbsoluteHttpURL
@@ -12,8 +12,10 @@ if TYPE_CHECKING:
     from cyberdrop_dl.url_objects import ScrapeItem
 
 
+@final
 class Selector:
     IMAGES = "a#main_image_holder, .swiper-wrapper .swiper-slide a"
+    SEARCH_RESULTS = ".item > a"
 
 
 class AnySexCrawler(FluidPlayerCrawler):
@@ -28,6 +30,7 @@ class AnySexCrawler(FluidPlayerCrawler):
     FOLDER_DOMAIN: ClassVar[str] = "AnySex"
     PRIMARY_URL: ClassVar[AbsoluteHttpURL] = AbsoluteHttpURL("https://anysex.com")
 
+    @override
     async def fetch(self, scrape_item: ScrapeItem) -> None:
         match scrape_item.url.parts[1:]:
             case [*_, "video", video_id, _]:
@@ -49,8 +52,9 @@ class AnySexCrawler(FluidPlayerCrawler):
     async def photo_search(self, scrape_item: ScrapeItem, query: str) -> None:
         scrape_item.setup_as_album(self.create_title(query))
         async for soup in self.web_pager(scrape_item.url):
-            for new_scrape_item in self.iter_children(scrape_item, soup, ".item > a"):
-                self.create_task(self.run(new_scrape_item))
+            urls = await self.extr_urls(soup, Selector.SEARCH_RESULTS)
+            for new_item in scrape_item.create_children(urls):
+                self.create_task(self.run(new_item))
 
     @error_handling_wrapper
     async def album(self, scrape_item: ScrapeItem, album_id: str) -> None:
@@ -58,5 +62,6 @@ class AnySexCrawler(FluidPlayerCrawler):
         name = open_graph.title(soup)
         title = self.create_title(f"{name} [album]")
         scrape_item.setup_as_album(title, album_id=album_id)
-        for new_scrape_item in self.iter_children(scrape_item, soup, Selector.IMAGES):
-            self.create_task(self.run(new_scrape_item))
+        urls = await self.extr_urls(soup, Selector.IMAGES)
+        for new_item in scrape_item.create_children(urls):
+            self.create_task(self.run(new_item))

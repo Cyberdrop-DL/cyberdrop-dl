@@ -107,22 +107,24 @@ class PimpBunnyCrawler(Crawler):
 
         query = _pagination_query(scrape_item.url)
         async for soup in self._pager(url.with_query(query)):
-            for new_scrape_item in self.iter_children(scrape_item, soup, Selector.ITEM):
-                self.create_task(self.run(new_scrape_item))
+            urls = await self.extr_urls(soup, Selector.ITEM)
+            for new_item in scrape_item.create_children(urls):
+                self.create_task(self.run(new_item))
 
     @error_handling_wrapper
     async def model(self, scrape_item: ScrapeItem, model_name: str) -> None:
         model_url = scrape_item.url.origin() / "onlyfans-models" / model_name / ""
-        has_albums: bool = False
+        has_albums: bool | None = None
         soup, pages = await aio.peek_next(self._pager(model_url.with_query(_pagination_query(scrape_item.url))))
         name = css.select_text(soup, Selector.MODEL_NAME)
         scrape_item.setup_as_profile(self.create_title(f"{name} [model]"))
 
         async for soup in pages:
-            for new_item in self.iter_children(scrape_item, soup, Selector.ITEM):
+            urls = await self.extr_urls(soup, Selector.ITEM)
+            for new_item in scrape_item.create_children(urls):
                 self.create_task(self.run(new_item))
 
-            if not has_albums:
+            if has_albums is None:
                 has_albums = bool(soup.select_one(Selector.ALBUM_TAB))
 
         if has_albums:
@@ -139,16 +141,15 @@ class PimpBunnyCrawler(Crawler):
     @error_handling_wrapper
     async def model_albums(self, scrape_item: ScrapeItem, model_name: str) -> None:
         albums_url = scrape_item.url.origin() / "albums/models" / model_name / ""
-        name: str = ""
-
         query = _pagination_query(scrape_item.url)
-        async for soup in self._pager(albums_url.with_query(query)):
-            if not name:
-                name = css.select_text(soup, Selector.MODEL_NAME)
-                scrape_item.setup_as_profile(self.create_title(f"{name} [model]"))
+        soup, pages = await aio.peek_next(self._pager(albums_url.with_query(query)))
+        name = await css.aselect_text(soup, Selector.MODEL_NAME)
+        scrape_item.setup_as_profile(self.create_title(f"{name} [model]"))
 
-            for new_scrape_item in self.iter_children(scrape_item, soup, Selector.ITEM):
-                self.create_task(self.run(new_scrape_item))
+        async for soup in pages:
+            urls = await self.extr_urls(soup, Selector.ITEM)
+            for new_item in scrape_item.create_children(urls):
+                self.create_task(self.run(new_item))
 
     @error_handling_wrapper
     async def video(self, scrape_item: ScrapeItem) -> None:

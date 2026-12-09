@@ -55,7 +55,8 @@ class BunkrAlbumsCrawler(Crawler):
         scrape_item.setup_as_profile(title)
 
         async for soup in self.web_pager(scrape_item.url.update_query(per=100)):
-            for new_item in self.iter_children(scrape_item, soup, Selector.ALBUMS):
+            urls = await self.extr_urls(soup, Selector.ALBUMS)
+            for new_item in scrape_item.create_children(urls):
                 self.handle_external_links(new_item)
 
     @override

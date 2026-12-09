@@ -52,8 +52,9 @@ class LuxureTVCrawler(Crawler):
             url /= ""
 
         async for soup in self.web_pager(url, impersonate=True):
-            for new_scrape_item in self.iter_children(scrape_item, soup, Selector.VIDEOS_THUMBS):
-                self.create_task(self.run(new_scrape_item))
+            urls = await self.extr_urls(soup, Selector.VIDEOS_THUMBS)
+            for new_item in scrape_item.create_children(urls):
+                self.create_task(self.run(new_item))
 
     @error_handling_wrapper
     async def video(self, scrape_item: ScrapeItem, video_id: str) -> None:

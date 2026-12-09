@@ -146,7 +146,8 @@ class LeakedZoneCrawler(Crawler):
 
         sleep = aio.periodic_sleep(10)
         async for soup in pages:
-            for new_item in self.iter_children(scrape_item, soup, Selector.PROFILE_MEDIA):
+            urls = await self.extr_urls(soup, Selector.PROFILE_MEDIA)
+            for new_item in scrape_item.create_children(urls):
                 self.create_task(self.run(new_item))
                 scrape_item.add_children()
                 await sleep()

@@ -259,7 +259,8 @@ class WordPressHTMLCrawler(WordPressBaseCrawler, is_generic=True):
     async def _post_pager(self, scrape_item: ScrapeItem) -> None:
         sleep = aio.periodic_sleep(10)
         async for soup in self.web_pager(scrape_item.url):
-            for new_item in self.iter_children(scrape_item, soup, Selector.POST_LINK_FROM_PAGE):
+            urls = await self.extr_urls(soup, Selector.POST_LINK_FROM_PAGE)
+            for new_item in scrape_item.create_children(urls):
                 self.create_task(self.run(new_item))
                 await sleep()
 

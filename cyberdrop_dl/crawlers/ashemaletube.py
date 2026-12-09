@@ -104,8 +104,9 @@ class AShemaleTubeCrawler(Crawler):
     @error_handling_wrapper
     async def gallery(self, scrape_item: ScrapeItem) -> None:
         async for soup in self.web_pager(scrape_item.url):
-            for new_scrape_item in self.iter_children(scrape_item, soup, Selector.GALLERY_ALBUM):
-                self.create_task(self.run(new_scrape_item))
+            urls = await self.extr_urls(soup, Selector.GALLERY_ALBUM)
+            for new_item in scrape_item.create_children(urls):
+                self.create_task(self.run(new_item))
 
     @error_handling_wrapper
     async def album(self, scrape_item: ScrapeItem) -> None:
@@ -115,7 +116,8 @@ class AShemaleTubeCrawler(Crawler):
 
         sleep = aio.periodic_sleep(10)
         async for soup in pages:
-            for new_item in self.iter_children(scrape_item, soup, Selector.ALBUM_IMAGES):
+            urls = await self.extr_urls(soup, Selector.ALBUM_IMAGES)
+            for new_item in scrape_item.create_children(urls):
                 self.create_task(self.run(new_item, check_referer=True))
                 await sleep()
 
@@ -132,7 +134,8 @@ class AShemaleTubeCrawler(Crawler):
         sleep = aio.periodic_sleep(10)
         selector = MEDIA_SELECTOR_MAP[collection_type]
         async for soup in pages:
-            for new_item in self.iter_children(scrape_item, soup, selector):
+            urls = await self.extr_urls(soup, selector)
+            for new_item in scrape_item.create_children(urls):
                 found_videos = True
                 self.create_task(self.run(new_item))
                 await sleep()

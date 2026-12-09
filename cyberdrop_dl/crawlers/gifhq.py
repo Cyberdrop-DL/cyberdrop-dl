@@ -67,7 +67,9 @@ class GifHQCrawler(Crawler):
             sources="",
         )
 
-        for page in itertools.count(int(scrape_item.url.query.get("p", 1))):
+        init_page = int(scrape_item.url.query.get("p", 1))
+        for page in itertools.count(init_page):
             soup = await self.request_soup(url.update_query(p=page))
-            for child in self.iter_children(scrape_item, soup, "h5.card-title > a"):
+            urls = await self.extr_urls(soup, "h5.card-title > a")
+            for child in scrape_item.create_children(urls):
                 self.create_task(self.run(child))

@@ -74,12 +74,13 @@ class NoodleMagazineCrawler(Crawler):
             page_url = scrape_item.url.with_query(p=page)
             soup = await self.request_soup(page_url)
 
-            for new_scrape_item in self.iter_children(scrape_item, soup, Selector.VIDEOS):
-                if new_scrape_item.url in seen_urls:
+            urls = await self.extr_urls(soup, Selector.VIDEOS)
+            for new_item in scrape_item.create_children(urls):
+                if new_item.url in seen_urls:
                     continue
 
                 n_videos += 1
-                self.create_task(self.run(new_scrape_item, check_referer=True))
+                self.create_task(self.run(new_item, check_referer=True))
 
             if n_videos < _VIDEO_PER_PAGE:
                 break

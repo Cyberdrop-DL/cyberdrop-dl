@@ -52,8 +52,9 @@ class ThotHubCrawler(KernelVideoSharingCrawler, ensure_trailing_slash=True):
         title = self.create_title(f"{title} [{type_}]")
         scrape_item.setup_as_album(title)
 
-        for new_scrape_item in self.iter_children(scrape_item, soup, Selector.VIDEOS):
-            self.create_task(self.run(new_scrape_item))
+        urls = await self.extr_urls(soup, Selector.VIDEOS)
+        for new_item in scrape_item.create_children(urls):
+            self.create_task(self.run(new_item))
 
         await self._iter_extra_pages(scrape_item, type_, query)
 
@@ -72,5 +73,6 @@ class ThotHubCrawler(KernelVideoSharingCrawler, ensure_trailing_slash=True):
             ),
             from_params=from_name,
         ):
-            for new_scrape_item in self.iter_children(scrape_item, soup, Selector.VIDEOS):
-                self.create_task(self.run(new_scrape_item))
+            urls = await self.extr_urls(soup, Selector.VIDEOS)
+            for new_item in scrape_item.create_children(urls):
+                self.create_task(self.run(new_item))

@@ -173,5 +173,6 @@ class ImagePondCrawler(Crawler):
         scrape_item.setup_as_profile(title)
 
         async for soup in self.web_pager(scrape_item.url):
-            for new_item in self.iter_children(scrape_item, soup, Selector.USER_FILES):
+            urls = await self.extr_urls(soup, Selector.USER_FILES)
+            for new_item in scrape_item.create_children(urls):
                 self.create_task(self.run(new_item))

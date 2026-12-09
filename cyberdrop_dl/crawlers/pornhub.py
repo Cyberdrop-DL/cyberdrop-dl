@@ -286,7 +286,7 @@ class PornHubProfileCrawler:
             return
 
         soup = await self.crawler.request_soup(self.profile.url)
-        name = css.select_text(soup, Selector.Profile.NAME, decompose="span")
+        name = await css.aselect_text(soup, Selector.Profile.NAME, decompose="span")
         title = self.crawler.create_title(f"{name} [{self.profile.type.removesuffix('s')}]")
         self.item.setup_as_profile(title)
         self.item.markers.append(self.profile)
@@ -294,7 +294,8 @@ class PornHubProfileCrawler:
     async def _iter_pages(self, selector: str) -> None:
         sleep = aio.periodic_sleep(10)
         async for soup in self.crawler.web_pager(self.item.url):
-            for new_item in self.crawler.iter_children(self.item, soup, selector):
+            urls = await self.crawler.extr_urls(soup, selector)
+            for new_item in self.item.create_children(urls):
                 self.crawler.create_task(self.crawler.run(new_item))
                 await sleep()
 

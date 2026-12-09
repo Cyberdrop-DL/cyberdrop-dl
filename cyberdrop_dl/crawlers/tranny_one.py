@@ -76,9 +76,10 @@ class TrannyOneCrawler(Crawler):
             page_url = scrape_item.url.with_query(pageId=page)
             soup = await self.request_soup(page_url)
             n_videos = 0
-            for new_scrape_item in self.iter_children(scrape_item, soup, Selector.ITEM_THUMBS):
+            urls = await self.extr_urls(soup, Selector.ITEM_THUMBS)
+            for new_item in scrape_item.create_children(urls):
                 n_videos += 1
-                self.create_task(self.run(new_scrape_item))
+                self.create_task(self.run(new_item))
 
             if n_videos < MAX_VIDEO_COUNT_PER_PAGE:
                 break
@@ -96,12 +97,13 @@ class TrannyOneCrawler(Crawler):
     @error_handling_wrapper
     async def model(self, scrape_item: ScrapeItem, model_id: str) -> None:
         soup = await self.request_soup(scrape_item.url)
-        name = css.select_text(soup, Selector.MODEL_NAME)
+        name = await css.aselect_text(soup, Selector.MODEL_NAME)
         scrape_item.setup_as_profile(self.create_title(f"{name} [model]"))
 
         ajax_url = self.PRIMARY_URL.with_query(area="pornstarsViewer", ajax=1, id=model_id, tab="albums")
         soup = await self.request_soup(ajax_url)
-        for new_scrape_item in self.iter_children(scrape_item, soup, Selector.ITEM_THUMBS):
-            self.create_task(self.run(new_scrape_item))
+        urls = await self.extr_urls(soup, Selector.ITEM_THUMBS)
+        for new_item in scrape_item.create_children(urls):
+            self.create_task(self.run(new_item))
 
         await self._iter_videos(scrape_item)

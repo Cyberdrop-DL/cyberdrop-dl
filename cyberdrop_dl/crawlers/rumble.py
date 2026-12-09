@@ -151,7 +151,8 @@ class RumbleCrawler(Crawler):
                     continue
 
                 # Fallback if we made the request with Flaresolverr. Video objects in the HTML are destroyed after JS loads
-                for new_item in self.iter_children(scrape_item, soup, "rum-video-thumbnail a"):
+                urls = await self.extr_urls(soup, "rum-video-thumbnail a")
+                for new_item in scrape_item.create_children(urls):
                     self.create_task(self.run(new_item))
                     scrape_item.add_children()
                     await sleep()

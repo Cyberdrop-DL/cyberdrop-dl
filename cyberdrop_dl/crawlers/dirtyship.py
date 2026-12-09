@@ -53,8 +53,9 @@ class DirtyShipCrawler(Crawler):
         scrape_item.setup_as_album(title)
 
         async for soup in pages:
-            for new_scrape_item in self.iter_children(scrape_item, soup, Selector.PLAYLIST_ITEM):
-                self.create_task(self.run(new_scrape_item))
+            urls = await self.extr_urls(soup, Selector.PLAYLIST_ITEM)
+            for new_item in scrape_item.create_children(urls):
+                self.create_task(self.run(new_item))
 
     @error_handling_wrapper
     async def video(self, scrape_item: ScrapeItem) -> None:

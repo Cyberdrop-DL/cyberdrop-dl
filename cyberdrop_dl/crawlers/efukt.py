@@ -78,8 +78,9 @@ class EfuktCrawler(Crawler):
     @error_handling_wrapper
     async def homepage(self, scrape_item: ScrapeItem) -> None:
         async for soup in self.web_pager(scrape_item.url):
-            for new_scrape_item in self.iter_children(scrape_item, soup, Selector.VIDEO_THUMBS):
-                self.create_task(self.run(new_scrape_item, check_referer=True))
+            urls = await self.extr_urls(soup, Selector.VIDEO_THUMBS)
+            for new_item in scrape_item.create_children(urls):
+                self.create_task(self.run(new_item, check_referer=True))
 
     @error_handling_wrapper
     async def series(self, scrape_item: ScrapeItem) -> None:
@@ -88,8 +89,9 @@ class EfuktCrawler(Crawler):
         scrape_item.setup_as_album(self.create_title(f"{title} [series]"))
 
         async for soup in pages:
-            for new_scrape_item in self.iter_children(scrape_item, soup, Selector.VIDEO_THUMBS):
-                self.create_task(self.run(new_scrape_item, check_referer=True))
+            urls = await self.extr_urls(soup, Selector.VIDEO_THUMBS)
+            for new_item in scrape_item.create_children(urls):
+                self.create_task(self.run(new_item, check_referer=True))
 
     @error_handling_wrapper
     async def media(self, scrape_item: ScrapeItem) -> None:

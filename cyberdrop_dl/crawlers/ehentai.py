@@ -54,8 +54,9 @@ class EHentaiCrawler(Crawler):
         scrape_item.uploaded_at = self.parse_iso_date(css.select_text(soup, Selector.DATE))
 
         async for soup in pages:
-            for new_scrape_item in self.iter_children(scrape_item, soup, Selector.ALBUM_IMAGES):
-                self.create_task(self.run(new_scrape_item, check_referer=True))
+            urls = await self.extr_urls(soup, Selector.ALBUM_IMAGES)
+            for new_item in scrape_item.create_children(urls):
+                self.create_task(self.run(new_item, check_referer=True))
 
     @error_handling_wrapper
     async def image(self, scrape_item: ScrapeItem) -> None:

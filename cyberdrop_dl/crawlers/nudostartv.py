@@ -46,7 +46,8 @@ class NudoStarTVCrawler(Crawler):
         sleep = aio.periodic_sleep(10)
         async with aio.non_cancelling_taskgroup() as tg:
             async for soup in pages:
-                for new_item in self.iter_children(scrape_item, soup, Selector.CONTENT):
+                urls = await self.extr_urls(soup, Selector.CONTENT)
+                for new_item in scrape_item.create_children(urls):
                     tg.create_task(self._image_task(new_item))
                     await sleep()
 

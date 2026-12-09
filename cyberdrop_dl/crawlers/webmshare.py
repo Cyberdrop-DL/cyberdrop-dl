@@ -87,5 +87,6 @@ class WebmShareCrawler(Crawler):
                     _ = await self.request_soup_w_form(self.PRIMARY_URL / "jRjR8")
 
         soup = await self.request_soup(scrape_item.url)
-        for new_item in self.iter_children(scrape_item, soup, ".container a[href^='/']"):
+        urls = await self.extr_urls(soup, ".container a[href^='/']")
+        for new_item in scrape_item.create_children(urls):
             self.create_task(self.run(new_item))

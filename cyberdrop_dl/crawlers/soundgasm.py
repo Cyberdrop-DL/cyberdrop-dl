@@ -37,7 +37,8 @@ class SoundGasmCrawler(Crawler):
         scrape_item.setup_as_profile("")
         soup = await self.request_soup(scrape_item.url)
 
-        for new_item in self.iter_children(scrape_item, soup, ".sound-details a"):
+        urls = await self.extr_urls(soup, ".sound-details a")
+        for new_item in scrape_item.create_children(urls):
             self.create_task(self.run(new_item, check_referer=True))
 
     @error_handling_wrapper

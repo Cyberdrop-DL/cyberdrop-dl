@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 import urllib.parse
 from typing import TYPE_CHECKING, Any, ClassVar, final
 
@@ -12,8 +13,6 @@ from cyberdrop_dl.utils.errors import error_handling_wrapper
 from cyberdrop_dl.utils.urls import name_from_url
 
 if TYPE_CHECKING:
-    from collections.abc import Generator
-
     from bs4 import BeautifulSoup
 
     from cyberdrop_dl.url_objects import AbsoluteHttpURL, ScrapeItem
@@ -132,7 +131,8 @@ class CheveretoCrawler(Crawler, is_generic=True):
 
         async for soup in pages:
             if albums:
-                for sub_album in self.iter_children(scrape_item, soup, Selector.ITEM):
+                urls = await self.extr_urls(soup, Selector.ITEM)
+                for sub_album in scrape_item.create_children(urls):
                     self.create_task(self.run(sub_album))
 
                 continue
@@ -157,7 +157,8 @@ class CheveretoCrawler(Crawler, is_generic=True):
 
         sleep = aio.periodic_sleep(10)
         async for soup in self.web_pager(_sort_by_new(scrape_item.url / "sub"), trim=False):
-            for sub_album in self.iter_children(scrape_item, soup, Selector.ITEM):
+            urls = await self.extr_urls(soup, Selector.ITEM)
+            for sub_album in scrape_item.create_children(urls):
                 self.create_task(self.run(sub_album))
                 await sleep()
 
@@ -167,7 +168,7 @@ class CheveretoCrawler(Crawler, is_generic=True):
         downloaded = await self.get_completed_by_album(album_id) if album_id else None
         sleep = aio.periodic_sleep(10)
         async with aio.non_cancelling_taskgroup() as tg:
-            for web_url, src_url in self._extract_album_files(soup):
+            for web_url, src_url in await self._extract_album_files(soup):
                 if downloaded and src_url in downloaded:
                     continue
 
@@ -219,13 +220,16 @@ class CheveretoCrawler(Crawler, is_generic=True):
         scrape_item.uploaded_at = self.parse_iso_date(css.select(soup, Selector.DATE))
         await self.direct_file(scrape_item, src)
 
-    def _extract_album_files(self, soup: BeautifulSoup) -> Generator[tuple[AbsoluteHttpURL, AbsoluteHttpURL]]:
-        for item in css.iselect(soup, ".list-item[data-object]"):
-            web_url = self.parse_url(css.select(item, "a.image-container", "href"))
-            encoded_data = css.attr(item, "data-object")
-            data = json.loads(urllib.parse.unquote(encoded_data))
-            src_url = self.parse_url(data["image"]["url"])
-            yield self.transform_url(web_url), src_url
+    async def _extract_album_files(self, soup: BeautifulSoup) -> list[tuple[AbsoluteHttpURL, AbsoluteHttpURL]]:
+        def parse():
+            for item in css.iselect(soup, ".list-item[data-object]"):
+                web_url = self.parse_url(css.select(item, "a.image-container", "href"))
+                encoded_data = css.attr(item, "data-object")
+                data = json.loads(urllib.parse.unquote(encoded_data))
+                src_url = self.parse_url(data["image"]["url"])
+                yield self.transform_url(web_url), src_url
+
+        return await asyncio.to_thread(lambda: list(parse()))
 
 
 def _id(slug: str) -> str:

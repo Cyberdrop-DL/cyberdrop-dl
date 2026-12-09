@@ -55,5 +55,6 @@ class DesiVideoCrawler(Crawler):
         title = self.create_title(query)
         scrape_item.setup_as_album(title)
         async for soup in self.web_pager(scrape_item.url):
-            for new_scrape_item in self.iter_children(scrape_item, soup, Selector.VIDEOS):
-                self.create_task(self.run(new_scrape_item, check_referer=True))
+            urls = await self.extr_urls(soup, Selector.VIDEOS)
+            for new_item in scrape_item.create_children(urls):
+                self.create_task(self.run(new_item, check_referer=True))

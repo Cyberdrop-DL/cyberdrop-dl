@@ -45,6 +45,7 @@ class CrazyShitCrawler(Crawler):
         title = open_graph.title(soup)
         scrape_item.setup_as_album(self.create_title(title))
         sleep = aio.periodic_sleep(10)
-        for new_item in self.iter_children(scrape_item, soup, ".row.tiles a.thumb"):
+        urls = await self.extr_urls(soup, ".row.tiles a.thumb")
+        for new_item in scrape_item.create_children(urls):
             self.create_eager_task(self.run(new_item, check_referer=True))
             await sleep()

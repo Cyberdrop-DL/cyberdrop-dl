@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import dataclasses
 from typing import TYPE_CHECKING, ClassVar
 
 from cyberdrop_dl import aio
@@ -8,6 +7,7 @@ from cyberdrop_dl.crawlers._kvs import KernelVideoSharingCrawler, KVSAjaxPaginat
 from cyberdrop_dl.crawlers.crawler import SupportedPaths, URLConfig
 from cyberdrop_dl.url_objects import AbsoluteHttpURL
 from cyberdrop_dl.utils import css, extr_text, open_graph
+from cyberdrop_dl.utils.dataclass import struct
 from cyberdrop_dl.utils.errors import error_handling_wrapper
 
 if TYPE_CHECKING:
@@ -75,12 +75,13 @@ class PPPCrawler(KernelVideoSharingCrawler, ensure_trailing_slash=True):
             settings=KVSAjaxPagination(block_id=block_id, q=query),
             from_params=from_params,
         ):
-            for new_item in self.iter_children(scrape_item, soup, ".card-video__img a"):
+            urls = await self.extr_urls(soup, ".card-video__img a")
+            for new_item in scrape_item.create_children(urls):
                 self.create_task(self.run(new_item))
                 await sleep()
 
 
-@dataclasses.dataclass(slots=True, frozen=True, kw_only=True)
+@struct
 class Video:
     id: str
     title: str

@@ -58,7 +58,8 @@ class MyDesiCrawler(Crawler):
         for page in itertools.count(init_page):
             soup = await self.request_soup(base_url / str(page))
             n_videos = 0
-            for new_item in self.iter_children(scrape_item, soup, ".grid .card[data-md] a.thumb"):
+            urls = await self.extr_urls(soup, ".grid .card[data-md] a.thumb")
+            for new_item in scrape_item.create_children(urls):
                 n_videos += 1
                 self.create_task(self.run(new_item, check_referer=True))
                 await sleep()

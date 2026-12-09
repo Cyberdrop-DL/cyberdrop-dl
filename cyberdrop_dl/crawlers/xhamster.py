@@ -144,7 +144,8 @@ class XhamsterCrawler(Crawler):
                 continue
 
             async for soup in self.web_pager(user.page_url / part):
-                for new_item in self.iter_children(scrape_item, soup, selector):
+                urls = await self.extr_urls(soup, selector)
+                for new_item in scrape_item.create_children(urls):
                     new_item.append_folders(name)
                     self.create_task(self.run(new_item))
 
