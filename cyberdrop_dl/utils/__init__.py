@@ -271,3 +271,11 @@ def transform_generator[**P, T, R](
         return wrapper
 
     return decorator
+
+
+def decode_custom_base(text: str, alphabet: str) -> int:
+    alphabet_map = {char: index for index, char in enumerate(alphabet)}
+    out, base = 0, len(alphabet_map)
+    for char in text:
+        out = out * base + alphabet_map[char]
+    return out

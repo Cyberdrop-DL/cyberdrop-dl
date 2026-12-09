@@ -1,11 +1,9 @@
 from __future__ import annotations
 
-import base64
-import codecs
 import itertools
 import json
 from enum import IntEnum
-from typing import TYPE_CHECKING, Any, ClassVar, Self, final, override
+from typing import TYPE_CHECKING, Any, ClassVar, Final, Self, final, override
 
 from cyberdrop_dl import aio
 from cyberdrop_dl.crawlers.crawler import API, Crawler, SupportedPaths
@@ -13,19 +11,15 @@ from cyberdrop_dl.exceptions import ScrapeError
 from cyberdrop_dl.mediaprops import Resolution
 from cyberdrop_dl.network.http import HTTPConfig
 from cyberdrop_dl.url_objects import AbsoluteHttpURL
-from cyberdrop_dl.utils import b64_pad, extr_text, next_or_error, traversal, xor_decrypt
+from cyberdrop_dl.utils import decode_custom_base, extr_text, next_or_error, traversal
 from cyberdrop_dl.utils.dataclass import struct
 from cyberdrop_dl.utils.errors import error_handling_wrapper
-from cyberdrop_dl.utils.urls import URLDeduper, parse_http_url
+from cyberdrop_dl.utils.urls import URLDeduper
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Generator, Iterable
 
     from cyberdrop_dl.url_objects import ScrapeItem
-
-_PRIMARY_URL = AbsoluteHttpURL("https://xhamster.com/")
-_ALLOW_AV1 = False
-_DECRYPTION_KEY = b"xh7999"
 
 
 @final
@@ -35,32 +29,33 @@ class Selector:
     NEXT_PAGE = "a[data-page='next']"
 
 
-def _decrypt_url(raw_url: str) -> str | None:
+_B64_ALPHABET = "mK5kEwoGMevnTQcqLdYz-jt394J6xy_10hSIPAROBW8lCUrZiHVDp2gNufsbX7aF"
+_KEY = 1237489019
+_ORDER = [4, 5, 1, 0, 2, 3]
+
+
+def _decrypt_url(raw_url: str) -> str:
     if raw_url.startswith(("http", "/")):
-        hex_string = AbsoluteHttpURL(raw_url).parts[1].partition(",")[0]
-        decoded = _decrypt_url(hex_string)
-        if decoded:
-            return raw_url.replace(hex_string, decoded)
         return raw_url
 
-    if _is_hex(raw_url):
-        return _decode_hex_url(raw_url)
+    url_bytes = b"".join(_unpack_url_bytes(raw_url))
+    seed = int.from_bytes(url_bytes[-4:], byteorder="little") ^ _KEY
+    algo_id = _ORDER[(_math_imul(seed, 0xE8980BA3) >> 16) % 6]
+    return URLDecoder(algo_id, seed + _KEY).decode(url_bytes)
 
+
+def _unpack_url_bytes(url: str) -> Iterable[bytes]:
+    for chunk in (url[i : i + 4] for i in range(0, len(url), 4)):
+        value = decode_custom_base(chunk.ljust(4, _B64_ALPHABET[0]), _B64_ALPHABET).to_bytes(3, "big")
+        yield value[: len(chunk) - 1]
+
+
+def _parse_url(raw_url: str) -> AbsoluteHttpURL:
     try:
-        decoded_url = base64.b64decode(b64_pad(raw_url))
-        if decoded_url.startswith(b"xor_"):
-            return xor_decrypt(decoded_url[4:], _DECRYPTION_KEY)
-        if decoded_url.startswith(b"rot13_"):
-            return codecs.decode(decoded_url[6:].decode(), "rot_13")
-    except ValueError:
-        pass
-
-
-def _parse_url(b64_url: str) -> AbsoluteHttpURL:
-    url = _decrypt_url(b64_url)
-    if not url:
-        raise ScrapeError(422, f"Unknown encrypted URL: {b64_url}")
-    return parse_http_url(url, relative_to=_PRIMARY_URL)
+        url = _decrypt_url(raw_url)
+    except (ValueError, LookupError):
+        raise ScrapeError(422, f"Unknown encrypted URL: {raw_url}") from None
+    return XhamsterCrawler.parse_url(url)
 
 
 @HTTPConfig(rate_limit=(4, 1))
@@ -81,7 +76,7 @@ class XhamsterCrawler(Crawler):
         "Creator Galleries": "/creators/<creator_name>/photos",
         "Gallery": "/photos/gallery/<gallery_name_or_id>",
     }
-    PRIMARY_URL: ClassVar[AbsoluteHttpURL] = _PRIMARY_URL
+    PRIMARY_URL: ClassVar[AbsoluteHttpURL] = AbsoluteHttpURL("https://xhamster.com")
     NEXT_PAGE_SELECTOR: ClassVar[str] = Selector.NEXT_PAGE
     DOMAIN: ClassVar[str] = "xhamster"
     FOLDER_DOMAIN: ClassVar[str] = "xHamster"
@@ -206,14 +201,16 @@ class XhamsterCrawler(Crawler):
         scrape_item.uploaded_at = video.created
         m3u8 = debrid_link = None
 
-        if video.best_mp4:
-            debrid_link = video.best_mp4.url
-            vcodec = video.best_mp4.codec.name.lower()
-            res = video.best_mp4.resolution
+        if video.mp4_formats:
+            best_format = max(video.mp4_formats)
+            debrid_link = best_format.url
+            vcodec = best_format.codec.name.lower()
+            res = best_format.resolution
 
-        elif video.best_hls:
-            vcodec = video.best_hls.codec.name.lower()
-            m3u8, info = await self.request_m3u8_playlist(video.best_hls.url)
+        elif video.hls_formats:
+            best_format = max(video.hls_formats)
+            vcodec = best_format.codec.name.lower()
+            m3u8, info = await self.request_m3u8_playlist(best_format.url)
             res = info.resolution
 
         else:
@@ -287,7 +284,7 @@ class User:
 class Codec(IntEnum):
     H264 = 1
     H265 = 2
-    AV1 = 3 if _ALLOW_AV1 else 0
+    AV1 = 3
 
 
 @struct(order=True)
@@ -302,9 +299,49 @@ class Video:
     id: str
     title: str
     created: int
-    best_hls: Format | None
-    best_mp4: Format | None
+    hls_formats: tuple[Format, ...]
+    mp4_formats: tuple[Format, ...]
     thumb: str | None
+
+
+@struct
+class Gallery:
+    id: str
+    title: str
+    created: int
+    images: tuple[Image, ...] = ()
+    n_pages: int = 1
+
+    @classmethod
+    def parse(cls, initials: dict[str, Any]) -> Self:
+        gallery: dict[str, Any] = initials["galleryPage"]
+        crumbs = gallery["breadCrumbsProps"]["breadCrumbs"]
+        info = gallery["infoProps"]
+        author = info["authorInfoProps"]
+        return cls(
+            id=str(gallery["id"]),
+            title=crumbs[-1]["name"],
+            created=author["createdDate"],
+            images=tuple(map(Image.parse, gallery["photoItems"])),
+            n_pages=gallery["paginationProps"]["lastPageNumber"],
+        )
+
+
+@struct
+class Image:
+    id: int
+    src: AbsoluteHttpURL
+    url: AbsoluteHttpURL
+    alt: str | None = None
+
+    @classmethod
+    def parse(cls, photo: dict[str, Any]) -> Self:
+        return cls(
+            id=photo["id"],
+            src=XhamsterCrawler.parse_url(photo["imgSrc"]),
+            url=XhamsterCrawler.parse_url(photo["link"]),
+            alt=photo.get("alt") or None,
+        )
 
 
 def _parse_video(initials: dict[str, Any], video_id: str | None = None) -> Video:
@@ -335,8 +372,8 @@ def _parse_video(initials: dict[str, Any], video_id: str | None = None) -> Video
         id=video_id,
         title=video["title"],
         created=video.get("created") or video["addTime"],
-        best_hls=max(hls_sources, default=None),
-        best_mp4=max(mp4_sources, default=None),
+        hls_formats=tuple(sorted(hls_sources)),
+        mp4_formats=tuple(sorted(mp4_sources)),
         thumb=video.get("thumbURL") or video.get("posterUrl"),
     )
 
@@ -391,6 +428,9 @@ def _res_from_url(url: AbsoluteHttpURL) -> Resolution:
     return Resolution.unknown()
 
 
+# Decoding logic from https://github.com/yt-dlp/yt-dlp/blob/518fb6b14aceebb8c674a93946150ae71ff01b06/yt_dlp/extractor/xhamster.py#L28
+
+
 def _ensure_signed_32int(int32: int) -> int:
     unsigned_32_bit = int32 & 0xFFFFFFFF
     if unsigned_32_bit >= 0x80000000:
@@ -398,147 +438,58 @@ def _ensure_signed_32int(int32: int) -> int:
     return unsigned_32_bit
 
 
-def _make_decoder(algo: int, seed: int) -> Callable[[], int]:  # noqa: C901, PLR0915
-    current_step = seed
-    if algo == 1:
-
-        def decode_next() -> int:
-            nonlocal current_step
-            current_step = _ensure_signed_32int(current_step * 1664525) + 1013904223
-            return current_step & 255
-
-    elif algo == 2:
-
-        def decode_next() -> int:
-            nonlocal current_step
-
-            current_step &= 0xFFFFFFFF
-            current_step ^= (current_step << 13) & 0xFFFFFFFF
-            current_step ^= (current_step >> 17) & 0xFFFFFFFF
-            current_step ^= (current_step << 5) & 0xFFFFFFFF
-            current_step = _ensure_signed_32int(current_step)
-
-            return current_step & 255
-
-    elif algo == 3:
-
-        def decode_next() -> int:
-            nonlocal current_step
-            val = current_step = (current_step + 2654435769) & 0xFFFFFFFF
-            val ^= val >> 16
-            val = (val * 2246822519) & 0xFFFFFFFF
-            val ^= val >> 13
-            val = (val * 3266489917) & 0xFFFFFFFF
-            val ^= val >> 16
-
-            return val & 255
-
-    elif algo == 4:
-
-        def decode_next() -> int:
-            nonlocal current_step
-            val = current_step = _ensure_signed_32int(current_step + 0x6D2B79F5)
-            val = _ensure_signed_32int((val << 7) | ((val & 0xFFFFFFFF) >> 25))
-            val = _ensure_signed_32int(val + 0x9E3779B9)
-            val = _ensure_signed_32int(val ^ ((val & 0xFFFFFFFF) >> 11))
-            val = _ensure_signed_32int(val * 0x27D4EB2D)
-            return 255 & val
-
-    elif algo == 5:
-
-        def decode_next() -> int:
-            nonlocal current_step
-
-            current_step = _ensure_signed_32int(current_step ^ (current_step << 7))
-            current_step = _ensure_signed_32int(current_step ^ ((current_step & 0xFFFFFFFF) >> 9))
-            current_step = _ensure_signed_32int(current_step ^ (current_step << 8))
-            current_step = _ensure_signed_32int(current_step + 0xA5A5A5A5)
-            return current_step
-
-    elif algo == 6:
-
-        def decode_next() -> int:
-            nonlocal current_step
-
-            val = current_step * _ensure_signed_32int(0x2C9277B5)
-            current_step = _ensure_signed_32int(val + _ensure_signed_32int(0xAC564B05))
-            val = _ensure_signed_32int(current_step ^ ((current_step & 0xFFFFFFFF) >> 18))
-            shift = (current_step & 0xFFFFFFFF) >> 27 & 31
-            return _ensure_signed_32int((val & 0xFFFFFFFF) >> shift)
-
-    elif algo == 7:
-
-        def decode_next() -> int:
-            nonlocal current_step
-
-            current_step = _ensure_signed_32int(current_step + _ensure_signed_32int(0x9E3779B9))
-            val = _ensure_signed_32int(current_step ^ (current_step << 5))
-            val = _ensure_signed_32int(val * _ensure_signed_32int(0x7FEB352D))
-            val = _ensure_signed_32int(val ^ ((val & 0xFFFFFFFF) >> 15))
-            return _ensure_signed_32int(val * _ensure_signed_32int(0x846CA68B))
-
-    else:
-        raise ValueError(f"Unknown crypto algo: {algo}")
-
-    return decode_next
+def _math_imul(a: int, b: int) -> int:
+    return (a * b) & 0xFFFFFFFF
 
 
-def _is_hex(hex_string: str) -> bool:
-    try:
-        int(hex_string, 16)
-    except ValueError:
-        return False
-    else:
-        return True
+def _rotate_l(s: int, n: int) -> int:
+    n %= 32
+    return ((s << n) | (s >> (32 - n))) & 0xFFFFFFFF
 
 
-def _decode_hex_url(encrypted_url: str) -> str:
-    array = bytearray.fromhex(encrypted_url)
-    algo = array[0]
-    seed = _ensure_signed_32int(array[1] | (array[2] << 8) | (array[3] << 16) | (array[4] << 24))
-    try:
-        decode_next = _make_decoder(algo, seed)
-    except ValueError:
-        raise ValueError(f"Unknown encrypted URL {encrypted_url} with {algo = } and {seed = }") from None
-    decoded_array = bytearray([(array[idx + 5] ^ decode_next()) & 255 for idx in range(len(array) - 5)])
-    return decoded_array.decode("utf-8")
+class URLDecoder:
+    _M32: Final = 0xFFFFFFFF
 
+    def __init__(self, algo_id: int, seed: int) -> None:
+        try:
+            self._algorithm: Callable[[int], int] = getattr(self, f"_algo{algo_id}")
+        except AttributeError:
+            raise ScrapeError(422, f'Unknown algorithm ID "{algo_id}"') from None
+        self._state: int = _ensure_signed_32int(seed)
 
-@struct
-class Gallery:
-    id: str
-    title: str
-    created: int
-    images: tuple[Image, ...] = ()
-    n_pages: int = 1
+    def _algo0(self, s: int) -> int:
+        s = self._state = (s + 0x8164D35D) & self._M32
+        e = _math_imul(s ^ (s >> 15), 0x37C82373)
+        e = _math_imul(e ^ (e >> 13), 0x0A4955D1)
+        return e ^ (e >> 16)
 
-    @classmethod
-    def parse(cls, initials: dict[str, Any]) -> Self:
-        gallery: dict[str, Any] = initials["galleryPage"]
-        crumbs = gallery["breadCrumbsProps"]["breadCrumbs"]
-        info = gallery["infoProps"]
-        author = info["authorInfoProps"]
-        return cls(
-            id=str(gallery["id"]),
-            title=crumbs[-1]["name"],
-            created=author["createdDate"],
-            images=tuple(map(Image.parse, gallery["photoItems"])),
-            n_pages=gallery["paginationProps"]["lastPageNumber"],
-        )
+    def _algo1(self, s: int) -> int:
+        s = self._state = (_math_imul(s, 0xC2569A5D) + 0x0299B133) & self._M32
+        return (s ^ (s >> 17)) >> (((s >> 28) + 8) % 32)
 
+    def _algo2(self, s: int) -> int:
+        s = self._state = (s + 0x697D0BB7) & self._M32
+        e = (s ^ (s << 7)) & self._M32
+        return _math_imul(e ^ (e >> 11), 0xFB43A483) >> 19
 
-@struct
-class Image:
-    id: int
-    src: AbsoluteHttpURL
-    url: AbsoluteHttpURL
-    alt: str | None = None
+    def _algo3(self, s: int) -> int:
+        s = self._state = (s + 0xE5939839) & self._M32
+        e = ((_rotate_l(s, 11) ^ s) + 0x2965C351) & self._M32
+        return _math_imul(e ^ (e >> 12), 0x0228CE65) >> 21
 
-    @classmethod
-    def parse(cls, photo: dict[str, Any]) -> Self:
-        return cls(
-            id=photo["id"],
-            src=XhamsterCrawler.parse_url(photo["imgSrc"]),
-            url=XhamsterCrawler.parse_url(photo["link"]),
-            alt=photo.get("alt") or None,
-        )
+    def _algo4(self, s: int) -> int:
+        s = self._state = (_math_imul(s, 0xAADAD1E9) + 0xEC5E86A1) & self._M32
+        return _rotate_l(s ^ (s >> 13), 32 - (s >> 27))
+
+    def _algo5(self, s: int) -> int:
+        s = self._state = (s + 0xA645B893) & self._M32
+        e = _math_imul(s, 0x6A077C9D)
+        e = _math_imul(e ^ (e >> 16), 0xD6EA4269)
+        return ((e ^ (e >> 12)) + (s >> 7)) >> 8
+
+    def __next__(self) -> int:
+        return self._algorithm(self._state) & 0xFF
+
+    def decode(self, url_bytes: bytes) -> str:
+        out = bytes(b ^ next(self) for b in url_bytes[:-4])[:-1]
+        return out.decode("utf8")
