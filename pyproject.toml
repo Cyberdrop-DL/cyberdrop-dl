@@ -1,6 +1,6 @@
 [project]
 name = "cyberdrop-dl-patched"
-version = "10.18.0"
+version = "10.18.1dev0"
 authors = [{name = "Jacob B", email = "admin@script-ware.net"}]
 classifiers = [
     "Development Status :: 5 - Production/Stable",
@@ -26,7 +26,7 @@ dependencies = [
     "certifi >=2026.11.20",
     "cffi == 2.1.1",
     "curl-cffi >=0.17.0,<0.18.0; implementation_name == 'cpython' ",
-    "cyclopts>=5.3.3,<6.0.0",
+    "cyclopts>=5.7.2,<6.0.0",
     "idna>=3.20",
     "imagesize >= 2.0.1",
     "m3u8 >=6.0.0",
@@ -35,17 +35,17 @@ dependencies = [
     "propcache>=0.5.4",
     "psutil >=7.2.1; sys_platform != 'android'",
     "pycparser >= 3.12.0",
-    "pycryptodome >=4.6.0",
+    "pycryptodome >=4.7.0",
     "pydantic >= 2.14.1,<2.16.0",
     "pyyaml >=6.0.4",
     "questionary>=2.1.1",
     "rich >=15.0.0",
     "rich-rst==2.2.0",
     "send2trash >=2.2.0",
-    "soupsieve >=4.1.3",
+    "soupsieve >=4.1.4",
     "typing-extensions>=4.16.0",
     "wassima>=2.1.5",
-    "wcwidth>=0.9.4",
+    "wcwidth>=0.9.6",
     "xxhash >=4.0.2"
 ]
 description = "Bulk downloader for multiple file hosts"
@@ -85,7 +85,7 @@ requires = ["uv_build>=0.13.5,<0.14.0"]
 
 [dependency-groups]
 dev = [
-    "prek>=0.5.7",
+    "prek>=0.6.0",
     "pytest-asyncio>=1.4.1",
     "pytest>=9.1.1",
     "ruff>=0.17.4,<0.18.0"
