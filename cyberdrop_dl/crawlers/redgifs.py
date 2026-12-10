@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import dataclasses
 from typing import TYPE_CHECKING, Any, ClassVar, Final, override
 
 from cyberdrop_dl import aio
@@ -9,6 +8,7 @@ from cyberdrop_dl.crawlers.crawler import Crawler, SupportedPaths, auto_task_id
 from cyberdrop_dl.exceptions import ScrapeError
 from cyberdrop_dl.network.http import HTTPConfig
 from cyberdrop_dl.url_objects import AbsoluteHttpURL
+from cyberdrop_dl.utils.dataclass import struct
 from cyberdrop_dl.utils.errors import error_handling_wrapper
 from cyberdrop_dl.utils.urls import name_from_url
 
@@ -24,7 +24,7 @@ _PAGE_LIMIT: Final = 100
 _PAGE_COUNT: Final = 100
 
 
-@dataclasses.dataclass(slots=True, order=True)
+@struct(order=True)
 class Gif:
     id: str
     create_date: int

@@ -1,4 +1,3 @@
-import dataclasses
 from typing import Annotated, Protocol, override
 
 from pydantic import BeforeValidator, Field
@@ -6,9 +5,10 @@ from pydantic import BeforeValidator, Field
 from cyberdrop_dl.models import DeferredModel
 from cyberdrop_dl.models.types import AwareDatetime
 from cyberdrop_dl.models.validators import falsy_as, falsy_as_none
+from cyberdrop_dl.utils.dataclass import struct
 
 
-@dataclasses.dataclass(slots=True, frozen=True, order=True)
+@struct(order=True, kw_only=False)
 class User:
     service: str
     id: str
@@ -18,7 +18,7 @@ class User:
         return f"{self.service}/user/{self.id}"
 
 
-@dataclasses.dataclass(slots=True, frozen=True, order=True)
+@struct(order=True)
 class Post:
     service: str
     user: str
@@ -29,7 +29,7 @@ class Post:
         return f"{self.service}/user/{self.user}/post/{self.id}"
 
 
-@dataclasses.dataclass(slots=True, frozen=True)
+@struct
 class File:
     path: str = ""
     name: str | None = None  # Sometimes present
@@ -39,7 +39,7 @@ class File:
     temp_download_url: str | None = None
 
 
-@dataclasses.dataclass(slots=True, frozen=True)
+@struct
 class Embed:
     url: str
     subject: str | None = None

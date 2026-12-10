@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import asyncio
-import dataclasses
 import itertools
 import re
 from typing import TYPE_CHECKING, Any, ClassVar, Literal, final
@@ -28,7 +27,7 @@ if TYPE_CHECKING:
     from cyberdrop_dl.url_objects import AbsoluteHttpURL, ScrapeItem
 
 
-@dataclasses.dataclass(slots=True)
+@struct(frozen=False)
 class KVSVideo:
     id: str
     title: str
@@ -299,10 +298,10 @@ def _parse_video_vars(video_vars: str) -> KVSVideo:
     flashvars: dict[str, str] = dict(_find_flashvars(video_vars))
     resolution, url = max(_parse_formats(flashvars))
     return KVSVideo(
-        flashvars["video_id"],
-        flashvars.get("video_title", ""),
-        url,
-        resolution,
+        id=flashvars["video_id"],
+        title=flashvars.get("video_title", ""),
+        url=url,
+        resolution=resolution,
     )
 
 

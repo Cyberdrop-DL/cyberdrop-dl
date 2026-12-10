@@ -12,6 +12,7 @@ from cyberdrop_dl.mediaprops import ISO639Subtitle, Resolution
 from cyberdrop_dl.network.http import HTTPConfig
 from cyberdrop_dl.url_objects import AbsoluteHttpURL
 from cyberdrop_dl.utils import css, m3u8, traversal
+from cyberdrop_dl.utils.dataclass import struct
 from cyberdrop_dl.utils.errors import error_handling_wrapper
 from cyberdrop_dl.utils.urls import parse_http_url, remove_query_params
 
@@ -36,7 +37,7 @@ class FormatType(IntEnum):
     MP4 = 3
 
 
-@dataclasses.dataclass(slots=True, frozen=True, order=True)
+@struct(order=True)
 class Metadata:
     bitrate: int = 0
     size: int = 0
@@ -44,7 +45,7 @@ class Metadata:
     h: int = 0
 
 
-@dataclasses.dataclass(slots=True, frozen=True, order=True, kw_only=True)
+@struct(order=True)
 class Format:
     resolution: Resolution
     is_single_file: bool  # for formats with the same resolution, give priority to non hls
@@ -55,7 +56,7 @@ class Format:
     m3u8: m3u8.Rendition | None = None
 
 
-@dataclasses.dataclass(slots=True, frozen=True)
+@struct
 class Video:
     id: str
     title: str

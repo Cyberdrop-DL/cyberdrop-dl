@@ -325,7 +325,7 @@ class VKCatalog(API.Endpoint[VKAPI]):
         section_id = catalog["default_section"]
         for section in catalog["sections"]:
             if section["id"] == section_id:
-                return CatalogSection(section_id, next_from=section.get("next_from"), videos=resp["videos"])
+                return CatalogSection(id=section_id, next_from=section.get("next_from"), videos=resp["videos"])
         raise ScrapeError(404)
 
     async def get_section(self, section_id: str, start_from: str) -> CatalogSection:
@@ -339,7 +339,7 @@ class VKCatalog(API.Endpoint[VKAPI]):
             },
         )
         next_from = resp["section"].get("next_from")
-        return CatalogSection(section_id, next_from, resp["videos"])
+        return CatalogSection(id=section_id, next_from=next_from, videos=resp["videos"])
 
 
 class VKLegacy(API.Endpoint[VKAPI]):
@@ -444,13 +444,13 @@ def _extract_formats_legacy(data: dict[str, Any]) -> Generator[Format]:
     for name, value in data.items():
         if url := try_parse_url(value):
             if name.startswith("hls") and name != "hls_live_playback":
-                yield Format(name, url, hls=True)
+                yield Format(name=name, url=url, hls=True)
 
             elif name in {"extra_data", "live_mp4", "postlive_mp4"}:
-                yield Format(name, url)
+                yield Format(name=name, url=url)
 
             elif m := re.search(r"^(?:url|cache)(\d+)", name):
-                yield Format(name, url, height=int(m.group(1)))
+                yield Format(name=name, url=url, height=int(m.group(1)))
 
 
 def _parse_photo_legacy(photo: dict[str, Any]) -> Photo:

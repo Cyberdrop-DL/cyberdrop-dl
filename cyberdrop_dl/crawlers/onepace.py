@@ -3,33 +3,32 @@ from __future__ import annotations
 import asyncio
 from typing import TYPE_CHECKING, Any, ClassVar
 
-from pydantic import dataclasses
-
 from cyberdrop_dl import aio
 from cyberdrop_dl.crawlers.crawler import Crawler, SupportedPaths
 from cyberdrop_dl.url_objects import AbsoluteHttpURL
 from cyberdrop_dl.utils import css, next_js
+from cyberdrop_dl.utils.dataclass import struct
 from cyberdrop_dl.utils.errors import error_handling_wrapper
 
 if TYPE_CHECKING:
     from cyberdrop_dl.url_objects import ScrapeItem
 
 
-@dataclasses.dataclass(slots=True, frozen=True, kw_only=True)
+@struct(validate=True)
 class PlayGroup:
     sub: str | None
     dub: str
     items: list[Playlist]
 
 
-@dataclasses.dataclass(slots=True, frozen=True, kw_only=True)
+@struct(validate=True)
 class Playlist:
     id: str
     resolution: int
     url: AbsoluteHttpURL
 
 
-@dataclasses.dataclass(slots=True, frozen=True, kw_only=True)
+@struct(validate=True)
 class Episode:
     title: str
     slug: str

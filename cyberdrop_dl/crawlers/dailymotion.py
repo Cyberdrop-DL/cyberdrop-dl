@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import dataclasses
 import itertools
 import logging
 from http import HTTPStatus
@@ -12,7 +11,7 @@ from cyberdrop_dl.exceptions import PasswordProtectedError, ScrapeError
 from cyberdrop_dl.mediaprops import Resolution
 from cyberdrop_dl.url_objects import AbsoluteHttpURL
 from cyberdrop_dl.utils import next_or_error
-from cyberdrop_dl.utils.dataclass import deserialize
+from cyberdrop_dl.utils.dataclass import deserialize, struct
 from cyberdrop_dl.utils.errors import error_handling_wrapper
 from cyberdrop_dl.utils.urls import parse_http_url
 
@@ -98,7 +97,7 @@ class DailyMotionCrawler(Crawler):
                 scrape_item.add_children()
 
 
-@dataclasses.dataclass(slots=True, order=True)
+@struct(order=True)
 class Video:
     id: str
     title: str
@@ -106,14 +105,14 @@ class Video:
     streams: tuple[Stream, ...]
 
 
-@dataclasses.dataclass(slots=True, order=True)
+@struct(order=True)
 class Stream:
     resolution: Resolution
     fps: float | None
     url: AbsoluteHttpURL
 
 
-@dataclasses.dataclass(slots=True, order=True)
+@struct(order=True)
 class Playlist:
     id: str
     name: str
@@ -173,7 +172,7 @@ def _parse_streams(qualities: dict[str, list[dict[str, str]]]) -> Generator[Stre
 
         for stream in streams:
             url = parse_http_url(stream["url"], trim=False)
-            yield Stream(res, fps, url)
+            yield Stream(resolution=res, fps=fps, url=url)
 
 
 def _select_stream(video: Video) -> Stream:

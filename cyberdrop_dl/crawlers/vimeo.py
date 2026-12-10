@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import asyncio
-import dataclasses
 import json
 from typing import TYPE_CHECKING, Any, ClassVar, Self
 
@@ -10,7 +9,7 @@ from cyberdrop_dl.exceptions import DownloadError
 from cyberdrop_dl.mediaprops import Resolution
 from cyberdrop_dl.url_objects import AbsoluteHttpURL
 from cyberdrop_dl.utils import extr_text
-from cyberdrop_dl.utils.dataclass import deserialize
+from cyberdrop_dl.utils.dataclass import deserialize, struct
 from cyberdrop_dl.utils.errors import error_handling_wrapper
 from cyberdrop_dl.utils.json import JSONWebToken
 from cyberdrop_dl.utils.urls import parse_http_url
@@ -83,7 +82,7 @@ class VimeoCrawler(Crawler):
         )
 
 
-@dataclasses.dataclass(slots=True, frozen=True)
+@struct
 class VimeoConfig:
     streams: tuple[Stream, ...]
     meta: Video
@@ -92,9 +91,9 @@ class VimeoConfig:
     @classmethod
     def parse(cls, config: dict[str, Any]) -> Self:
         return cls(
-            tuple(parse_streams(config)),
-            deserialize(Video, config["video"]),
-            deserialize(Owner, config["video"]["owner"]),
+            streams=tuple(parse_streams(config)),
+            meta=deserialize(Video, config["video"]),
+            owner=deserialize(Owner, config["video"]["owner"]),
         )
 
 
@@ -151,7 +150,7 @@ class VimeoAPI(API):
             return await self._player_config(player_url)
 
 
-@dataclasses.dataclass(slots=True, frozen=True, kw_only=True)
+@struct
 class Owner:
     id: int
     name: str
@@ -159,7 +158,7 @@ class Owner:
     account_type: str
 
 
-@dataclasses.dataclass(slots=True, frozen=True, kw_only=True)
+@struct
 class Video:
     id: int
     title: str
@@ -169,7 +168,7 @@ class Video:
     thumbnail_url: str
 
 
-@dataclasses.dataclass(slots=True, frozen=True)
+@struct
 class Stream:
     name: str
     url: AbsoluteHttpURL

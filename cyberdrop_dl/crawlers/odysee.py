@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import dataclasses
 import time
 from typing import TYPE_CHECKING, Any, ClassVar, Self, override
 
@@ -8,7 +7,7 @@ from cyberdrop_dl.crawlers.crawler import API, Crawler, SupportedPaths
 from cyberdrop_dl.exceptions import NoExtensionError, ScrapeError
 from cyberdrop_dl.mediaprops import Resolution
 from cyberdrop_dl.url_objects import AbsoluteHttpURL
-from cyberdrop_dl.utils.dataclass import deserialize
+from cyberdrop_dl.utils.dataclass import deserialize, struct
 from cyberdrop_dl.utils.errors import error_handling_wrapper
 from cyberdrop_dl.utils.urls import parse_http_url
 
@@ -85,7 +84,7 @@ class OdyseeCrawler(Crawler):
             return super().get_filename_and_ext(filename + ".webp", mime_type=mime_type, assume_ext=assume_ext)
 
 
-@dataclasses.dataclass(slots=True, frozen=True)
+@struct
 class Video:
     id: str
     title: str

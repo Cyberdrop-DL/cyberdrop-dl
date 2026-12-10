@@ -9,7 +9,7 @@ from cyberdrop_dl.crawlers.crawler import API, Crawler, SupportedPaths, auto_tas
 from cyberdrop_dl.exceptions import ScrapeError
 from cyberdrop_dl.network.http import HTTPConfig
 from cyberdrop_dl.url_objects import AbsoluteHttpURL, MediaItem
-from cyberdrop_dl.utils.dataclass import deserialize
+from cyberdrop_dl.utils.dataclass import deserialize, struct
 from cyberdrop_dl.utils.errors import error_handling_wrapper
 
 if TYPE_CHECKING:
@@ -29,7 +29,7 @@ class Author:
         return f"@{self.unique_id}"
 
 
-@dataclasses.dataclass(slots=True, frozen=True, kw_only=True)
+@struct
 class Post:
     id: str
     title: str

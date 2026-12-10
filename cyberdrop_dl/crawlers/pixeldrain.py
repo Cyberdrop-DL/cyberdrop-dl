@@ -21,6 +21,7 @@ from cyberdrop_dl.models import type_adapter
 from cyberdrop_dl.network.http import HTTPConfig
 from cyberdrop_dl.url_objects import AbsoluteHttpURL
 from cyberdrop_dl.utils import basic_auth
+from cyberdrop_dl.utils.dataclass import struct
 from cyberdrop_dl.utils.errors import error_handling_wrapper
 
 if TYPE_CHECKING:
@@ -33,7 +34,7 @@ if TYPE_CHECKING:
 
 
 @final
-@dataclasses.dataclass(slots=True, frozen=True)
+@struct
 class File:
     id: str
     name: str
@@ -44,7 +45,7 @@ class File:
     availability_message: str = ""
 
 
-@dataclasses.dataclass(slots=True, frozen=True)
+@struct
 class Folder:
     id: str
     title: str
@@ -52,7 +53,7 @@ class Folder:
 
 
 @final
-@dataclasses.dataclass(slots=True, frozen=True)
+@struct
 class Node:
     type: Literal["file", "dir"]
     path: str

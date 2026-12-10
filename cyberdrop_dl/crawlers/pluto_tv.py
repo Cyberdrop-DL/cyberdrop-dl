@@ -12,7 +12,7 @@ from cyberdrop_dl.exceptions import ScrapeError
 from cyberdrop_dl.network.http import HTTPConfig
 from cyberdrop_dl.url_objects import AbsoluteHttpURL, ScrapeItem
 from cyberdrop_dl.utils import css, extr_text, next_js
-from cyberdrop_dl.utils.dataclass import Deserializer
+from cyberdrop_dl.utils.dataclass import Deserializer, struct
 from cyberdrop_dl.utils.errors import error_handling_wrapper
 
 if TYPE_CHECKING:
@@ -221,7 +221,7 @@ _deserialize = Deserializer(
 )
 
 
-@dataclasses.dataclass(slots=True, frozen=True)
+@struct
 class Movie:
     id: str
     title: str
@@ -229,13 +229,13 @@ class Movie:
     airDateISO: str  # noqa: N815
 
 
-@dataclasses.dataclass(slots=True, frozen=True)
+@struct
 class Session:
     id: str
     jwt: str
 
 
-@dataclasses.dataclass(slots=True, frozen=True)
+@struct
 class Episode:
     id: str
     description: str

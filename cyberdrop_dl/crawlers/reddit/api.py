@@ -1,7 +1,6 @@
 # https://github.com/ArthurHeitmann/arctic_shift/tree/master/api
 from __future__ import annotations
 
-import dataclasses
 from typing import TYPE_CHECKING, Any, Final, Literal
 
 from cyberdrop_dl.constants import CDL_USER_AGENT
@@ -10,7 +9,7 @@ from cyberdrop_dl.crawlers.reddit.types import Author, Submission, Subreddit
 from cyberdrop_dl.exceptions import ScrapeError
 from cyberdrop_dl.network.http import HTTPConfig
 from cyberdrop_dl.url_objects import AbsoluteHttpURL
-from cyberdrop_dl.utils.dataclass import DictDataclass
+from cyberdrop_dl.utils.dataclass import DictDataclass, struct
 
 if TYPE_CHECKING:
     import datetime as dt
@@ -23,7 +22,7 @@ def _parse_post(post: Submission) -> Submission:
     return post
 
 
-@dataclasses.dataclass(slots=True, frozen=True, kw_only=True)
+@struct
 class SearchQuery:
     author: str | None = None
     subreddit: str | None = None

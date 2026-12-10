@@ -395,7 +395,7 @@ class VKCrawler(VKBaseCrawler, wiki_site="VK"):
     async def album(self, scrape_item: ScrapeItem, owner_id: str, album_id: str) -> None:
         owner = await self.api.resolve_owner(owner_id)
         scrape_item.setup_as_profile(self.create_title(owner.full_name))
-        album = Album(int(album_id), int(owner_id))
+        album = Album(id=int(album_id), owner_id=int(owner_id))
         await self._album(scrape_item, album)
 
     @error_handling_wrapper

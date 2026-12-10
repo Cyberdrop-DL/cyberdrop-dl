@@ -17,6 +17,7 @@ from cyberdrop_dl.models import DeferredModel
 from cyberdrop_dl.models.types import AwareDatetime  # noqa: TC001
 from cyberdrop_dl.url_objects import AbsoluteHttpURL
 from cyberdrop_dl.utils import unique
+from cyberdrop_dl.utils.dataclass import struct
 from cyberdrop_dl.utils.errors import error_handling_wrapper
 from cyberdrop_dl.utils.urls import filter_query
 
@@ -29,13 +30,13 @@ if TYPE_CHECKING:
     from cyberdrop_dl.url_objects import ScrapeItem
 
 
-@dataclasses.dataclass(slots=True, frozen=True, order=True)
+@struct(order=True)
 class Variant:
     bytes: int
     name: str
 
 
-@dataclasses.dataclass(slots=True, frozen=True)
+@struct
 class File:
     id: str
     sha256: str
@@ -209,7 +210,7 @@ class OnlyHavenCrawler(KemonoBaseCrawler[OnlyHavenAPI]):
         return url.update_query(f=file.name)
 
 
-@dataclasses.dataclass(slots=True)
+@struct(order=True, frozen=False, kw_only=False)
 class FileFilterer:
     post: UserPostModel
     config: KemonoConfig

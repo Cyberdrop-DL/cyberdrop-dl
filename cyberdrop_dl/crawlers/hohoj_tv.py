@@ -1,12 +1,12 @@
 from __future__ import annotations
 
-import dataclasses
 from typing import TYPE_CHECKING, ClassVar, override
 
 from cyberdrop_dl import aio
 from cyberdrop_dl.crawlers.crawler import Crawler, SupportedPaths
 from cyberdrop_dl.url_objects import AbsoluteHttpURL
 from cyberdrop_dl.utils import css, extr_text
+from cyberdrop_dl.utils.dataclass import struct
 from cyberdrop_dl.utils.errors import error_handling_wrapper
 
 if TYPE_CHECKING:
@@ -84,7 +84,7 @@ class HohojTVCrawler(Crawler):
         )
 
 
-@dataclasses.dataclass(slots=True, frozen=True, order=True, kw_only=True)
+@struct(order=True)
 class Video:
     id: int
     title: str

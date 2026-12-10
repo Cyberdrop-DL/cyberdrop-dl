@@ -2,14 +2,13 @@
 
 from __future__ import annotations
 
-import dataclasses
 import itertools
 from typing import TYPE_CHECKING, Any, ClassVar, Self, override
 
 from cyberdrop_dl.crawlers.crawler import API, Crawler, SupportedPaths
 from cyberdrop_dl.exceptions import ScrapeError
 from cyberdrop_dl.url_objects import AbsoluteHttpURL
-from cyberdrop_dl.utils.dataclass import deserialize
+from cyberdrop_dl.utils.dataclass import deserialize, struct
 from cyberdrop_dl.utils.errors import error_handling_wrapper
 
 if TYPE_CHECKING:
@@ -90,13 +89,13 @@ class CaraCrawler(Crawler):
             )
 
 
-@dataclasses.dataclass(slots=True, order=True)
+@struct(order=True)
 class User:
     slug: str
     name: str
 
 
-@dataclasses.dataclass(slots=True, order=True)
+@struct(order=True)
 class Image:
     order: int
     src: str
@@ -107,7 +106,7 @@ class Image:
     mediaSrc: str | None
 
 
-@dataclasses.dataclass(slots=True, order=True)
+@struct(order=True)
 class Post:
     id: str
     createdAt: str

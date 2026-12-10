@@ -1,10 +1,9 @@
 # https://github.com/ArthurHeitmann/arctic_shift/blob/1565f3456488a99c212166e5779dc0b87f622ad3/schemas/RS.ts
 from __future__ import annotations
 
-import dataclasses
 from typing import ClassVar, Literal, NotRequired, Self, TypedDict
 
-from cyberdrop_dl.utils.dataclass import fields_names
+from cyberdrop_dl.utils.dataclass import fields_names, struct
 
 
 class Meta(TypedDict, total=False):
@@ -63,7 +62,7 @@ class RedditGallery(TypedDict):
     items: list[GalleryItem]
 
 
-@dataclasses.dataclass(slots=True, frozen=True)
+@struct
 class RedditObj:
     _prefix: ClassVar[str]
 
@@ -74,7 +73,7 @@ class RedditObj:
         return cls(**data)
 
 
-@dataclasses.dataclass(slots=True, frozen=True, order=True)
+@struct(order=True)
 class Subreddit(RedditObj):
     _prefix: ClassVar[str] = "subreddit"
     id: str
@@ -83,7 +82,7 @@ class Subreddit(RedditObj):
     type: Literal["public", "user", "restricted"]
 
 
-@dataclasses.dataclass(slots=True, frozen=True, order=True)
+@struct(order=True)
 class Author(RedditObj):
     _prefix: ClassVar[str] = "author"
     name: str

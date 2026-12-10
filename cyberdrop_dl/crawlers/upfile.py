@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import base64
-import dataclasses
 import hashlib
 import json
 from collections import deque
@@ -18,7 +17,7 @@ from cyberdrop_dl.exceptions import ScrapeError
 from cyberdrop_dl.mediaprops import Codecs
 from cyberdrop_dl.url_objects import AbsoluteHttpURL, MediaItem
 from cyberdrop_dl.utils import css
-from cyberdrop_dl.utils.dataclass import deserialize
+from cyberdrop_dl.utils.dataclass import deserialize, struct
 from cyberdrop_dl.utils.errors import error_handling_wrapper
 from cyberdrop_dl.utils.m3u8 import M3U8, Rendition
 
@@ -177,14 +176,14 @@ class UpFileCrawler(Crawler):
         return await super().sniff_ext(url, method, **kwargs)
 
 
-@dataclasses.dataclass(slots=True, frozen=True)
+@struct
 class Node:
     id: str
     name: str
     parse = classmethod(deserialize)
 
 
-@dataclasses.dataclass(slots=True, frozen=True)
+@struct
 class File(Node):
     path: str
     type: Literal["file"]
@@ -193,14 +192,14 @@ class File(Node):
     kind: str
 
 
-@dataclasses.dataclass(slots=True, frozen=True)
+@struct
 class Folder(Node):
     breadcrumb: tuple[Node, ...]
     items: list[dict[str, Any]]
     type: Literal["folder"] = "folder"
 
 
-@dataclasses.dataclass(slots=True, frozen=True)
+@struct
 class VideoMeta:
     segments: list[int]
     codecs: Codecs
