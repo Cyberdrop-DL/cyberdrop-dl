@@ -211,8 +211,8 @@ class XhamsterCrawler(Crawler):
         elif video.hls_formats:
             best_format = max(video.hls_formats)
             vcodec = best_format.codec.name.lower()
-            m3u8, info = await self.request_m3u8_playlist(best_format.url)
-            res = info.resolution
+            m3u8, info = await self.request_m3u8(best_format.url)
+            res = info.resolution if info else _res_from_url(best_format.url)
 
         else:
             self.log.warning("Unable to parse any video formats from player config. Trying to get default video")
