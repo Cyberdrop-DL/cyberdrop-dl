@@ -128,7 +128,7 @@ class MediaFireCrawler(Crawler):
 
         await self._walk_folder(scrape_item, folder)
 
-    async def _walk_folder(self, scrape_item: ScrapeItem, folder: Folder):
+    async def _walk_folder(self, scrape_item: ScrapeItem, folder: Folder) -> None:
         downloaded = await self.get_completed_by_album(folder.folderkey)
         path: tuple[str, ...] = ()
         subfolders: deque[tuple[tuple[str, ...], str]] = deque()

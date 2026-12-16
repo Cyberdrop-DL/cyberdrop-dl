@@ -55,7 +55,7 @@ def _load_cache(content: str) -> dict[str, Any]:
     return data
 
 
-def _dump_cache(cache_file: Path, cache: dict[str, Any]):
+def _dump_cache(cache_file: Path, cache: dict[str, Any]) -> None:
     cache["version"] = __version__
     cache_file.write_text(json.dumps(cache, indent=2, ensure_ascii=False, sort_keys=True), encoding="utf8")
 

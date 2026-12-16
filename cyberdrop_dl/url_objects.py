@@ -102,7 +102,7 @@ if TYPE_CHECKING:
 else:
     AbsoluteHttpURL = yarl.URL
 
-    def _FakePath():  # noqa: N802
+    def _FakePath() -> None:  # noqa: N802
         return None
 
 

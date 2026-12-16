@@ -81,7 +81,7 @@ class NsfwXXXCrawler(Crawler):
         scrape_item.setup_as_profile(self.create_title(f"@{name}"))
         await self._iter_posts(scrape_item, pages)
 
-    async def _iter_posts(self, scrape_item: ScrapeItem, pages: AsyncIterable[dict[str, Any]]):
+    async def _iter_posts(self, scrape_item: ScrapeItem, pages: AsyncIterable[dict[str, Any]]) -> None:
         sleep = aio.periodic_sleep(10)
         async with aio.non_cancelling_taskgroup() as tg, aio.maybe_aclosing(pages):
             async for data in pages:

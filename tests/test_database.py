@@ -308,7 +308,7 @@ def test_merge_journal_files_with_active_reader(tmp_path: Path) -> None:
             merge_journal_files(db_path)
 
 
-def test_merge_journal_files_removes_empty_journal_files(tmp_path: Path):
+def test_merge_journal_files_removes_empty_journal_files(tmp_path: Path) -> None:
     db_path = tmp_path / "test.db"
 
     with create_test_stdlib_db(db_path):
@@ -388,7 +388,7 @@ class TestMakeAware:
         async with aiosqlite.connect(":memory:") as conn:
             assert await aware(conn, 2, 3, multiplier=4) == 20
 
-    def test_sync_connection_passes_original_connection(self):
+    def test_sync_connection_passes_original_connection(self) -> None:
         received: list[sqlite3.Connection] = []
 
         def fn(conn: sqlite3.Connection) -> sqlite3.Connection:

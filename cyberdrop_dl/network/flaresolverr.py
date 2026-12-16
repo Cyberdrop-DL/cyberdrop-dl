@@ -8,7 +8,7 @@ import time
 from contextvars import ContextVar
 from enum import StrEnum
 from http.cookies import SimpleCookie
-from typing import TYPE_CHECKING, Any, ClassVar, Literal, Self, TypedDict, Unpack
+from typing import TYPE_CHECKING, Any, ClassVar, Literal, Never, Self, TypedDict, Unpack
 
 import aiohttp
 from multidict import CIMultiDict, CIMultiDictProxy
@@ -229,7 +229,7 @@ class Client:
             self.disable()
             raise
 
-    def raise_conn_error(self, e: Exception | None = None):
+    def raise_conn_error(self, e: Exception | None = None) -> Never:
         msg = f"Could not connect to Flaresolverr at {self.config.url}"
         if e is None:
             raise FlaresolverrError(msg)
