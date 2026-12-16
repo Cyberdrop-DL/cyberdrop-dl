@@ -128,11 +128,10 @@ include = [
 ]
 
 [tool.hatch.build.targets.wheel]
-include = [
-    "cyberdrop_dl/",
-    "README.md"
-]
-packages = ["/vendor/aiosqlite/aiosqlite", "cyberdrop_dl"]
+include = ["cyberdrop_dl"]
+
+[tool.hatch.build.targets.wheel.force-include]
+"vendor/aiosqlite/aiosqlite" = "cyberdrop_dl/aiosqlite"
 
 [tool.pytest.ini_options]
 addopts = ["--tb=short", "-ra", "-s", "-v"]
