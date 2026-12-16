@@ -85,6 +85,7 @@ requires = ["uv_build>=0.13.5,<0.14.0"]
 
 [dependency-groups]
 dev = [
+    "aiosqlite",
     "prek>=0.6.0",
     "pytest-asyncio>=1.4.1",
     "pytest>=9.1.1",
@@ -233,6 +234,10 @@ spaces_indent_inline_array = 4
 default-groups = "all"
 exclude-newer = "7 days"
 required-version = ">=0.13.5"
+
+[tool.uv.sources]
+aiosqlite = { path = "./vendor/aiosqlite" }
+
 
 [tool.uv.build-backend]
 module-name = ["cyberdrop_dl"]
