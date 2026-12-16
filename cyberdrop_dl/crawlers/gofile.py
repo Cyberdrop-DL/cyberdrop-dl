@@ -42,7 +42,7 @@ class GoFileCrawler(Crawler):
     def __post_init__(self) -> None:
         self.api: GoFileAPI = GoFileAPI.from_crawler(self)
 
-    def __json_resp_check__(self, resp: dict[str, Any], _=None) -> None:
+    def __json_resp_check__(self, resp: dict[str, Any], _: object = None) -> None:
         self.api.check_resp(resp)
 
     async def __async_post_init__(self) -> None:

@@ -131,7 +131,7 @@ class Media:
 def _extract_media_objs(
     ld_json: dict[str, Any], post_id: str | None, cdn: AbsoluteHttpURL = HotPicCrawler.CDN
 ) -> Iterable[Media]:
-    def parse_cdn_url(url: str):
+    def parse_cdn_url(url: str) -> AbsoluteHttpURL:
         return HotPicCrawler.parse_url(url).with_host(cdn.host)
 
     for otype in ("VideoObject", "ImageObject"):

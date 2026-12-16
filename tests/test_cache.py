@@ -156,12 +156,12 @@ async def test_cache_fn() -> None:
     assert await fn() == 4
 
 
-class Spy:
-    def __init__(self, value: object) -> None:
-        self.value: object = value
+class Spy[T]:
+    def __init__(self, value: T) -> None:
+        self.value: T = value
         self.calls: int = 0
 
-    async def __call__(self) -> object:
+    async def __call__(self) -> T:
         self.calls += 1
         return self.value
 
@@ -181,20 +181,17 @@ async def test_cached_fn_concurrent_calls_execute_only_once() -> None:
 
 async def test_cache_returns_same_value_while_not_expired() -> None:
     ttl = 0.5
-    spy_ = Spy("test 1")
+    spy = Spy("test 1")
 
-    def spy():
-        return spy_()
-
-    factory = cached_fn(spy, ttl=ttl)
+    factory = cached_fn(spy.__call__, ttl=ttl)
     first = await factory()
     second = await factory()
 
     assert first == second
-    assert spy_.calls == 1
+    assert spy.calls == 1
     await asyncio.sleep(ttl + 0.1)
     _ = await factory()
-    assert spy_.calls == 2
+    assert spy.calls == 2
 
 
 async def test_ttl_cache_method() -> None:

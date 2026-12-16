@@ -134,7 +134,7 @@ class Database:
         await self._pool_mgr.init_pool()
         return self
 
-    async def __aexit__(self, *_) -> None:
+    async def __aexit__(self, *_: object) -> None:
         assert self._in_use
         await self._pool_mgr.aclose()
         self._in_use = False

@@ -254,7 +254,7 @@ def _parse_streams(streams: list[dict[str, Any]]) -> Generator[Stream]:
 
 def _score_streams(desired_lang: str) -> Callable[[Stream], tuple[bool, ...]]:
 
-    def score(stream: Stream):
+    def score(stream: Stream) -> tuple[bool, ...]:
         version = stream.version
         return (
             version.audioLanguage == desired_lang,

@@ -7,6 +7,7 @@ import logging
 import re
 from abc import ABC, abstractmethod
 from collections import Counter
+from collections.abc import Callable
 from pathlib import Path
 from types import MappingProxyType
 from typing import TYPE_CHECKING, Any, ClassVar, Concatenate, Final, Literal, Self, Unpack, final
@@ -224,9 +225,11 @@ class Crawler(HTTPMixin, HLSMixin, ABC):
 
     @final
     @staticmethod
-    def db_path_builder(key: Literal["url", "name", "path", "path_qs", "path_qs_frag", "path_frag"]):
+    def db_path_builder[T: Crawler](
+        key: Literal["url", "name", "path", "path_qs", "path_qs_frag", "path_frag"],
+    ) -> Callable[[type[T]], type[T]]:
 
-        def apply[T: Crawler](cls: type[T]) -> type[T]:
+        def apply(cls: type[T]) -> type[T]:
             cls.__db_path__ = staticmethod(_DB_PATH_BUILDERS[key])
             return URLConfig(ignore_fragment=not ("frag" in key or key == "url"))(cls)
 
@@ -436,7 +439,7 @@ class Crawler(HTTPMixin, HLSMixin, ABC):
 
     @final
     @classmethod
-    def get_logger(cls, name: str | None = None):
+    def get_logger(cls, name: str | None = None) -> _CrawlerLogger:
         return _get_logger(name or cls.FOLDER_DOMAIN)
 
     @final
@@ -524,7 +527,7 @@ class Crawler(HTTPMixin, HLSMixin, ABC):
             raise exc
 
     @final
-    def new_task_id(self, url: AbsoluteHttpURL):
+    def new_task_id(self, url: AbsoluteHttpURL) -> contextlib.AbstractContextManager[None]:
         """Creates a new task_id (shows the URL in the UI and logs)"""
         self.log.info(f"Scraping {url}")
         context.ORIGIN.set(url.origin())

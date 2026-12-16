@@ -3,6 +3,7 @@ from __future__ import annotations
 import dataclasses
 import datetime as dt
 import logging
+from collections.abc import Generator
 from enum import StrEnum
 from typing import TYPE_CHECKING, Any, Literal, Self, final
 
@@ -22,6 +23,8 @@ from cyberdrop_dl.utils.urls import ensure_trailing_slash, parse_http_url
 if TYPE_CHECKING:
     from collections.abc import Generator, Iterable, Iterator, Mapping
     from pathlib import Path
+
+    from m3u8.model import InitializationSection, Segment
 
     from cyberdrop_dl.url_objects import AbsoluteHttpURL
 
@@ -271,7 +274,7 @@ class M3U8(_M3U8):
                 url = parse_http_url(seg.absolute_uri)
                 seg.uri = str(url.update_query(base_uri.query))
 
-    def all_segments(self):
+    def all_segments(self) -> Iterable[InitializationSection | Segment, Any, None]:
         yield from self.segment_map
         yield from self.segments
 

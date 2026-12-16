@@ -135,7 +135,7 @@ def _is_class_info(obj: object) -> TypeGuard[type | tuple[type, ...]]:
 
 def _transform_validator(fn: Callable[..., _T1]) -> _Validator[_T1]:
 
-    def transform(inner_obj: Any):
+    def transform(inner_obj: Any) -> tuple[bool, Any]:
         try:
             return True, fn(inner_obj)
         except Exception:  # noqa: BLE001
@@ -146,7 +146,7 @@ def _transform_validator(fn: Callable[..., _T1]) -> _Validator[_T1]:
 
 def _filter_validator[T](fn: Callable[..., TypeIs[T] | T]) -> _Validator[T]:
 
-    def check(inner_obj: Any):
+    def check(inner_obj: Any) -> tuple[bool, Any]:
         try:
             return bool(fn(inner_obj)), inner_obj
         except Exception:  # noqa: BLE001
@@ -167,7 +167,7 @@ def _set_validator(obj: set[object]) -> _Validator[Any]:
 
 
 def _instance_validator[T](obj: tuple[type[T], ...] | type[T]) -> _Validator[T]:
-    def is_instance(inner_obj: object):
+    def is_instance(inner_obj: object) -> tuple[bool, object]:
         return (isinstance(inner_obj, obj), inner_obj)
 
     return is_instance  # pyright: ignore[reportReturnType]
@@ -177,7 +177,7 @@ def _item_getter_validator(obj: str | int) -> _Validator[Any]:
 
     get = operator.itemgetter(obj)
 
-    def get_item(inner_obj: Any):
+    def get_item(inner_obj: Any) -> tuple[bool, Any]:
         try:
             return True, get(inner_obj)
         except (LookupError, TypeError):
@@ -189,7 +189,7 @@ def _item_getter_validator(obj: str | int) -> _Validator[Any]:
 def _dict_validator(obj: Mapping[str, object]) -> _Validator[dict[str, _T1]]:
     validators: dict[str, list[Visitor[Any]]] = {k: _parse_visitors([cond]) for k, cond in obj.items()}
 
-    def dict_getter(inner_obj: Any):
+    def dict_getter(inner_obj: Any) -> tuple[bool, Any]:
         if type(inner_obj) is not dict:
             return False, inner_obj
 
@@ -214,7 +214,7 @@ def _branch_all_validator(conds: list[Any]) -> _Validator[Any]:
     if not conds:
         raise ValueError("A branch out validator must have at least 1 condition")
 
-    def branch_all(obj: Any):
+    def branch_all(obj: Any) -> tuple[Literal[True], TraverseResults[Any]]:
         branches = [traverse(obj, cond) for cond in conds]
         return True, TraverseResults(itertools.chain.from_iterable(branches))
 
@@ -227,7 +227,7 @@ def _chain_validator(conds: tuple[Any, ...]) -> _Validator[Any]:
 
     visitors = _parse_visitors(conds)
 
-    def chain(obj: Any):
+    def chain(obj: Any) -> tuple[Literal[False], None] | tuple[Literal[True], Any]:
         result = obj
         for visitor in visitors:
             try:
@@ -244,7 +244,7 @@ def _identity_visitor[T](obj: T) -> tuple[Literal[True], T]:
 
 
 def _equals_validator(obj: Any) -> _Validator[Any]:
-    def equals(inner_obj: object):
+    def equals(inner_obj: object) -> tuple[Any, object]:
         return (inner_obj == obj, inner_obj)
 
     return equals

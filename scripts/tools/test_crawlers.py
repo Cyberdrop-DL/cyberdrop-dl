@@ -1,10 +1,13 @@
 import logging
+from collections.abc import Generator
+from typing import Any
 
 from cyclopts import App
 from cyclopts.help import DefaultFormatter
 
 from cyberdrop_dl import __version__
 from cyberdrop_dl.constants import DEFAULT_PARAMETER
+from cyberdrop_dl.crawlers.crawler import Crawler
 from cyberdrop_dl.logs import setup_console_logging
 
 logger = logging.getLogger("cyberdrop_dl")
@@ -19,14 +22,14 @@ app = App(
 )
 
 
-def _cases():
+def _cases() -> Any:
     logger.info("Loading test cases ...")
     from tests.crawlers.test_crawlers import test_cases
 
     return test_cases
 
 
-def _crawlers():
+def _crawlers() -> Generator[type[Crawler], None, None]:
     logger.info("Importing crawlers ...")
     from cyberdrop_dl.crawlers import Registry
 

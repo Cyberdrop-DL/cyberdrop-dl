@@ -10,6 +10,8 @@ from cyberdrop_dl.utils import css, open_graph
 from cyberdrop_dl.utils.errors import error_handling_wrapper
 
 if TYPE_CHECKING:
+    from collections.abc import Generator
+
     from bs4 import BeautifulSoup
 
     from cyberdrop_dl.url_objects import ScrapeItem
@@ -72,7 +74,7 @@ def _extr_cdn_path(thumb: AbsoluteHttpURL) -> str:
 @aio.to_thread
 def _extr_meta(soup: BeautifulSoup) -> dict[str, Any]:
 
-    def parse():
+    def parse() -> Generator[tuple[str, str]]:
         for row in soup.select("div.ce-video_detail .space-y-2 div.leading-tight"):
             bold_title = css.select(row, "strong").extract()
             name = css.text(bold_title).removesuffix(":")

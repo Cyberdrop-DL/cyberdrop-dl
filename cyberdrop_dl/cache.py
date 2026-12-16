@@ -7,6 +7,7 @@ import functools
 import json
 import logging
 import time
+from types import CoroutineType
 from typing import TYPE_CHECKING, Any, Protocol, Self, TypedDict, cast, overload
 
 from cyberdrop_dl import __version__, aio
@@ -234,7 +235,7 @@ def async_lru_cache[T, R](fn: Callable[[T], Awaitable[R]]) -> LRUCachedAsyncFunc
     get = aio.async_defaultdict(fn, cache).get
 
     @functools.wraps(fn)
-    def wrapper(val: T):
+    def wrapper(val: T) -> CoroutineType[Any, Any, R]:
         return get(val)
 
     wrapper.cache = cache  # pyright: ignore[reportAttributeAccessIssue]

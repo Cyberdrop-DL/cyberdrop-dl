@@ -232,7 +232,7 @@ def _parse_album(html: str) -> Album:
     )
 
 
-def _evp_bytes_to_key(data: bytes, salt: bytes, key_len: int, iv_len: int):
+def _evp_bytes_to_key(data: bytes, salt: bytes, key_len: int, iv_len: int) -> tuple[bytes, bytes]:
     out = b""
     previous = b""
 

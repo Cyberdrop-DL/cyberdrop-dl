@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import re
-from collections.abc import Callable, Generator, Sequence
+from collections.abc import Callable, Generator, Iterable, Sequence
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 from unittest import mock
@@ -20,6 +20,7 @@ from . import test_cases
 if TYPE_CHECKING:
     from cyberdrop_dl.crawlers.crawler import Crawler
     from cyberdrop_dl.manager import Manager
+    from tests.crawlers.test_cases import Result
 
 
 REPO_ROOT = Path(tests.__file__).parent.parent
@@ -102,13 +103,11 @@ class _NOT_NONE:  # noqa: N801, PLW1641
 NOT_NONE = _NOT_NONE()
 
 
-def _sort_expected(test_case: test_cases.CrawlerTestCase):
+def _sort_expected(test_case: test_cases.CrawlerTestCase) -> list[tuple[tuple[str, int], Result]]:
 
-    def gen():
-        for idx, case in enumerate(test_case.results, 1):
-            yield (case["url"], idx), case
+    gen = (((case["url"], idx), case) for idx, case in enumerate(test_case.results, 1))
 
-    return sorted(gen(), key=lambda x: x[1][test_case.sort_by])
+    return sorted(gen, key=lambda x: x[1][test_case.sort_by])
 
 
 def _validate_results(test_case: test_cases.CrawlerTestCase, results: list[MediaItem]) -> None:
@@ -237,7 +236,7 @@ def test_public_methods_have_error_handling_wrapper() -> None:
         return_ = inspect.signature(func).return_annotation
         return return_ == "None" or return_ is type(None)
 
-    def public_methods(cls: type):
+    def public_methods(cls: type) -> Iterable[tuple[str, Callable[..., Any]]]:
         return (
             (name, method)
             for name, method in inspect.getmembers(cls, predicate=inspect.isfunction)

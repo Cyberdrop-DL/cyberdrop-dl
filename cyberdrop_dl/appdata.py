@@ -138,7 +138,7 @@ class AppData:
         config_file: Path | None = None,
         cache_file: Path | None = None,
         db_file: Path | None = None,
-    ):
+    ) -> AppData:
         default = AppData.default()
 
         def resolve(path: Path | None) -> Path | None:

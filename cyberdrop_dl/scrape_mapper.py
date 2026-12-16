@@ -250,7 +250,7 @@ class ScrapeMapper:
 
         if callable(asyncio_runner_sig_handler):
 
-            def override(*args, **kwargs):
+            def override(*args: Any, **kwargs: Any) -> Any:
                 self.tui.status.shutdown()
                 return asyncio_runner_sig_handler(*args, **kwargs)
 

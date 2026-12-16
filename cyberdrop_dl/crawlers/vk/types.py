@@ -1,10 +1,12 @@
 from __future__ import annotations
 
+from collections.abc import Generator
 from typing import TYPE_CHECKING, Any, ClassVar, Self, override
 
 from cyberdrop_dl.crawlers.vk import full_res_img, try_parse_url
 from cyberdrop_dl.exceptions import ScrapeError
 from cyberdrop_dl.mediaprops import ISO639Subtitle
+from cyberdrop_dl.url_objects import AbsoluteHttpURL
 from cyberdrop_dl.utils import css
 from cyberdrop_dl.utils.dataclass import deserialize, struct
 from cyberdrop_dl.utils.urls import parse_http_url
@@ -88,7 +90,7 @@ class Video(Owned):
         if restriction := video.get("content_restricted_message") or video.get("restriction", {}).get("text"):
             restriction = css.unescape(restriction)
 
-        def subs():
+        def subs() -> Generator[ISO639Subtitle]:
             for sub in video.get("subtitles") or video.get("subs") or ():
                 if url := sub.get("url"):
                     yield ISO639Subtitle(
@@ -220,7 +222,7 @@ class Graffiti(APIObject):  # Old photo format
     @override
     @classmethod
     def parse(cls, photo: dict[str, Any]) -> Self:
-        def sizes():
+        def sizes() -> Generator[tuple[int, AbsoluteHttpURL]]:
             for name, value in photo.items():
                 match name.partition("_"):
                     case ["photo", _, size] if size and (url := try_parse_url(value)):

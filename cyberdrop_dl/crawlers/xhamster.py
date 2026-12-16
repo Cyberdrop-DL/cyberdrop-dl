@@ -17,7 +17,7 @@ from cyberdrop_dl.utils.errors import error_handling_wrapper
 from cyberdrop_dl.utils.urls import URLDeduper
 
 if TYPE_CHECKING:
-    from collections.abc import Callable, Generator, Iterable
+    from collections.abc import AsyncGenerator, Callable, Generator, Iterable
 
     from cyberdrop_dl.url_objects import ScrapeItem
 
@@ -157,7 +157,7 @@ class XhamsterCrawler(Crawler):
         scrape_item.uploaded_at = gallery.created
         downloaded = await self.get_completed_by_album(gallery.id)
 
-        async def images():
+        async def images() -> AsyncGenerator[Image]:
             for img in gallery.images:
                 yield img
 

@@ -13,7 +13,7 @@ from cyberdrop_dl.utils.errors import error_handling_wrapper
 from cyberdrop_dl.utils.urls import parse_http_url
 
 if TYPE_CHECKING:
-    from collections.abc import AsyncGenerator, Mapping
+    from collections.abc import AsyncGenerator, Generator, Mapping
 
     from cyberdrop_dl.url_objects import ScrapeItem
 
@@ -160,7 +160,7 @@ class SmugMugAPI(API):
     async def api_key(self) -> str:
         html = await self.request_html(self.PRIMARY_URL)
 
-        def parse(script: str):
+        def parse(script: str) -> Generator[tuple[str, str]]:
             for line in script.split(","):
                 name, _, value = line.partition(":")
                 if value:

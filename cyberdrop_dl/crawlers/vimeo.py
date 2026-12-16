@@ -112,7 +112,7 @@ class VimeoAPI(API):
         config = json.loads(extr_text(html, "window.playerConfig =", "</script"))
         return VimeoConfig.parse(config)
 
-    async def _config(self, config_url: AbsoluteHttpURL):
+    async def _config(self, config_url: AbsoluteHttpURL) -> VimeoConfig:
         resp = await self.request_json(config_url)
         return VimeoConfig.parse(resp)
 

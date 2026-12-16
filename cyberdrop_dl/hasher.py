@@ -96,7 +96,7 @@ class Hasher:
     def __enter__(self) -> Self:
         return self
 
-    def __exit__(self, *_) -> None:
+    def __exit__(self, *_: object) -> None:
         self._shutdown.set()
         self._pool.shutdown(wait=True)
 

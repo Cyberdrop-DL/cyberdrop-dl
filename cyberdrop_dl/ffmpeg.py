@@ -116,7 +116,7 @@ def quote_concat_arg(arg: str) -> str:
 def create_concat_doc(files: Iterable[Path]) -> str:
     "Input paths MUST be absolute!!."
 
-    def lines():
+    def lines() -> Generator[str]:
         yield "ffconcat version 1.0"
         for file in files:
             if not file.is_absolute():

@@ -10,6 +10,8 @@ from cyberdrop_dl.utils.dataclass import deserialize, fields_names, struct
 from cyberdrop_dl.utils.errors import error_handling_wrapper
 
 if TYPE_CHECKING:
+    from collections.abc import Generator
+
     from cyberdrop_dl.constants import HttpMethod
     from cyberdrop_dl.network.request import RequestParams
     from cyberdrop_dl.url_objects import ScrapeItem
@@ -117,7 +119,7 @@ class Image:
     @classmethod
     def parse(cls, img: dict[str, Any]) -> Self:
 
-        def urls():
+        def urls() -> Generator[tuple[str, AbsoluteHttpURL]]:
             for name in fields_names(Urls):
                 value = img.get(f"{name}Url") or img[name]
                 yield name, ThirstPicsCrawler.parse_url(value)

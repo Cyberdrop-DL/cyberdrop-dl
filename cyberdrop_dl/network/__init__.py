@@ -1,4 +1,5 @@
 import logging
+from typing import Any
 
 from aiohttp import hdrs
 from multidict import istr
@@ -10,7 +11,7 @@ from cyberdrop_dl.logs import LOG_HTTP_TRAFFIC
 
 class TrafficLogger(logging.LoggerAdapter[logging.Logger]):
     @signature.copy(logging.LoggerAdapter.info)
-    def traffic(self, msg, *args, **kwargs) -> None:
+    def traffic(self, msg: object, *args: Any, **kwargs: Any) -> None:
         if LOG_HTTP_TRAFFIC.get():
             self.log(logging.INFO, msg, *args, **kwargs)
 
