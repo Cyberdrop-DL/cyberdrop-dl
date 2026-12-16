@@ -143,7 +143,7 @@ def test_empty_container_can_match() -> None:
     assert result == [(("a",), [])]
 
 
-def test_preserves_dictionary_insertion_order():
+def test_preserves_dictionary_insertion_order() -> None:
     data = {"z": 1, "a": 2, "m": 3}
 
     result = list(traverse(data, lambda _, value: isinstance(value, int)))
@@ -162,10 +162,10 @@ def test_visits_values_not_dictionary_keys() -> None:
 
 
 def test_visitor_receives_path_and_value() -> None:
-    calls = []
+    calls: list[Any] = []
     data = {"a": [10]}
 
-    def visitor(path: Any, value: Any):
+    def visitor(path: Any, value: Any) -> bool:
         calls.append((path, value))
         return False
 

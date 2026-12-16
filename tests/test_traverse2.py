@@ -178,10 +178,10 @@ def test_visits_values_not_dictionary_keys() -> None:
 
 
 def test_visitor_receives_path_and_value() -> None:
-    calls = []
+    calls: list[Any] = []
     data = {"a": [10]}
 
-    def visitor(path: Any, value: Any):
+    def visitor[T](path: Any, value: T) -> tuple[bool, T]:
         calls.append((path, value))
         return False, value
 
