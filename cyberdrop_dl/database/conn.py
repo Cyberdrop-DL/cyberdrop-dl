@@ -12,7 +12,7 @@ if TYPE_CHECKING:
     from collections.abc import Callable
     from pathlib import Path
 
-    from cyberdrop_dl.aiosqlite._typedefs import Parameters
+    from cyberdrop_dl.aiosqlite import Parameters
 
 
 logger = logging.getLogger(__name__)
