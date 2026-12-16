@@ -65,6 +65,7 @@ apprise = [
     'pywin32>=312; platform_system == "Windows"',
     'tzdata>=2026.6; platform_system == "Windows"'
 ]
+dev = ["aiosqlite"]
 lxml = ["lxml>=6.2.1"]
 wreq = ["wreq>=0.13.0"]
 
