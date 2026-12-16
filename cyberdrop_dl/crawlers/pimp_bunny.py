@@ -132,7 +132,7 @@ class PimpBunnyCrawler(Crawler):
 
     @override
     @signature.copy(Crawler.request_soup)
-    async def request_soup(self, *args, **kwargs) -> BeautifulSoup:
+    async def request_soup(self, *args: Any, **kwargs: Any) -> BeautifulSoup:
         soup = await super().request_soup(*args, **kwargs)
         if soup.select_one(Selector.NOT_FOUND):
             raise ScrapeError(404) from None

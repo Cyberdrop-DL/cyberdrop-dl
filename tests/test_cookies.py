@@ -20,7 +20,7 @@ def make_cookie(  # noqa: PLR0913
     secure: bool = True,
     expires: int | None = None,
     path: str = "/",
-):
+) -> Cookie:
     return Cookie(
         version=0,
         name=name,

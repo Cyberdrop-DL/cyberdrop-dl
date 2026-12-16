@@ -27,6 +27,7 @@ from cyberdrop_dl.utils.dataclass import ConfigDataclass, struct
 if TYPE_CHECKING:
     from collections.abc import AsyncGenerator, Awaitable, Callable, Sequence
     from pathlib import Path
+    from ssl import SSLContext
 
     from bs4 import BeautifulSoup
     from curl_cffi.requests import AsyncSession
@@ -112,7 +113,7 @@ class HTTPClient:
         self._download_session: aiohttp.ClientSession
 
     @property
-    def ssl_context(self):
+    def ssl_context(self) -> SSLContext | bool:
         if self._ssl_context is None:
             self._ssl_context = self.config.network.tls.verify and tcp.create_ssl_context(
                 tcp.resolve_tls_version(self.config.network.tls.min_version),
@@ -129,8 +130,8 @@ class HTTPClient:
     @property
     def wreq_session(self) -> WreqClient:
         if self._wreq_session is None:
-            self._wreq_session = wreq.create_client(self.config)
-            jar = self._wreq_session.cookie_jar
+            self._wreq_session = ses = wreq.create_client(self.config)
+            jar = ses.cookie_jar
             assert jar is not None
             for (domain, path), cookie in self.cookies.cookies.items():
                 for morsel in cookie.values():

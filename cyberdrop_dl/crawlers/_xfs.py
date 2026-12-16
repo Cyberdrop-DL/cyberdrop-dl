@@ -4,7 +4,7 @@ https://sibsoft.net/xfilesharing.html"""
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, ClassVar, override
+from typing import TYPE_CHECKING, ClassVar, Never, override
 
 from cyberdrop_dl.crawlers.crawler import Crawler, SupportedPaths
 from cyberdrop_dl.exceptions import ScrapeError
@@ -29,7 +29,7 @@ class XFSCrawler(Crawler, is_abc=True):
     NEEDS_REFERER: ClassVar[bool] = False
 
     @staticmethod
-    def _raise_needs_referer():
+    def _raise_needs_referer() -> Never:
         raise ScrapeError(403, "Referer required to download this video")
 
     @classmethod

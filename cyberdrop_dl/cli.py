@@ -25,7 +25,7 @@ COMMANDS_DOCS = Path(__file__).parent / "commands" / "commands"
 NO_CONFIG_COMMANDS = []
 
 
-def make_app():
+def make_app() -> App:
     return App(
         name="cyberdrop-dl",
         version=__version__,

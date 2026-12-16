@@ -20,6 +20,7 @@ from cyberdrop_dl.signature import dataclass_repr
 from cyberdrop_dl.url_objects import ByteRange, ExtraInfo
 
 if TYPE_CHECKING:
+    import contextlib
     from collections.abc import Callable, Mapping
     from pathlib import Path
     from typing import Any
@@ -167,7 +168,7 @@ class DownloadClient:
             url=media_item.url,
         )
 
-    def _track_speed(self, hook: ProgressHook):
+    def _track_speed(self, hook: ProgressHook) -> contextlib.AbstractAsyncContextManager[None]:
         "force update task speed at least every 0.1 seconds"
 
         async def update_speed() -> None:

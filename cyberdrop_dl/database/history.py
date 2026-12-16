@@ -112,7 +112,7 @@ class HistoryTable(Table, name="media"):
             row = await db_conn.execute_fetchone(query, params)
             return row is not None
 
-    async def _update_no_crawler(self, media_item: MediaItem):
+    async def _update_no_crawler(self, media_item: MediaItem) -> None:
         url_path = media_item.db_path
         sql = "UPDATE media SET domain = ?, album_id = ? WHERE domain = 'no_crawler' and url_path = ? and referer = ?"
 

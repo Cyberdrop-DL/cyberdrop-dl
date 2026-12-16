@@ -487,7 +487,7 @@ def redact_from_logs(secrets: Iterable[Secret[str]]) -> None:
             handler.console.secrets.update(secrets)
 
 
-def disable_console_logging():
+def disable_console_logging() -> contextlib.AbstractContextManager[None]:
     try:
         listener = _CONSOLE_LOG_LISTENER.get()
     except LookupError:

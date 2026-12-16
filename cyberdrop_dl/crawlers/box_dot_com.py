@@ -146,7 +146,7 @@ class BoxDotComCrawler(Crawler):
 @HTTPConfig(headers={"X-Box-Client-Name": "enduserapp", "Referer": "https://app.box.com"})
 class BoxDotComAPI(API):
     @signature.copy(API.request_json)
-    async def request_json(self, *args, **kwargs) -> dict[str, Any]:
+    async def request_json(self, *args: Any, **kwargs: Any) -> dict[str, Any]:
         async with self.request(*args, **kwargs) as resp:
             context.ORIGIN.set(resp.url.origin())
             content = await resp.text()

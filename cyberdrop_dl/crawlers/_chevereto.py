@@ -13,6 +13,8 @@ from cyberdrop_dl.utils.errors import error_handling_wrapper
 from cyberdrop_dl.utils.urls import name_from_url
 
 if TYPE_CHECKING:
+    from collections.abc import Generator
+
     from bs4 import BeautifulSoup
 
     from cyberdrop_dl.url_objects import AbsoluteHttpURL, ScrapeItem
@@ -221,7 +223,7 @@ class CheveretoCrawler(Crawler, is_generic=True):
         await self.direct_file(scrape_item, src)
 
     async def _extract_album_files(self, soup: BeautifulSoup) -> list[tuple[AbsoluteHttpURL, AbsoluteHttpURL]]:
-        def parse():
+        def parse() -> Generator[tuple[AbsoluteHttpURL, AbsoluteHttpURL]]:
             for item in css.iselect(soup, ".list-item[data-object]"):
                 web_url = self.parse_url(css.select(item, "a.image-container", "href"))
                 encoded_data = css.attr(item, "data-object")

@@ -37,7 +37,7 @@ def patch() -> None:
         except Exception:  # noqa: BLE001
             return False
 
-    def new_traverse(obj, *args: Any, **kwargs: Any) -> pretty.Node:
+    def new_traverse(obj: object, *args: Any, **kwargs: Any) -> pretty.Node:
         if is_page_element(obj):
             try:
                 value_repr = truncated_preview(repr(obj))

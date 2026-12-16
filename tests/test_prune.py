@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import contextlib
 import os
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 from unittest.mock import patch
 
 import pytest
@@ -29,7 +29,7 @@ def _stat_raises(target: Path, error: OSError) -> Generator[None]:
     """Make `os.stat` fail for a single path, leaving every other path alone."""
     real_stat = os.stat
 
-    def fake_stat(path, *args, **kwargs):
+    def fake_stat(path: Path, *args: Any, **kwargs: Any) -> os.stat_result:
         if str(path) == str(target):
             raise error
         return real_stat(path, *args, **kwargs)

@@ -37,7 +37,7 @@ class KemonoAPI(API, Generic[UserPostT]):  # noqa: UP046
 
     @override
     @signature.copy(API.request_json)
-    async def request_json(self, *args, **kwargs) -> Any:  # pyright: ignore[reportMissingParameterType]
+    async def request_json(self, *args: Any, **kwargs: Any) -> Any:  # pyright: ignore[reportMissingParameterType]
         async with self.request(*args, **kwargs) as resp:
             return await resp.json(encoding="utf-8", content_type=False)
 
@@ -99,7 +99,7 @@ class AccountEndpoint(API.Endpoint[KemonoAPI[UserPostT]]):
         url = self.api.ENTRYPOINT / "account/favorites"
         cls_ = User if type_ == "artist" else Post
 
-        def parse(item: dict[str, Any]):
+        def parse(item: dict[str, Any]) -> User | Post:
             return deserialize(cls_, item)
 
         async for page in self.api.pager(url):
@@ -132,7 +132,7 @@ class CreatorEndpoint(API.Endpoint[KemonoAPI[UserPostT]]):
         if query:
             url = url.update_query(dict(_filter_query(query, self.api.VALID_QUERY_PARAMS)))
 
-        def parse(post: dict[str, Any]):
+        def parse(post: dict[str, Any]) -> UserPostT:
             post.setdefault("user_id", creator_id)
             post.setdefault("service", service)
             return self.api.__post__.model_validate(post)

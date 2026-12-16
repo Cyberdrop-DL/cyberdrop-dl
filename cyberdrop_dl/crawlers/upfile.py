@@ -22,6 +22,8 @@ from cyberdrop_dl.utils.errors import error_handling_wrapper
 from cyberdrop_dl.utils.m3u8 import M3U8, Rendition
 
 if TYPE_CHECKING:
+    from collections.abc import Generator
+
     from cyberdrop_dl.constants import HttpMethod
     from cyberdrop_dl.network.request import RequestParams
     from cyberdrop_dl.url_objects import ScrapeItem
@@ -248,7 +250,7 @@ def _extract_boot_token(html: str) -> str:
 def _create_m3u8(url: AbsoluteHttpURL, segments: int, duration: int) -> M3U8:
     target_duration = int(duration) + (1 if duration % 1 > 0 else 0)
 
-    def lines():
+    def lines() -> Generator[str]:
         yield "#EXTM3U"
         yield f"#EXT-X-TARGETDURATION:{target_duration}"
         yield "#EXT-X-VERSION:3"

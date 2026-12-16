@@ -129,7 +129,7 @@ def _validate_inputs(args: ArgumentCollection) -> None:
 _inputs_group = Group(sort_key=-1, validator=_validate_inputs)
 
 
-def _file_or_url(_, tokens: Sequence[Token]) -> Path | AbsoluteHttpURL:
+def _file_or_url(_: object, tokens: Sequence[Token]) -> Path | AbsoluteHttpURL:
 
     value = tokens[0].value
     path = Path(value)
