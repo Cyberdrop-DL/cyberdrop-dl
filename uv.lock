@@ -713,9 +713,6 @@ apprise = [
     { name = "tzdata", marker = "sys_platform == 'win32'" },
     { name = "urllib3" },
 ]
-dev = [
-    { name = "aiosqlite" },
-]
 lxml = [
     { name = "lxml" },
 ]
@@ -737,7 +734,6 @@ requires-dist = [
     { name = "aiohappyeyeballs", specifier = ">=2.7.1" },
     { name = "aiohttp", specifier = ">=3.14.5,<4.0.0" },
     { name = "aiolimiter", specifier = ">=1.3.0" },
-    { name = "aiosqlite", marker = "extra == 'dev'", directory = "vendor/aiosqlite" },
     { name = "apprise", marker = "extra == 'apprise'", specifier = ">=2.3.0,<3.0.0" },
     { name = "async-mega-py", specifier = ">=3.0.0" },
     { name = "backports-zstd", marker = "python_full_version < '3.14' and implementation_name == 'cpython'", specifier = ">=1.8.1" },
@@ -775,7 +771,7 @@ requires-dist = [
     { name = "wreq", marker = "extra == 'wreq'", specifier = ">=0.13.0" },
     { name = "xxhash", specifier = ">=4.0.2" },
 ]
-provides-extras = ["apprise", "dev", "lxml", "wreq"]
+provides-extras = ["apprise", "lxml", "wreq"]
 
 [package.metadata.requires-dev]
 dev = [

@@ -80,11 +80,6 @@ jobs:
           persist-credentials: false
           submodules: true
 
-      - name: Replace vendor aiosqlite
-        if: startsWith(matrix.os, 'windows')
-        shell: bash
-        run: cp -a vendor/aiosqlite/aiosqlite cyberdrop_dl/_aiosqlite;
-
       - name: Install uv
         uses: astral-sh/setup-uv@v10.3.2
         with:
