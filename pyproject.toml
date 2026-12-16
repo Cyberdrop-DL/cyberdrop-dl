@@ -65,7 +65,6 @@ apprise = [
     'pywin32>=312; platform_system == "Windows"',
     'tzdata>=2026.6; platform_system == "Windows"'
 ]
-dev = ["aiosqlite"]
 lxml = ["lxml>=6.2.1"]
 wreq = ["wreq>=0.13.0"]
 
@@ -81,12 +80,11 @@ Issues = "https://github.com/Cyberdrop-DL/cyberdrop-dl/issues"
 Repository = "https://github.com/Cyberdrop-DL/cyberdrop-dl"
 
 [build-system]
-build-backend = "uv_build"
-requires = ["uv_build>=0.13.5,<0.14.0"]
+build-backend = "hatchling.build"
+requires = ["hatchling>=1.33.0"]
 
 [dependency-groups]
 dev = [
-    "aiosqlite",
     "prek>=0.6.0",
     "pytest-asyncio>=1.4.1",
     "pytest>=9.1.1",
@@ -120,6 +118,21 @@ omit = [
     "cyberdrop_dl/crawlers/*",
     "tests/*"
 ]
+
+[tool.hatch.build.targets.sdist]
+include = [
+    "/vendor",
+    "CHANGELOG.md",
+    "cyberdrop_dl/",
+    "README.md"
+]
+
+[tool.hatch.build.targets.wheel]
+include = [
+    "cyberdrop_dl/",
+    "README.md"
+]
+packages = ["/vendor/aiosqlite/aiosqlite", "cyberdrop_dl"]
 
 [tool.pytest.ini_options]
 addopts = ["--tb=short", "-ra", "-s", "-v"]
@@ -235,11 +248,3 @@ spaces_indent_inline_array = 4
 default-groups = "all"
 exclude-newer = "7 days"
 required-version = ">=0.13.5"
-
-[tool.uv.build-backend]
-module-name = ["cyberdrop_dl"]
-module-root = ""
-source-include = ["CHANGELOG.md", "README.md"]
-
-[tool.uv.sources]
-aiosqlite = {path = "./vendor/aiosqlite"}
