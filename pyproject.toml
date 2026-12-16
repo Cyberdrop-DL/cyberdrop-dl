@@ -235,11 +235,10 @@ default-groups = "all"
 exclude-newer = "7 days"
 required-version = ">=0.13.5"
 
-[tool.uv.sources]
-aiosqlite = { path = "./vendor/aiosqlite" }
-
-
 [tool.uv.build-backend]
 module-name = ["cyberdrop_dl"]
 module-root = ""
 source-include = ["CHANGELOG.md", "README.md"]
+
+[tool.uv.sources]
+aiosqlite = {path = "./vendor/aiosqlite"}
