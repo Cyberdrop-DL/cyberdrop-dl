@@ -65,6 +65,7 @@ apprise = [
     'pywin32>=312; platform_system == "Windows"',
     'tzdata>=2026.6; platform_system == "Windows"'
 ]
+dev = ["aiosqlite"]
 lxml = ["lxml>=6.2.1"]
 wreq = ["wreq>=0.13.0"]
 
@@ -85,6 +86,7 @@ requires = ["uv_build>=0.13.5,<0.14.0"]
 
 [dependency-groups]
 dev = [
+    "aiosqlite",
     "prek>=0.6.0",
     "pytest-asyncio>=1.4.1",
     "pytest>=9.1.1",
@@ -238,3 +240,6 @@ required-version = ">=0.13.5"
 module-name = ["cyberdrop_dl"]
 module-root = ""
 source-include = ["CHANGELOG.md", "README.md"]
+
+[tool.uv.sources]
+aiosqlite = {path = "./vendor/aiosqlite"}
