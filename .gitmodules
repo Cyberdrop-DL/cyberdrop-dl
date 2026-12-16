@@ -1,4 +1,0 @@
-[submodule "vendor/aiosqlite"]
-	path = vendor/aiosqlite
-	url = https://github.com/Cyberdrop-DL/aiosqlite
-	branch = main

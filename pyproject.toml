@@ -92,6 +92,7 @@ dev = [
 ]
 
 [tool.basedpyright]
+exclude = ["cyberdrop_dl/aiosqlite"]
 failOnWarnings = false
 include = ["cyberdrop_dl", "scripts"]
 reportAny = "information"
@@ -138,6 +139,7 @@ tmp_path_retention_count = "1"
 tmp_path_retention_policy = "failed"
 
 [tool.ruff]
+extend-exclude = ["cyberdrop_dl/aiosqlite"]
 line-length = 120
 target-version = "py312"
 
