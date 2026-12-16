@@ -130,8 +130,8 @@ class HTTPClient:
     @property
     def wreq_session(self) -> WreqClient:
         if self._wreq_session is None:
-            self._wreq_session = wreq.create_client(self.config)
-            jar = self._wreq_session.cookie_jar
+            self._wreq_session = ses = wreq.create_client(self.config)
+            jar = ses.cookie_jar
             assert jar is not None
             for (domain, path), cookie in self.cookies.cookies.items():
                 for morsel in cookie.values():

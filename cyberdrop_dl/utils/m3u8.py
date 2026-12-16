@@ -274,7 +274,7 @@ class M3U8(_M3U8):
                 url = parse_http_url(seg.absolute_uri)
                 seg.uri = str(url.update_query(base_uri.query))
 
-    def all_segments(self) -> Iterable[InitializationSection | Segment, Any, None]:
+    def all_segments(self) -> Iterable[InitializationSection | Segment]:
         yield from self.segment_map
         yield from self.segments
 
