@@ -50,7 +50,7 @@ jobs:
 
       - name: Install dependencies
         run: |
-          uv sync --locked --no-build --all-extras
+          uv sync --locked --no-build-package pydantic_core --no-build-package PyYAML --all-extras
 
       - run: uvx basedpyright cyberdrop_dl --level error
         timeout-minutes: 5
@@ -93,7 +93,7 @@ jobs:
 
       - name: Install dependencies
         run: |
-          uv sync --locked --no-build --all-extras
+          uv sync --locked --no-build-package pydantic_core --no-build-package PyYAML --all-extras
 
       - name: Run pytest
         timeout-minutes: 10
