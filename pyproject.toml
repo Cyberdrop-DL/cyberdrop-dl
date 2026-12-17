@@ -1,5 +1,5 @@
 [project]
-name = "cyberdrop-dl-patched"
+name = "cyberdrop-dl"
 version = "10.19.0dev0"
 authors = [{name = "Jacob B", email = "admin@script-ware.net"}]
 classifiers = [
@@ -71,7 +71,6 @@ wreq = ["wreq>=0.13.0"]
 [project.scripts]
 cyberdrop = "cyberdrop_dl.__main__:main"
 cyberdrop-dl = "cyberdrop_dl.__main__:main"
-cyberdrop-dl-patched = "cyberdrop_dl.__main__:main"
 
 [project.urls]
 Changelog = "https://github.com/Cyberdrop-DL/cyberdrop-dl/blob/main/CHANGELOG.md"

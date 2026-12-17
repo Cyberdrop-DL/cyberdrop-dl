@@ -9,14 +9,14 @@ body:
         Frecuently ask questions can be found here: https://script-ware.gitbook.io/cyberdrop-dl/frequently-asked-questions
 
         Latest release:
-        [![PyPI - Version](https://img.shields.io/pypi/v/cyberdrop-dl-patched)](https://pypi.org/project/cyberdrop-dl-patched/)
+        [![PyPI - Version](https://img.shields.io/pypi/v/cyberdrop-dl)](https://pypi.org/project/cyberdrop-dl/)
   - id: prechecks
     attributes:
       description: |
         Before opening an issue, please confirm that you have read the relevant sections of the project's wiki to ensure your question or issue hasn’t already been addressed.
       label: I have taken steps to troubleshoot my issue first
       options:
-        - label: "I'm using the latest version of `cyberdrop-dl-patched`"
+        - label: "I'm using the latest version of `cyberdrop-dl`"
           required: true
         - label: "I’ve read the wiki and my issue isn’t already covered"
           required: true

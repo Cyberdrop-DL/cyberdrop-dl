@@ -26,7 +26,7 @@ def _make_supported_sites_markdown_table() -> str:
             "\n",
             "## Supported sites",
             "\n\n",
-            f"List of sites supported by cyberdrop-dl-patched as of version {__version__}",
+            f"List of sites supported by cyberdrop-dl as of version {__version__}",
             "\n\n",
             supported_sites.as_markdown(),
             "\n",

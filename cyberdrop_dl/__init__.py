@@ -7,7 +7,7 @@ TYPE_CHECKING = False
 if TYPE_CHECKING:
     from collections.abc import Generator
 
-__dist_name__ = "cyberdrop-dl-patched"
+__dist_name__ = "cyberdrop-dl"
 _dist = None
 __version__ = importlib.metadata.version(__dist_name__)
 __repo_url__ = "https://github.com/Cyberdrop-DL/cyberdrop-dl"

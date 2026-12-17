@@ -4,13 +4,13 @@
 
 _Bulk asynchronous downloader for multiple file hosts_
 
-[![PyPI - Version](https://img.shields.io/pypi/v/cyberdrop-dl-patched)](https://pypi.org/project/cyberdrop-dl-patched/)
-[![PyPI - Python Version](https://img.shields.io/pypi/pyversions/cyberdrop-dl-patched)](https://pypi.org/project/cyberdrop-dl-patched/)
+[![PyPI - Version](https://img.shields.io/pypi/v/cyberdrop-dl)](https://pypi.org/project/cyberdrop-dl/)
+[![PyPI - Python Version](https://img.shields.io/pypi/pyversions/cyberdrop-dl)](https://pypi.org/project/cyberdrop-dl/)
 [![Docs](https://img.shields.io/badge/docs-wiki-blue?link=https%3A%2F%2Fscript-ware.gitbook.io%2Fcyberdrop-dl)](https://script-ware.gitbook.io/cyberdrop-dl)
 [![GitHub License](https://img.shields.io/github/license/Cyberdrop-DL/cyberdrop-dl)](https://github.com/Cyberdrop-DL/cyberdrop-dl/blob/main/LICENSE)
 [![linting - Ruff](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/ruff/main/assets/badge/v2.json)](https://github.com/Cyberdrop-DL/cyberdrop-dl/actions/workflows/ruff.yaml)
 [![tests](https://github.com/Cyberdrop-DL/cyberdrop-dl/actions/workflows/ci.yaml/badge.svg?event=push)](https://github.com/Cyberdrop-DL/cyberdrop-dl/actions/workflows/ci.yaml)
-[![PyPI - Downloads](https://img.shields.io/pypi/dm/cyberdrop-dl-patched)](https://pypistats.org/packages/cyberdrop-dl-patched)
+[![PyPI - Downloads](https://img.shields.io/pypi/dm/cyberdrop-dl)](https://pypistats.org/packages/cyberdrop-dl)
 
 [![Discord](https://discordapp.com/api/guilds/1070206871564197908/widget.png?style=banner2)](https://discord.com/invite/P5nsbKErwy)
 
@@ -25,7 +25,7 @@ Brand new and improved! `cyberdrop-dl` now has an updated paint job, fantastic n
 With [`uv`](https://docs.astral.sh/uv/) (recommended) or `pipx`:
 
 ```powershell
-uv tool install cyberdrop-dl-patched
+uv tool install cyberdrop-dl
 ```
 
 Run `--help` to see all available commands and options:
