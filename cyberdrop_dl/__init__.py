@@ -33,8 +33,8 @@ def dependencies() -> Iterable[tuple[str, str | None]]:
         yield pkg, version
 
 
+_dist = None
 __dist_name__ = "cyberdrop-dl"
 __repo_url__ = "https://github.com/Cyberdrop-DL/cyberdrop-dl"
 __version__ = distribution().version
 __version_patched__ = _version_or_none("cyberdrop-dl-patched")
-_dist = None

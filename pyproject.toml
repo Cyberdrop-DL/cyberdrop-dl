@@ -1,6 +1,6 @@
 [project]
 name = "cyberdrop-dl"
-version = "10.19.0dev0"
+version = "10.19.0dev1"
 authors = [{name = "Jacob B", email = "admin@script-ware.net"}]
 classifiers = [
     "Development Status :: 5 - Production/Stable",
@@ -88,7 +88,7 @@ dev = [
     "prek>=0.6.1",
     "pytest-asyncio>=1.4.1",
     "pytest>=9.1.1",
-    "ruff>=0.17.4,<0.18.0"
+    "ruff>=0.17.8,<0.18.0"
 ]
 
 [tool.basedpyright]
