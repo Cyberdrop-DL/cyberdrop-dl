@@ -27,6 +27,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Use `hatchling` as build backend
+- Rename package to `cyberdrop-dl` (drop the `-patched` suffix)
+- Development will continue under the original `cyberdrop-dl` package
+
+### Deprecated
+
+- The `cyberdrop-dl-patched` package is deprecated and will stop receiving updates in the future. Please switch to `cyberdrop-dl`
 
 ## [10.18.0] - 2026-12-07
 
