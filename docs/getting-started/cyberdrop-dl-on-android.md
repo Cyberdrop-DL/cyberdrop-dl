@@ -33,7 +33,7 @@ pkg install rust micro ffmpeg python uv -y
 ANDROID_API_LEVEL=24
 export ANDROID_API_LEVEL
 
-uv tool install --upgrade --force cyberdrop-dl-patched
+uv tool install --upgrade --force cyberdrop-dl
 uv tool update-shell
 ```
 
@@ -61,5 +61,5 @@ echo 'alias cyberdrop-dl="cyberdrop-dl --database-file /sdcard/cyberdrop-dl/cybe
 Run this command inside `termux`:
 
 ```shell
-uv tool upgrade cyberdrop-dl-patched
+uv tool upgrade cyberdrop-dl
 ```

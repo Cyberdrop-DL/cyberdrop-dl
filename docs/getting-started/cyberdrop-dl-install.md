@@ -55,7 +55,7 @@ powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | ie
 Once you have `uv`, you can install `cyberdrop-dl` using:
 
 ```shell
-uv tool install cyberdrop-dl-patched
+uv tool install cyberdrop-dl
 ```
 
 ### 2. Manual Python Install
@@ -83,7 +83,7 @@ pip install pipx
 - Install `cyberdrop-dl`
 
 ```shell
-pipx install cyberdrop-dl-patched
+pipx install cyberdrop-dl
 ```
 
 {% endtab %}
@@ -95,7 +95,7 @@ and an inconsistent environment. Please consider using `uv` or `pipx`
 {% endhint %}
 
 ```shell
-pip install cyberdrop-dl-patched
+pip install cyberdrop-dl
 ```
 
 {% endtab %}

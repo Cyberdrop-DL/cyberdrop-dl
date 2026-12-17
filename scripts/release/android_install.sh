@@ -7,5 +7,5 @@ pkg install rust micro ffmpeg python uv -y
 ANDROID_API_LEVEL=24
 export ANDROID_API_LEVEL
 
-uv tool install --upgrade --force cyberdrop-dl-patched
+uv tool install --upgrade --force cyberdrop-dl
 uv tool update-shell

@@ -43,7 +43,7 @@ Example:
 To install `cyberdrop-dl` with `apprise`, add it as extra during installation:
 
 ```shell
-uv tool install cyberdrop-dl-patched[apprise]
+uv tool install cyberdrop-dl[apprise]
 ```
 
 {% endhint %}

@@ -662,7 +662,7 @@ wheels = [
 ]
 
 [[package]]
-name = "cyberdrop-dl-patched"
+name = "cyberdrop-dl"
 version = "10.19.0.dev0"
 source = { editable = "." }
 default-groups = "all"
