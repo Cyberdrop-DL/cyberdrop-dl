@@ -5,7 +5,7 @@ import importlib.metadata
 TYPE_CHECKING = False
 
 if TYPE_CHECKING:
-    from collections.abc import Generator
+    from collections.abc import Iterable
 
 
 def _version_or_none(pkg: str) -> str | None:
@@ -15,13 +15,6 @@ def _version_or_none(pkg: str) -> str | None:
         return None
 
 
-__dist_name__ = "cyberdrop-dl"
-_dist = None
-__repo_url__ = "https://github.com/Cyberdrop-DL/cyberdrop-dl"
-__version__ = importlib.metadata.version(__dist_name__)
-__version_patched__ = _version_or_none("cyberdrop-dl-patched")
-
-
 def distribution() -> importlib.metadata.Distribution:
     global _dist  # noqa: PLW0603
     if _dist is None:
@@ -29,7 +22,7 @@ def distribution() -> importlib.metadata.Distribution:
     return _dist
 
 
-def dependencies() -> Generator[tuple[str, str | None]]:
+def dependencies() -> Iterable[tuple[str, str | None]]:
     import re
 
     for req in distribution().requires or []:
@@ -38,3 +31,10 @@ def dependencies() -> Generator[tuple[str, str | None]]:
         pkg = m.group(0)
         version = _version_or_none(pkg)
         yield pkg, version
+
+
+__dist_name__ = "cyberdrop-dl"
+__repo_url__ = "https://github.com/Cyberdrop-DL/cyberdrop-dl"
+__version__ = distribution().version
+__version_patched__ = _version_or_none("cyberdrop-dl-patched")
+_dist = None
