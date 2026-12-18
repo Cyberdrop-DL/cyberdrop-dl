@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import logging
 from typing import TYPE_CHECKING
 
 from cyberdrop_dl import __version_patched__
@@ -10,9 +11,6 @@ if TYPE_CHECKING:
 
     from rich.console import RenderableType
     from rich.panel import Panel
-
-
-_PATCHED_DEPRECATED_MSG = "The 'cyberdrop-dl-patched' package is deprecated. Please switch to 'cyberdrop-dl'"
 
 
 def _error_panel(message: RenderableType, title: str = "Error") -> Panel:
@@ -32,12 +30,10 @@ def _error_panel(message: RenderableType, title: str = "Error") -> Panel:
 
 def _run_cdl(args: Sequence[str] | None = None) -> int:
     from cyberdrop_dl import system, tracebacks
-
-    system.ensure_not_running_as_admin()
-
     from cyberdrop_dl.cli import app, parse_tokens, register_lazy_modules, should_load_lazy_module
     from cyberdrop_dl.exceptions import CDLConfigRuntimeErrorsGroup, DatabaseError
 
+    system.ensure_not_running_as_admin()
     tokens = parse_tokens(args)
     if should_load_lazy_module(tokens):
         register_lazy_modules(app)
@@ -72,15 +68,22 @@ def _setup_console() -> contextlib.AbstractContextManager[None]:
     return setup_console_logging()
 
 
+def _warn_if_patched() -> None:
+    if not __version_patched__:
+        return
+
+    import time
+    import warnings
+
+    warnings.warn(
+        "The 'cyberdrop-dl-patched' package is deprecated. Please switch to 'cyberdrop-dl'", FutureWarning, stacklevel=3
+    )
+    time.sleep(5)
+
+
 def run_cdl(args: Sequence[str] | None = None) -> int:
     __tracebackhide__ = True
-    if __version_patched__:
-        import time
-        import warnings
-
-        warnings.warn(_PATCHED_DEPRECATED_MSG, FutureWarning, stacklevel=2)
-        time.sleep(5)
-
+    _warn_if_patched()
     with _setup_console():
         return _run_cdl(args)
 
@@ -90,13 +93,9 @@ def main(args: Sequence[str] | None = None) -> None:
 
     try:
         with _setup_console():
-            if __version_patched__:
-                import logging
-                import time
-
-                logging.getLogger("cyberdrop_dl").warning(_PATCHED_DEPRECATED_MSG)
-                time.sleep(5)
-
+            logging.captureWarnings(capture=True)
+            _warn_if_patched()
+            logging.captureWarnings(capture=False)
             raise SystemExit(_run_cdl(args))
 
     except KeyboardInterrupt:
