@@ -4,14 +4,13 @@ import functools
 import itertools
 import logging
 import operator
-from collections.abc import Mapping
 from typing import TYPE_CHECKING, Any, Protocol, Self, cast, final, overload
 
 from cyberdrop_dl.constants import MISSING
 from cyberdrop_dl.exceptions import ScrapeError
 
 if TYPE_CHECKING:
-    from collections.abc import Callable, Generator, Iterable, Iterator
+    from collections.abc import Callable, Generator, Iterable, Iterator, Mapping
 
 
 __tracebackhide__ = True

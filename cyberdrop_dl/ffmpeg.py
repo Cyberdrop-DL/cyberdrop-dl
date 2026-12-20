@@ -6,13 +6,13 @@ import json
 import logging
 import shutil
 import uuid
-from typing import TYPE_CHECKING, Any, Literal, Self, TypedDict
+from typing import TYPE_CHECKING, Any, Literal, Self, TypedDict, override
 
 from multidict import CIMultiDict, CIMultiDictProxy
 
 from cyberdrop_dl import aio
 from cyberdrop_dl.utils import cache_first_call
-from cyberdrop_dl.utils.dataclass import DictDataclass
+from cyberdrop_dl.utils.dataclass import DictDataclass, deserialize, struct
 
 if TYPE_CHECKING:
     from collections.abc import Generator, Iterable, Iterator, Mapping, Sequence
@@ -267,8 +267,8 @@ class TruncatedFloat(float):
         return str(int(self)) if self.is_integer() else f"{self:.2f}"
 
 
-@dataclasses.dataclass(slots=True, kw_only=True)
-class Stream(DictDataclass):
+@struct
+class Stream:
     index: int
     codec: str
     codec_type: str
@@ -276,11 +276,13 @@ class Stream(DictDataclass):
     duration: TruncatedFloat | None
     tags: Tags
 
+    __iter__ = DictDataclass.__iter__
+
     @classmethod
     def validate(cls, stream_info: Mapping[str, Any]) -> dict[str, Any]:
-        info = cls.filter_dict(stream_info)
         tags = Tags(CIMultiDict(stream_info.get("tags", {})))
-        return info | {
+        return {
+            **stream_info,
             "codec": stream_info.get("codec_name"),
             "duration": _parse_duration(stream_info.get("duration") or tags.get("duration")),
             "bitrate": int(stream_info.get("bitrate") or stream_info.get("bit_rate") or 0) or None,
@@ -288,30 +290,39 @@ class Stream(DictDataclass):
         }
 
     @classmethod
-    def from_dict(cls, data: Mapping[str, Any], /, **overrides: Any) -> Self:
-        return super(Stream, cls).from_dict(cls.validate(data), **overrides)
+    def from_dict(cls, data: Mapping[str, Any], /) -> Self:
+        return deserialize(cls, cls.validate(data))
+
+    def __json__(self) -> dict[str, Any]:
+        me = dict(self)
+        me["tags"] = dict(self.tags)
+        return me
 
 
-@dataclasses.dataclass(slots=True, kw_only=True)
+@struct
 class AudioStream(Stream):
     sample_rate: int | None
-    codec_type: Literal["audio"] = "audio"  # pyright: ignore[reportIncompatibleVariableOverride]
+    codec_type: Literal["audio"] = "audio"
 
+    @override
     @classmethod
     def validate(cls, stream_info: Mapping[str, Any]) -> dict[str, Any]:
-        defaults = super(AudioStream, cls).validate(stream_info)
-        sample_rate = int(float(stream_info.get("sample_rate", 0))) or None
-        return defaults | {"sample_rate": sample_rate}
+        defaults = super(AudioStream, cls).validate(stream_info)  # noqa: UP008
+        return {
+            **defaults,
+            "sample_rate": int(float(stream_info.get("sample_rate", 0))) or None,
+        }
 
 
-@dataclasses.dataclass(slots=True, kw_only=True)
+@struct
 class VideoStream(Stream):
     width: int | None
     height: int | None
     fps: TruncatedFloat | None
     resolution: str | None
-    codec_type: Literal["video"] = "video"  # pyright: ignore[reportIncompatibleVariableOverride]
+    codec_type: Literal["video"] = "video"
 
+    @override
     @classmethod
     def validate(cls, stream_info: Mapping[str, Any]) -> dict[str, Any]:
         width = int(float(stream_info.get("width", 0))) or None
@@ -325,11 +336,11 @@ class VideoStream(Stream):
 
             fps: TruncatedFloat | None = TruncatedFloat(Fraction(avg_fps))
 
-        defaults = super(VideoStream, cls).validate(stream_info)
+        defaults = super(VideoStream, cls).validate(stream_info)  # noqa: UP008
         return defaults | {"width": width, "height": height, "fps": fps, "resolution": resolution}
 
 
-@dataclasses.dataclass(slots=True)
+@struct
 class Format:
     size: int | None
     bitrate: int | None
@@ -338,7 +349,7 @@ class Format:
     name: str | None
 
     @classmethod
-    def from_dict(cls, format_info: dict[str, Any]) -> Self:
+    def from_dict(cls, format_info: Mapping[str, Any]) -> Self:
         tags = Tags(CIMultiDict(format_info.get("tags", {})))
 
         return cls(
@@ -350,7 +361,7 @@ class Format:
         )
 
 
-@dataclasses.dataclass(slots=True)
+@struct(frozen=False)
 class FFprobeResult:
     ffprobe_output: FFprobeOutput
     streams: tuple[VideoStream | AudioStream, ...]
@@ -384,7 +395,7 @@ class FFprobeResult:
                         pass
 
         return FFprobeResult(
-            ffprobe_output,
+            ffprobe_output=ffprobe_output,
             streams=tuple(streams()),
             format=Format.from_dict(ffprobe_output.get("format", {})),
         )
@@ -405,7 +416,7 @@ _EMPTY_FFPROBE_RESULT: FFprobeResult = FFprobeResult.from_output({"streams": []}
 # ~~~~~~~~~~~~~~~~~~~~~~ Subprocess ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 
-@dataclasses.dataclass(slots=True, frozen=True)
+@struct
 class SubProcessResult:
     return_code: int | None
     stdout: str
