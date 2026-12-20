@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import dataclasses
 import logging
 import os
 import shutil
@@ -9,6 +8,8 @@ import sys
 from typing import TYPE_CHECKING, ClassVar, Protocol
 
 from cyberdrop_dl import env, xdg
+from cyberdrop_dl.utils import cache_first_call
+from cyberdrop_dl.utils.dataclass import struct
 
 if TYPE_CHECKING:
     from collections.abc import Generator
@@ -17,8 +18,6 @@ if TYPE_CHECKING:
 
 logger = logging.getLogger(__name__)
 logger.setLevel(logging.DEBUG if (env.DEBUG_MODE or env.RUNNING_IN_TERMUX) else logging.ERROR)
-
-_file_browsers: tuple[FileBrowser, ...] | None = None
 
 
 class FileBrowser(Protocol):
@@ -71,73 +70,73 @@ class SimpleFileBrowser(FileBrowser):
         return _run_cmd(cmd)
 
 
-if env.RUNNING_IN_TERMUX:
+class AndroidActivityManager(SimpleFileBrowser):
+    USER_ID: ClassVar[str] = env.TERMUX.get("USER_ID", "0")
 
-    class AndroidActivityManager(SimpleFileBrowser):
-        USER_ID: ClassVar[str] = env.TERMUX.get("USER_ID", "0")
+    def __init__(self, package: str, activity: str) -> None:
+        self.name: str = package
+        self.package: str = package
+        self.activity: str = activity
+        super().__init__(
+            "am",
+            "start",
+            "--user",
+            self.USER_ID,
+            "-a",
+            "android.intent.action.VIEW",
+            "-n",
+            f"{package}/{activity}",
+            "-d",
+            name=package,
+        )
 
-        def __init__(self, package: str, activity: str) -> None:
-            self.name: str = package
-            self.package: str = package
-            self.activity: str = activity
-            super().__init__(
-                "am",
-                "start",
-                "--user",
-                self.USER_ID,
-                "-a",
-                "android.intent.action.VIEW",
-                "-n",
-                f"{package}/{activity}",
-                "-d",
-                name=package,
-            )
+    def __repr__(self) -> str:
+        return f"{type(self).__name__}(package={self.package!r}, activity={self.activity!r})"
 
-        def __repr__(self) -> str:
-            return f"{type(self).__name__}(package={self.package!r}, activity={self.activity!r})"
 
-    @dataclasses.dataclass(slots=True, frozen=True, order=True, kw_only=True)
-    class AndroidFileManager:
-        name: str
-        package: str
-        activity: str
-        url: str
-        skip: str | bool = False
+@struct(order=True)
+class AndroidFileManager:
+    name: str
+    package: str
+    activity: str
+    url: str
+    skip: str | bool = False
 
-    # Ordered by preference
-    ANDROID_FILE_MANAGERS = (
-        AndroidFileManager(
-            name="Documents UI (AOSP built-in file browser)",  # Android 10+
-            package="com.google.android.documentsui",
-            activity="com.android.documentsui.DocumentsActivity",
-            url="https://source.android.com/docs/core/ota/modular-system/documentsui",
-            skip="Can't take custom URI, always opens at /downloads",
-        ),
-        AndroidFileManager(
-            name="Solid Explorer",
-            package="pl.solidexplorer2",
-            activity="pl.solidexplorer.SolidExplorer",
-            url="https://play.google.com/store/apps/details?id=pl.solidexplorer2",
-        ),
-        AndroidFileManager(
-            name="Mixplorer",
-            package="com.mixplorer",
-            activity="com.mixplorer.activities.BrowseActivity",
-            url="https://xdaforums.com/t/app-2-3-mixplorer-v6-x-released-fully-featured-file-manager.1523691/",
-        ),
-        AndroidFileManager(
-            name="Mixplorer Silver",
-            package="com.mixplorer.silver",
-            activity="com.mixplorer.activities.BrowseActivity",
-            url="https://play.google.com/store/apps/details?id=com.mixplorer.silver",
-        ),
-        AndroidFileManager(
-            name="Samsung MyFiles",
-            package="com.sec.android.app.myfiles",
-            activity="com.sec.android.app.myfiles.ui.MultiInstanceLaunchActivity",
-            url="https://play.google.com/store/apps/details?id=com.sec.android.app.myfiles",
-        ),
-    )
+
+# Ordered by preference
+ANDROID_FILE_MANAGERS = (
+    AndroidFileManager(
+        name="Documents UI (AOSP built-in file browser)",  # Android 10+
+        package="com.google.android.documentsui",
+        activity="com.android.documentsui.DocumentsActivity",
+        url="https://source.android.com/docs/core/ota/modular-system/documentsui",
+        skip="Can't take custom URI, always opens at /downloads",
+    ),
+    AndroidFileManager(
+        name="Solid Explorer",
+        package="pl.solidexplorer2",
+        activity="pl.solidexplorer.SolidExplorer",
+        url="https://play.google.com/store/apps/details?id=pl.solidexplorer2",
+    ),
+    AndroidFileManager(
+        name="Mixplorer",
+        package="com.mixplorer",
+        activity="com.mixplorer.activities.BrowseActivity",
+        url="https://xdaforums.com/t/app-2-3-mixplorer-v6-x-released-fully-featured-file-manager.1523691/",
+    ),
+    AndroidFileManager(
+        name="Mixplorer Silver",
+        package="com.mixplorer.silver",
+        activity="com.mixplorer.activities.BrowseActivity",
+        url="https://play.google.com/store/apps/details?id=com.mixplorer.silver",
+    ),
+    AndroidFileManager(
+        name="Samsung MyFiles",
+        package="com.sec.android.app.myfiles",
+        activity="com.sec.android.app.myfiles.ui.MultiInstanceLaunchActivity",
+        url="https://play.google.com/store/apps/details?id=com.sec.android.app.myfiles",
+    ),
+)
 
 
 def _get_file_browsers() -> Generator[FileBrowser]:
@@ -171,11 +170,9 @@ def _get_file_browsers() -> Generator[FileBrowser]:
         yield SimpleFileBrowser("gio", "open", "--")
 
 
+@cache_first_call
 def get_file_browsers() -> tuple[FileBrowser, ...]:
-    global _file_browsers  # noqa: PLW0603
-    if _file_browsers is None:
-        _file_browsers = tuple(_get_file_browsers())
-    return _file_browsers
+    return tuple(_get_file_browsers())
 
 
 def open_folder(path: Path) -> bool:

@@ -17,7 +17,7 @@ from cyberdrop_dl.exceptions import CDLConfigRuntimeErrorsGroup, InvalidYamlErro
 from cyberdrop_dl.models import AdditiveArg, ConfigModel, merge_dicts, merge_models
 from cyberdrop_dl.models.types import ByteSizeSerilized  # noqa: TC001
 from cyberdrop_dl.models.validators import remove_duplicates, to_bytesize
-from cyberdrop_dl.utils import cleanup
+from cyberdrop_dl.utils import cache_first_call, cleanup
 
 from .auth import Authentication, Notifications
 from .crawlers import Crawlers
@@ -30,7 +30,6 @@ if TYPE_CHECKING:
 MIN_REQUIRED_FREE_SPACE = to_bytesize("512MiB")
 MODULE_PATH = Path(__file__).parent
 logger = logging.getLogger(__name__)
-_app: App | None = None
 
 
 @final
@@ -173,12 +172,8 @@ class Config(ConfigModel, title="cyberdrop-dl config"):
 
     @staticmethod
     def parse_args(tokens: list[str] | tuple[str, ...] | str | None) -> Config:
-        global _app  # noqa: PLW0603
-        if _app is None:
-            _app = App(print_error=False, exit_on_error=False, default_parameter=DEFAULT_PARAMETER)
-            _ = _app.command(name="coerce")(_coerce)
-
-        fn, bound, *_ = _app.parse_args(["coerce", *normalize_aliases(tokens)])
+        app = _parser_app()
+        fn, bound, *_ = app.parse_args(["coerce", *normalize_aliases(tokens)])
         assert fn is _coerce
         return _coerce(*bound.args, **bound.kwargs)
 
@@ -217,6 +212,13 @@ def _load_yaml(file: Path) -> dict[str, Any]:
         return yaml.safe_load(file.read_text(encoding="utf8")) or {}
     except yaml.YAMLError as e:
         raise CDLConfigRuntimeErrorsGroup("Invalid YAML file", (InvalidYamlError(file, e),)) from None
+
+
+@cache_first_call
+def _parser_app() -> App:
+    app = App(print_error=False, exit_on_error=False, default_parameter=DEFAULT_PARAMETER)
+    _ = app.command(name="coerce")(_coerce)
+    return app
 
 
 def _resolve_paths(model: BaseModel) -> None:

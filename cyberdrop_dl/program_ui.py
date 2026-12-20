@@ -21,7 +21,7 @@ from cyberdrop_dl.prompts import (
 )
 from cyberdrop_dl.scrape_source import RetrySource
 from cyberdrop_dl.sorter import Sorter
-from cyberdrop_dl.utils import text_editor
+from cyberdrop_dl.utils import cache_first_call, text_editor
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -33,15 +33,19 @@ if TYPE_CHECKING:
 
 _INPUT_FILE: ContextVar[Path] = ContextVar("_INPUT_FILE")
 _CHANGELOG_URL = "https://raw.githubusercontent.com/Cyberdrop-DL/cyberdrop-dl/refs/heads/main/CHANGELOG.md"
-_changelog_content: str = ""
 
 
+@cache_first_call
 def _changelog() -> str:
-    global _changelog_content  # noqa: PLW0603
-    if not _changelog_content:
-        _changelog_content = aio.run(_fetch_changelog())
+    async def fetch_changelog() -> str:
+        async with aiohttp.request(
+            "GET",
+            _CHANGELOG_URL,
+            raise_for_status=True,
+        ) as response:
+            return await response.text()
 
-    return _changelog_content
+    return aio.run(fetch_changelog())
 
 
 def run(manager: Manager, input_file: Path) -> RetrySource | Path:
@@ -132,15 +136,6 @@ def _edit_urls() -> None:
         console.error(e)
 
     enter_to_continue()
-
-
-async def _fetch_changelog() -> str:
-    async with aiohttp.request(
-        "GET",
-        _CHANGELOG_URL,
-        raise_for_status=True,
-    ) as response:
-        return await response.text()
 
 
 def _view_changelog() -> None:

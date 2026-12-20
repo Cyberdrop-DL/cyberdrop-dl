@@ -11,7 +11,7 @@ from typing import TYPE_CHECKING, Any, Literal, Self, TypedDict
 from multidict import CIMultiDict, CIMultiDictProxy
 
 from cyberdrop_dl import aio
-from cyberdrop_dl.utils import fast_cache
+from cyberdrop_dl.utils import cache_first_call
 from cyberdrop_dl.utils.dataclass import DictDataclass
 
 if TYPE_CHECKING:
@@ -26,12 +26,6 @@ logger = logging.getLogger(__name__)
 type CMD = Sequence[str | Path]
 
 
-@fast_cache
-def _which(program: str) -> str | None:
-    return shutil.which(program)
-
-
-@fast_cache
 def _get_bin_version(bin_path: str) -> str | None:
     import subprocess
 
@@ -51,19 +45,23 @@ def _get_bin_version(bin_path: str) -> str | None:
         return stdout.partition("version")[-1].partition("Copyright")[0].strip()
 
 
+@cache_first_call
 def which_ffmpeg() -> str | None:
-    return _which("ffmpeg")
+    return shutil.which("ffmpeg")
 
 
+@cache_first_call
 def which_ffprobe() -> str | None:
-    return _which("ffprobe")
+    return shutil.which("ffprobe")
 
 
+@cache_first_call
 def version() -> str | None:
     if bin_path := which_ffmpeg():
         return _get_bin_version(bin_path)
 
 
+@cache_first_call
 def ffprobe_version() -> str | None:
     if bin_path := which_ffprobe():
         return _get_bin_version(bin_path)
