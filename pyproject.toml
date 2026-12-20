@@ -199,6 +199,7 @@ banned-from = [
     "cyberdrop_dl.context",
     "cyberdrop_dl.stats",
     "cyberdrop_dl.tracebacks",
+    "cyberdrop_dl.xdg",
     "dataclasses",
     "datetime",
     "functools",

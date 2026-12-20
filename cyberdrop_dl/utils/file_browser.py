@@ -8,7 +8,7 @@ import subprocess
 import sys
 from typing import TYPE_CHECKING, ClassVar, Protocol
 
-from cyberdrop_dl import env
+from cyberdrop_dl import env, xdg
 
 if TYPE_CHECKING:
     from collections.abc import Generator
@@ -161,10 +161,8 @@ def _get_file_browsers() -> Generator[FileBrowser]:
         logger.setLevel(logging.INFO)
 
     if shutil.which("xdg-open"):
-        from cyberdrop_dl.utils.text_editor import xdg_query_default
-
         try:
-            name = xdg_query_default("inode/directory").removesuffix(".desktop")
+            name = xdg.query_default("inode/directory").removesuffix(".desktop")
         except Exception:  # noqa: BLE001
             name = None
         yield SimpleFileBrowser("xdg-open", name=name)

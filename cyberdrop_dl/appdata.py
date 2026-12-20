@@ -7,7 +7,7 @@ import sys
 from pathlib import Path
 from typing import TYPE_CHECKING, final
 
-from cyberdrop_dl import env
+from cyberdrop_dl import env, xdg
 from cyberdrop_dl.constants import MODE_755
 
 if TYPE_CHECKING:
@@ -49,17 +49,6 @@ def _windows_appdata() -> Path:
 
 def _resolve(path: Path) -> Path:
     return path.expanduser().resolve().absolute()
-
-
-def _xdg_expand(name: str, default: str) -> Path:
-    return Path(os.environ.get(name, default)).expanduser()
-
-
-class XDG:
-    CACHE_HOME: Path = _xdg_expand("XDG_CACHE_HOME", "~/.cache")
-    CONFIG_HOME: Path = _xdg_expand("XDG_CONFIG_HOME", "~/.config")
-    DATA_HOME: Path = _xdg_expand("XDG_DATA_HOME", "~/.local/share")
-    STATE_HOME: Path = _xdg_expand("XDG_STATE_HOME", "~/.local/state")
 
 
 @final
@@ -114,10 +103,10 @@ def _default_app_dir() -> AppDirs:
         return AppDirs.from_path(_windows_appdata())
 
     return AppDirs(
-        cache=_resolve(XDG.CACHE_HOME) / _appname,
-        config=_resolve(XDG.CONFIG_HOME) / _appname,
-        data=_resolve(XDG.DATA_HOME) / _appname,
-        logs=_resolve(XDG.STATE_HOME) / _appname,
+        cache=_resolve(xdg.CACHE_HOME) / _appname,
+        config=_resolve(xdg.CONFIG_HOME) / _appname,
+        data=_resolve(xdg.DATA_HOME) / _appname,
+        logs=_resolve(xdg.STATE_HOME) / _appname,
     )
 
 
