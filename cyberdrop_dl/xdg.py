@@ -9,7 +9,7 @@ from pathlib import Path
 
 
 def _expand(name: str, default: str) -> Path:
-    return Path(os.environ.get(name, default)).expanduser()
+    return Path(os.environ.get(name, default)).expanduser().resolve()
 
 
 def _dirs(name: str, *defaults: str) -> tuple[Path, ...]:

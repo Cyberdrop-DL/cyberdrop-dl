@@ -6,11 +6,10 @@ import logging
 from pathlib import Path
 from typing import TYPE_CHECKING, Self
 
-import send2trash
-
 from cyberdrop_dl import aio
 from cyberdrop_dl.csv_logs import CSVFiles, CSVLogsManager
 from cyberdrop_dl.progress.dedupe import DedupeStats, DedupeUI
+from cyberdrop_dl.storage.trash import send_to_trash
 
 if TYPE_CHECKING:
     import sqlite3
@@ -102,7 +101,7 @@ async def _delete_file(path: Path, *, to_trash: bool) -> bool:
 
     Any other exception is propagated"""
 
-    coro = asyncio.to_thread(send2trash.send2trash, path) if to_trash else aio.unlink(path)
+    coro = asyncio.to_thread(send_to_trash, path) if to_trash else aio.unlink(path)
 
     try:
         await coro
