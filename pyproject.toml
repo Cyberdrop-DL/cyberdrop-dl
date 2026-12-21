@@ -41,7 +41,7 @@ dependencies = [
     "questionary>=2.1.1",
     "rich >=15.0.0",
     "rich-rst==2.2.0",
-    "send2trash >=2.2.0; sys_platform == 'win32' or sys_platform == 'darwin'",
+    "send2trash >=2.2.0",
     "soupsieve >=4.1.5",
     "typing-extensions>=4.16.0",
     "wassima>=2.1.5",

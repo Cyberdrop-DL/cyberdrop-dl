@@ -18,8 +18,7 @@ else:
         send_to_trash = kio.send_2_trash
 
     else:
-        from cyberdrop_dl.storage.trash import free_desktop
+        from send2trash import send2trash as send_to_trash
 
-        send_to_trash = free_desktop.send_to_trash
 
 __all__ = ["send_to_trash"]

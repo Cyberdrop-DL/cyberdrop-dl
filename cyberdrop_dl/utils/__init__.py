@@ -89,7 +89,7 @@ def cache_first_call[R](fn: Callable[[], R]) -> _LazyGlobal[R]:
             wrapper.value = fn()  # pyright: ignore[reportAttributeAccessIssue]
         return wrapper.value  # pyright: ignore[reportUnknownMemberType, reportUnknownVariableType, reportAttributeAccessIssue]
 
-    wrapper.clear = lambda: vars(wrapper).__delitem__("value")  # pyright: ignore[reportAttributeAccessIssue]
+    wrapper.clear = lambda: vars(wrapper).pop("value", None)  # pyright: ignore[reportAttributeAccessIssue]
 
     return cast("_LazyGlobal[R]", cast("Callable[[],R]", wrapper))
 
