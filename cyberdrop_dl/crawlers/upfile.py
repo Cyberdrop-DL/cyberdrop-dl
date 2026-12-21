@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import base64
 import hashlib
 import json
 from collections import deque
@@ -16,7 +15,7 @@ from cyberdrop_dl.downloader.http import Downloader
 from cyberdrop_dl.exceptions import ScrapeError
 from cyberdrop_dl.mediaprops import Codecs
 from cyberdrop_dl.url_objects import AbsoluteHttpURL, MediaItem
-from cyberdrop_dl.utils import css
+from cyberdrop_dl.utils import b64, css
 from cyberdrop_dl.utils.dataclass import deserialize, struct
 from cyberdrop_dl.utils.errors import error_handling_wrapper
 from cyberdrop_dl.utils.m3u8 import M3U8, Rendition
@@ -221,7 +220,7 @@ class UpFileAPI(API):
         html = await self.request_text(self.PRIMARY_URL / "public" / path)
         _PT.set(await _extract_boot_token(html))
         init = await self.request_json(self.ENTRYPOINT / path / "init", "POST", json={}, headers=self.headers)
-        _KEY.set(base64.b64decode(init["key"]))
+        _KEY.set(b64.decode(init["key"]))
 
     async def list(self, path: str, subfolder: str | None = None) -> Folder:
         url = self.ENTRYPOINT / path / "list"

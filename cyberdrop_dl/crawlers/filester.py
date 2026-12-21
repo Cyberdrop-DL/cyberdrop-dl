@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import base64
 import dataclasses
 import time
 from typing import TYPE_CHECKING, ClassVar, Literal, final
@@ -10,7 +9,7 @@ from cyberdrop_dl.crawlers.crawler import API, Crawler, DownloadConfig, Supporte
 from cyberdrop_dl.exceptions import PasswordProtectedError
 from cyberdrop_dl.network.http import HTTPConfig
 from cyberdrop_dl.url_objects import AbsoluteHttpURL
-from cyberdrop_dl.utils import css, extr_text, open_graph, unique
+from cyberdrop_dl.utils import b64, css, extr_text, open_graph, unique
 from cyberdrop_dl.utils.errors import error_handling_wrapper
 
 if TYPE_CHECKING:
@@ -178,7 +177,7 @@ class FilesterAPI(API):
 def _encode_password(password: str, nonce: str) -> str:
     now = int(time.time() * 1000)
     payload = f"{password}|{now}|{nonce}"
-    return base64.urlsafe_b64encode(payload.encode()).decode()
+    return b64.urlsafe_encode(payload.encode()).decode()
 
 
 @aio.to_thread

@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import base64
 import functools
 import logging
 import ssl
@@ -9,7 +8,7 @@ from typing import TYPE_CHECKING
 import aiohttp
 import wassima
 
-from cyberdrop_dl.utils import TextExtractor
+from cyberdrop_dl.utils import TextExtractor, b64
 
 if TYPE_CHECKING:
     from collections.abc import Generator, Iterable
@@ -102,4 +101,4 @@ def _load_cert_chain(file: Path) -> tuple[int, int]:
 
 def _read_cert_chain(path: Path) -> Generator[bytes]:
     for cert in TextExtractor(path.read_text()).repeat(ssl.PEM_HEADER, ssl.PEM_FOOTER):
-        yield base64.decodebytes(cert.encode("ascii", "strict"))
+        yield b64.decode_bytes(cert.encode("ascii", "strict"))

@@ -27,5 +27,6 @@ def pad(b64_string: str) -> str:
 
 encode = base64.b64encode
 decode = _pad_input(base64.b64decode)
+decode_bytes = base64.decodebytes
 urlsafe_encode = base64.urlsafe_b64encode
 urlsafe_decode = _pad_input(base64.urlsafe_b64decode)
