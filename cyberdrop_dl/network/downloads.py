@@ -10,7 +10,7 @@ from typing import TYPE_CHECKING, Any, ClassVar, final
 
 from aiohttp import hdrs
 
-from cyberdrop_dl import aio, constants, context, ffmpeg, storage
+from cyberdrop_dl import aio, constants, context, ffprobe, storage
 from cyberdrop_dl.constants import FileExt
 from cyberdrop_dl.exceptions import DownloadError, InvalidContentTypeError, SlowDownloadError
 from cyberdrop_dl.network import etag
@@ -418,11 +418,11 @@ async def filter_by_duration(media_item: MediaItem, config: Config) -> bool:
     return media_item.duration not in limits
 
 
-async def _probe_item(media_item: MediaItem, config: Config) -> ffmpeg.FFprobeResult:
+async def _probe_item(media_item: MediaItem, config: Config) -> ffprobe.FFprobeResult:
     if media_item.downloaded:
-        return await ffmpeg.probe(media_item.path)
+        return await ffprobe.probe(media_item.path)
 
-    return await ffmpeg.probe_url(
+    return await ffprobe.probe_url(
         media_item.url,
         headers=media_item.headers,
         proxy=config.network.proxy,
@@ -430,7 +430,7 @@ async def _probe_item(media_item: MediaItem, config: Config) -> ffmpeg.FFprobeRe
     )
 
 
-def _get_duration(properties: ffmpeg.FFprobeResult) -> float | None:
+def _get_duration(properties: ffprobe.FFprobeResult) -> float | None:
     if properties.format.duration:
         return properties.format.duration
     if properties.video:
@@ -518,8 +518,8 @@ def resolve_download_dir(download_folder: Path, config: Config) -> Path:
 
 async def _is_mpeg_video(file: Path) -> bool:
     "Check the file to make sure is an actual video and not a typescript file"
-    if ffmpeg.is_installed():
-        result = await ffmpeg.probe(file)
+    if ffprobe.is_installed():
+        result = await ffprobe.probe(file)
         return len(result.streams) > 0 or result.format.name == "mpegts"
 
     return not await asyncio.to_thread(_is_utf8_file, file)

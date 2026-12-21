@@ -26,7 +26,7 @@ def which(program: CMDArg) -> str | None:
 
 
 @struct
-class SubProcessResult:
+class Result:
     return_code: int | None
     stdout: str
     stderr: str
@@ -52,6 +52,7 @@ class SubProcessResult:
 
 
 def _split_cmd(command: CMD) -> tuple[CMDArg, str, list[CMDArg]]:
+    assert not isinstance(command, str), "A single string is not a valid CMD"
     program, *args = command
 
     path = which(program)
@@ -62,11 +63,10 @@ def _split_cmd(command: CMD) -> tuple[CMDArg, str, list[CMDArg]]:
     return program, path, args
 
 
-async def call(command: CMD) -> SubProcessResult:
-    assert not isinstance(command, str)
-    program, path, args = _split_cmd(command)
+async def call(command: CMD) -> Result:
     import asyncio.subprocess
 
+    program, path, args = _split_cmd(command)
     process_id = str(uuid.uuid4())
     logger.debug("Running %s subprocess [id=%s]:\n%s", program, process_id, (path, *map(str, args)))
 
@@ -77,7 +77,7 @@ async def call(command: CMD) -> SubProcessResult:
         stderr=asyncio.subprocess.PIPE,
     )
     stdout, stderr = await process.communicate()
-    result = SubProcessResult(
+    result = Result(
         stdout=stdout.decode("utf-8", errors="ignore"),
         stderr=stderr.decode("utf-8", errors="ignore"),
         return_code=process.returncode,

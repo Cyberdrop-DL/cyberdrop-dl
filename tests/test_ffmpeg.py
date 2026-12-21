@@ -7,14 +7,14 @@ from unittest.mock import AsyncMock, patch
 
 import pytest
 
-from cyberdrop_dl import ffmpeg
+from cyberdrop_dl import aio_subprocess, ffmpeg, ffprobe
 from cyberdrop_dl.url_objects import AbsoluteHttpURL
 
 
 @contextlib.contextmanager
 def mock_call() -> Generator[AsyncMock]:
-    with patch("cyberdrop_dl.ffmpeg._run_cmd", new_callable=AsyncMock) as m:
-        m.return_value = ffmpeg.SubProcessResult(
+    with patch("cyberdrop_dl.aio_subprocess.call", new_callable=AsyncMock) as m:
+        m.return_value = aio_subprocess.Result(
             stdout="{}",
             stderr="",
             return_code=0,
@@ -34,7 +34,7 @@ def get_probe_args(mock: AsyncMock) -> list[Any]:
 async def test_probe_url_command() -> None:
     url = AbsoluteHttpURL("https://example.com/stream.m3u8")
     with mock_call() as m:
-        await ffmpeg.probe_url(url)
+        await ffprobe.probe_url(url)
     assert last_call_args(m) == [
         "ffprobe",
         "-hide_banner",
@@ -55,7 +55,7 @@ async def test_probe_url_w_headers() -> None:
     url = AbsoluteHttpURL("https://example.com/stream.m3u8")
 
     with mock_call() as m:
-        await ffmpeg.probe_url(
+        await ffprobe.probe_url(
             url,
             headers={
                 "Authorization": "Bearer token",
@@ -78,7 +78,7 @@ async def test_probe_url_w_proxy() -> None:
     url = AbsoluteHttpURL("https://example.com/stream.m3u8")
     proxy = AbsoluteHttpURL("http://proxy.internal:8080")
     with mock_call() as m:
-        await ffmpeg.probe_url(url, proxy=proxy)
+        await ffprobe.probe_url(url, proxy=proxy)
 
     args = last_call_args(m)
     idx = args.index("-http_proxy")
@@ -89,7 +89,7 @@ async def test_probe_url_w_proxy() -> None:
 async def test_probe_url_w_verify_disabled() -> None:
     url = AbsoluteHttpURL("https://example.com/stream.m3u8")
     with mock_call() as m:
-        await ffmpeg.probe_url(url, verify=False)
+        await ffprobe.probe_url(url, verify=False)
 
     args = get_probe_args(m)
     assert args == ["-tls_verify", "0", "https://example.com/stream.m3u8"]
@@ -100,7 +100,7 @@ async def test_probe_url_proxy_headers_no_verify() -> None:
     url = AbsoluteHttpURL("https://example.com/stream.m3u8")
     proxy = AbsoluteHttpURL("http://proxy:8080")
     with mock_call() as m:
-        await ffmpeg.probe_url(url, headers={"X-Custom": "value"}, proxy=proxy, verify=False)
+        await ffprobe.probe_url(url, headers={"X-Custom": "value"}, proxy=proxy, verify=False)
 
     args = get_probe_args(m)
     assert args == [
@@ -116,7 +116,7 @@ async def test_probe_url_proxy_headers_no_verify() -> None:
 
 @pytest.mark.http
 async def test_ffprobe_video_url() -> None:
-    output = await ffmpeg.probe_url(
+    output = await ffprobe.probe_url(
         AbsoluteHttpURL("https://videos.pexels.com/video-files/29691053/12769314_360_640_60fps.mp4")
     )
 
@@ -159,7 +159,7 @@ async def test_ffprobe_video_url() -> None:
     ],
 )
 def test_parse_duration(duration: str, hours: float, minutes: float, seconds: float) -> None:
-    output = ffmpeg._parse_duration(duration)
+    output = ffprobe._parse_duration(duration)
     expected = dt.timedelta(hours=hours, minutes=minutes, seconds=seconds).total_seconds()
     assert output == expected
 
@@ -169,7 +169,7 @@ def test_parse_duration(duration: str, hours: float, minutes: float, seconds: fl
     ["0", "0:00", "00:00:00", None, "", -1, False, "Invalid"],
 )
 def test_parse_null_duration(duration: str) -> None:
-    output = ffmpeg._parse_duration(duration)
+    output = ffprobe._parse_duration(duration)
     assert output is None
 
 

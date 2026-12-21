@@ -8,7 +8,7 @@ import sys
 import time
 from typing import TYPE_CHECKING, Any, Self, final
 
-from cyberdrop_dl import __version__, aio, constants, context, dependencies, env, ffmpeg, stats, system
+from cyberdrop_dl import __version__, aio, constants, context, dependencies, env, ffmpeg, ffprobe, stats, system
 from cyberdrop_dl.appdata import AppData
 from cyberdrop_dl.cache import cache_context
 from cyberdrop_dl.config import Config
@@ -239,7 +239,7 @@ def _log_ffmpeg() -> None:
 
     logger.debug(
         {
-            "ffmpeg": {"binary": ffmpeg.which_ffmpeg(), "version": ffmpeg.version()},
-            "ffprobe": {"binary": ffmpeg.which_ffprobe(), "version": ffmpeg.ffprobe_version()},
+            "ffmpeg": {"binary": ffmpeg.which(), "version": ffmpeg.version()},
+            "ffprobe": {"binary": ffprobe.which(), "version": ffprobe.version()},
         }
     )
