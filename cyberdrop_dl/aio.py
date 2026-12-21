@@ -79,10 +79,7 @@ def may_block[**P, T](name: str | None = None) -> Callable[[Callable[P, T]], Cal
 
 
 def _get_coro_frame(coro: Coroutine[Any, Any, object]) -> FrameType | None:
-    try:
-        return coro.cr_frame  # pyright: ignore[reportUnknownMemberType, reportUnknownVariableType, reportAttributeAccessIssue]
-    except AttributeError:
-        return None
+    return getattr(coro, "cr_frame", None)
 
 
 def get_coro_name(coro: Coroutine[Any, Any, object]) -> str | None:

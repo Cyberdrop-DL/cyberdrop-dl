@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import base64
 import codecs
 import dataclasses
 import json
@@ -13,7 +12,7 @@ from cyberdrop_dl.crawlers.crawler import Crawler, SupportedDomains, SupportedPa
 from cyberdrop_dl.exceptions import ScrapeError
 from cyberdrop_dl.mediaprops import ISO639Subtitle, Resolution
 from cyberdrop_dl.url_objects import AbsoluteHttpURL
-from cyberdrop_dl.utils import b64_pad, m3u8, open_graph
+from cyberdrop_dl.utils import b64, m3u8, open_graph
 from cyberdrop_dl.utils.errors import error_handling_wrapper
 from cyberdrop_dl.utils.urls import parse_http_url
 
@@ -193,7 +192,7 @@ def _load_json(json_content: str) -> Any:
 def _decrypt_json(encrypted_json: str) -> Any:
     def b64_decode(b64_string: str) -> str | None:
         try:
-            return base64.b64decode(b64_pad(b64_string)).decode("utf-8", errors="replace")
+            return b64.decode(b64_string).decode("utf-8", errors="replace")
         except ValueError:
             return None
 

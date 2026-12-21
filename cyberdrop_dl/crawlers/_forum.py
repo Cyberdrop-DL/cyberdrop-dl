@@ -9,7 +9,6 @@ If the message board needs to scrape the actual HTML of page, Inherit for HTMLMe
 
 from __future__ import annotations
 
-import base64
 import dataclasses
 import datetime as dt
 import itertools
@@ -22,7 +21,7 @@ from cyberdrop_dl import aio
 from cyberdrop_dl.crawlers.crawler import Crawler
 from cyberdrop_dl.exceptions import LoginError, MaxChildrenError, ScrapeError
 from cyberdrop_dl.url_objects import AbsoluteHttpURL
-from cyberdrop_dl.utils import b64_pad, css, extr_text, is_blob_or_svg
+from cyberdrop_dl.utils import b64, css, extr_text, is_blob_or_svg
 from cyberdrop_dl.utils.errors import error_handling_wrapper
 from cyberdrop_dl.utils.urls import URLDeduper, name_from_url
 
@@ -550,7 +549,7 @@ class HTMLMessageBoardCrawler(MessageBoardCrawler, is_abc=True):
     async def resolve_confirmation_link(self, link: AbsoluteHttpURL) -> AbsoluteHttpURL | None:
 
         if b64_url := link.query.get("url") or link.query.get("to"):
-            url = base64.urlsafe_b64decode(b64_pad(b64_url)).decode("utf-8")
+            url = b64.urlsafe_decode(b64_url).decode("utf-8")
         else:
             url = link.query.get("u")
 

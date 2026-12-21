@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import base64
 import json
 from typing import TYPE_CHECKING, Any, ClassVar, Literal, Unpack, overload
 
@@ -9,7 +8,7 @@ from cyberdrop_dl.crawlers.crawler import API, Crawler, SupportedPaths, auto_tas
 from cyberdrop_dl.exceptions import ScrapeError
 from cyberdrop_dl.mediaprops import Resolution
 from cyberdrop_dl.url_objects import AbsoluteHttpURL
-from cyberdrop_dl.utils import b64_pad
+from cyberdrop_dl.utils import b64
 from cyberdrop_dl.utils.dataclass import struct
 from cyberdrop_dl.utils.errors import error_handling_wrapper
 from cyberdrop_dl.utils.urls import parse_http_url
@@ -82,7 +81,7 @@ class TwitchCrawler(Crawler):
         # We can extract and parse them manually, bypassing the logging requirement
         for data in m3u8_obj.session_data:
             if data.data_id == "com.amazon.ivs.unavailable-media" and data.value:
-                unavailable_media = json.loads(base64.b64decode(b64_pad(data.value)))
+                unavailable_media = json.loads(b64.decode(data.value))
                 _parse_unavailable_media(m3u8_obj, unavailable_media)
                 break
 

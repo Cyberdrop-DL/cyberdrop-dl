@@ -69,13 +69,6 @@ def truncated_preview(content: str, max_len: int = 100) -> str:
     return f"{content[:max_len]} ... ({len(content) - max_len:,} chars omitted)"
 
 
-def basic_auth(username: str, password: str) -> str:
-    import base64
-
-    token = base64.b64encode(f"{username}:{password}".encode()).decode("ascii")
-    return f"Basic {token}"
-
-
 class _LazyGlobal[R](Protocol):
     __name__: str
 
@@ -117,12 +110,6 @@ def fast_cache[T, R](fn: Callable[[T], R]) -> Callable[[T], R]:
         return val
 
     return compute
-
-
-def b64_pad(b64_string: str) -> str:
-    if pad := len(b64_string) % 4:
-        return b64_string + "=" * (4 - pad)
-    return b64_string
 
 
 type AnythingButTupleOrList = (

@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import asyncio
-import base64
 import hashlib
 import time
 from typing import ClassVar, final, override
@@ -11,7 +10,7 @@ from cyberdrop_dl.crawlers.crawler import API, Crawler, SupportedPaths, auto_tas
 from cyberdrop_dl.exceptions import NoExtensionError, ScrapeError
 from cyberdrop_dl.network.http import HTTPConfig
 from cyberdrop_dl.url_objects import AbsoluteHttpURL, ScrapeItem
-from cyberdrop_dl.utils import b64_pad, css, extr_text
+from cyberdrop_dl.utils import b64, css, extr_text
 from cyberdrop_dl.utils.crypto import aes_cbc_decrypt, aes_unpad
 from cyberdrop_dl.utils.dataclass import struct
 from cyberdrop_dl.utils.errors import error_handling_wrapper
@@ -181,7 +180,7 @@ class ArchveAPI(API):
 
         for retry in range(1, 11):
             html = await self.request_text(embed_url.with_query(t=time.time_ns()))
-            player = base64.b64decode(b64_pad(extr_text(html, 'playerB64 = "', '";'))).decode("utf8")
+            player = b64.decode(extr_text(html, 'playerB64 = "', '";')).decode("utf8")
             url = extr_text(player, "const videoURL=", ",").strip("'")
             passphase = extr_text(player, "decryptLink(videoURL,", "),").strip("'")
             cred = url, passphase
@@ -244,7 +243,7 @@ def _evp_bytes_to_key(data: bytes, salt: bytes, key_len: int, iv_len: int) -> tu
 
 
 def _decrypt_cjs(ciphertext: str, password: str) -> str:
-    raw = base64.b64decode(b64_pad(ciphertext))
+    raw = b64.decode(ciphertext)
     if not raw.startswith(b"Salted__"):
         raise ValueError("Unsupported ciphertext: missing Salted__ header")
 

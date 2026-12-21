@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import base64
 import itertools
 import re
 from http import HTTPStatus
@@ -25,7 +24,7 @@ from cyberdrop_dl.crawlers.vk.types import (
 )
 from cyberdrop_dl.exceptions import DownloadError, ScrapeError
 from cyberdrop_dl.url_objects import AbsoluteHttpURL
-from cyberdrop_dl.utils import b64_pad
+from cyberdrop_dl.utils import b64
 from cyberdrop_dl.utils.errors import error_handling_wrapper
 from cyberdrop_dl.utils.urls import is_ip_address, remove_query_params
 
@@ -368,7 +367,7 @@ class VKCrawler(VKBaseCrawler, wiki_site="VK"):
 
     @error_handling_wrapper
     def redirect(self, scrape_item: ScrapeItem, to: str) -> None:
-        url = to if to.startswith("http") else base64.urlsafe_b64decode(b64_pad(to)).decode("utf8")
+        url = to if to.startswith("http") else b64.urlsafe_decode(to).decode("utf8")
         self.handle_external_links(scrape_item.create_child(self.parse_url(url)))
 
     @error_handling_wrapper

@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import base64
 from typing import TYPE_CHECKING, ClassVar, override
 
 from cyberdrop_dl import aio, env
@@ -10,7 +9,7 @@ from cyberdrop_dl.crawlers.crawler import Crawler, SupportedDomains, SupportedPa
 from cyberdrop_dl.exceptions import DDOSGuardError, DownloadError, ScrapeError
 from cyberdrop_dl.network.http import HTTPConfig
 from cyberdrop_dl.url_objects import AbsoluteHttpURL
-from cyberdrop_dl.utils import b64_pad, css, extr_text
+from cyberdrop_dl.utils import b64, css, extr_text
 from cyberdrop_dl.utils.dataclass import struct
 from cyberdrop_dl.utils.errors import error_handling_wrapper
 
@@ -200,7 +199,7 @@ def _file_path(url: AbsoluteHttpURL) -> str:
     if not url.query and len(url.parts) == 2:
         # https://<node>/<token>, token = urlsafe_b64("<expires>:<sig>:<n>/<path>") without padding
         try:
-            token = base64.urlsafe_b64decode(b64_pad(url.name)).decode()
+            token = b64.urlsafe_decode(url.name).decode()
             expires, sig, path = token.split(":", 2)
         except ValueError:
             pass

@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import base64
 import contextlib
 import dataclasses
 import datetime as dt
@@ -13,7 +12,7 @@ import re
 import time
 from typing import TYPE_CHECKING, Any, ClassVar, NamedTuple, Protocol, Self, TypeGuard
 
-from cyberdrop_dl.utils import b64_pad, remove_quotes
+from cyberdrop_dl.utils import b64, remove_quotes
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Generator, Iterable
@@ -192,7 +191,7 @@ class JSONWebToken:
 
     @classmethod
     def decode_payload(cls, payload: str, /) -> dict[str, Any]:
-        return loads(base64.urlsafe_b64decode(b64_pad(payload)))
+        return loads(b64.urlsafe_decode(payload))
 
     def is_expired(self, threshold: int = 0) -> bool:
         """Checks if the token has expired or is about to expire.
