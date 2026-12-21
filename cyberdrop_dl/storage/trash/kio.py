@@ -1,3 +1,7 @@
+# Original license: BSD-3-Clause, see cyberdrop_dl/storage/trash/LICENSE
+# Copyright 2026 Hardcoded Software (http://www.hardcoded.net)
+# Adapted from https://github.com/glubsy/send2trash/blob/712b19285aed17b33b72797dcb43c6edc244411e/send2trash/plat_kio.py
+
 from __future__ import annotations
 
 import os

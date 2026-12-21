@@ -88,7 +88,7 @@ def _send_2_trash(src: Path, trash_dir: Path, topdir: Path | None = None, *, cro
         raise
 
 
-def find_mount_point(path: Path) -> Path:
+def _find_mount_point(path: Path) -> Path:
     path = path.resolve(strict=True)
     while not (is_mount(path) and path.is_dir()):
         parent = path.parent
@@ -127,15 +127,12 @@ def send_to_trash(path: os.PathLike[str] | str) -> None:
     if not os.access(path.parent, os.W_OK | os.X_OK):
         raise OSError(errno.EACCES, f"Permission denied: {path}")
 
-    path_dev = get_dev(path)
-    trash_dev = home_trash_dev()
-    if path_dev == trash_dev:
+    if get_dev(path) == home_trash_dev():
         topdir = xdg.DATA_HOME
         trash_dir = HOME_TRASH
     else:
-        topdir = find_mount_point(path)
+        topdir = _find_mount_point(path)
         trash_dir = _global_trash_dir(topdir) or _user_trash_dir(topdir)
-        trash_dev = get_dev(trash_dir)
     try:
         _send_2_trash(path, trash_dir, topdir)
     except OSError as error:
