@@ -119,10 +119,10 @@ class Image:
     @classmethod
     def parse(cls, img: dict[str, Any]) -> Self:
 
-        def urls() -> Generator[tuple[str, AbsoluteHttpURL]]:
+        def urls() -> Generator[tuple[str, AbsoluteHttpURL | None]]:
             for name in fields_names(Urls):
-                value = img.get(f"{name}Url") or img[name]
-                yield name, ThirstPicsCrawler.parse_url(value)
+                value = img.get(f"{name}Url") or img.get(name)
+                yield name, ThirstPicsCrawler.parse_url(value) if value else None
 
         return deserialize(
             cls,
@@ -134,7 +134,7 @@ class Image:
 @struct
 class Urls:
     page: AbsoluteHttpURL
-    profile: AbsoluteHttpURL
+    profile: AbsoluteHttpURL | None
     preview: AbsoluteHttpURL
     direct: AbsoluteHttpURL
     thumb: AbsoluteHttpURL
@@ -163,7 +163,7 @@ class Album:
 
 
 class ThirstPicsAPI(API):
-    ENTRYPOINT: ClassVar[AbsoluteHttpURL] = AbsoluteHttpURL(" https://thirstpics.cc/api/public")
+    ENTRYPOINT: ClassVar[AbsoluteHttpURL] = AbsoluteHttpURL("https://thirstpics.cc/api/public")
 
     async def image(self, image_id: str) -> Image:
         url = self.ENTRYPOINT / "images" / image_id
