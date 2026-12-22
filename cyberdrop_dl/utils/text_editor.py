@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import functools
 import logging
 import os
 import shutil
@@ -9,6 +8,7 @@ import sys
 from typing import TYPE_CHECKING, final
 
 from cyberdrop_dl import xdg
+from cyberdrop_dl.utils import cache_first_call
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -50,7 +50,7 @@ def open(file_path: Path) -> None:  # noqa: A001
     _ = subprocess.call(cmd, stderr=subprocess.DEVNULL)
 
 
-@functools.cache
+@cache_first_call
 def editor_cmd() -> CMD | None:
     return _editor_cmd()
 

@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import functools
 import logging
 import ssl
 from typing import TYPE_CHECKING
@@ -8,7 +7,7 @@ from typing import TYPE_CHECKING
 import aiohttp
 import wassima
 
-from cyberdrop_dl.utils import TextExtractor, b64
+from cyberdrop_dl.utils import TextExtractor, b64, cache_first_call
 
 if TYPE_CHECKING:
     from collections.abc import Generator, Iterable
@@ -62,7 +61,7 @@ def _list_pem_files(paths: Iterable[Path]) -> Generator[Path]:
             yield path
 
 
-@functools.cache
+@cache_first_call
 def root_der_certificates() -> set[bytes]:
     return set(wassima.root_der_certificates())
 

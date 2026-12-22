@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import asyncio
 import dataclasses
-import functools
 import random
 from types import MappingProxyType
 from typing import TYPE_CHECKING, Any, ClassVar, Final, Self
@@ -14,6 +13,7 @@ from rich.progress import BarColumn, TaskID, TextColumn
 
 from cyberdrop_dl.progress import DictProgress, create_test_live
 from cyberdrop_dl.progress.overflow import OverFlow
+from cyberdrop_dl.utils import fast_cache
 from cyberdrop_dl.utils.dataclass import DictDataclass
 
 if TYPE_CHECKING:
@@ -22,7 +22,7 @@ if TYPE_CHECKING:
 _ACRONYMS = frozenset(("HTTP", "URL", "DNS"))
 
 
-@functools.cache
+@fast_cache
 def _pretty_format(error: str) -> str:
     return _ERROR_OVERRIDES.get(error) or _capitalize_words(error)
 
