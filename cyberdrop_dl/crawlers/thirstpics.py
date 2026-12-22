@@ -6,12 +6,10 @@ from typing import TYPE_CHECKING, Any, ClassVar, Self, Unpack, override
 from cyberdrop_dl import aio
 from cyberdrop_dl.crawlers.crawler import API, Crawler, SupportedPaths, auto_task_id
 from cyberdrop_dl.url_objects import AbsoluteHttpURL
-from cyberdrop_dl.utils.dataclass import deserialize, fields_names, struct
+from cyberdrop_dl.utils.dataclass import deserialize, struct
 from cyberdrop_dl.utils.errors import error_handling_wrapper
 
 if TYPE_CHECKING:
-    from collections.abc import Generator
-
     from cyberdrop_dl.constants import HttpMethod
     from cyberdrop_dl.network.request import RequestParams
     from cyberdrop_dl.url_objects import ScrapeItem
@@ -119,15 +117,27 @@ class Image:
     @classmethod
     def parse(cls, img: dict[str, Any]) -> Self:
 
-        def urls() -> Generator[tuple[str, AbsoluteHttpURL | None]]:
-            for name in fields_names(Urls):
-                value = img.get(f"{name}Url") or img.get(name)
-                yield name, ThirstPicsCrawler.parse_url(value) if value else None
+        def required_url(name: str) -> AbsoluteHttpURL:
+            value = img.get(f"{name}Url") or img.get(name)
+            if not value:
+                raise KeyError(f"{name}Url")
+            return ThirstPicsCrawler.parse_url(value)
+
+        def optional_url(name: str) -> AbsoluteHttpURL | None:
+            value = img.get(f"{name}Url") or img.get(name)
+            return ThirstPicsCrawler.parse_url(value) if value else None
 
         return deserialize(
             cls,
             img,
-            urls=Urls(**dict(urls())),
+            urls=Urls(
+                page=required_url("page"),
+                profile=optional_url("profile"),
+                preview=required_url("preview"),
+                direct=required_url("direct"),
+                thumb=required_url("thumb"),
+                viewer=required_url("viewer"),
+            ),
         )
 
 
