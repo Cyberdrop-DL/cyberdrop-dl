@@ -1,4 +1,5 @@
 import dataclasses
+import functools
 import logging
 import os
 import sys
@@ -217,7 +218,7 @@ def _prepare_completion_paths(app: App, shell: SupportedShell, output: Path | No
 
     output = output.resolve().absolute()
     output.parent.mkdir(parents=True, exist_ok=True)
-    script = _generate(app, placeholder_name, shell)
+    script = create_completion_script(app, placeholder_name, shell)
 
     for cli_name, filename in names:
         yield _CompletionTarget(
@@ -227,9 +228,31 @@ def _prepare_completion_paths(app: App, shell: SupportedShell, output: Path | No
         )
 
 
-def _generate(app: App, /, name: str, shell: SupportedShell) -> str:
+class _AppProxy:
+    def __init__(self, app: App) -> None:
+        self.app: App = app
+
+    def __hash__(self) -> int:
+        return id(self.app)
+
+
+@functools.cache
+def _generate(proxy: _AppProxy, /, name: str, shell: SupportedShell) -> str:
+    return proxy.app.generate_completion(prog_name=name, shell=shell).replace("_cyclopts_", "_")
+
+
+def create_completion_script(app: App, /, name: str, shell: SupportedShell) -> str:
+    return _generate(_AppProxy(app), name, shell=shell)
+
+
+def generate(
+    app: App,
+    /,
+    shell: SupportedShell = None,
+) -> None:
     """Generate shell completion script"""
-    return app.generate_completion(prog_name=name, shell=shell).replace("_cyclopts_", "_")
+    script = create_completion_script(app, _cli_app_name(), shell)
+    app.console.print(script, soft_wrap=True)
 
 
 def install(
@@ -262,14 +285,14 @@ def install(
         shell = detect_shell()
 
     rc_targets: list[RCFileTarget] = []
-    for target in _prepare_completion_paths(app, shell, output):
-        target.file.write_text(target.script)
+    for completion in _prepare_completion_paths(app, shell, output):
+        completion.file.write_text(completion.script)
 
-        logger.info("Installed '%s' completion at '%s'", shell, target.file)
+        logger.info("Installed '%s' completion at '%s'", shell, completion.file)
         if not (add_to_rc_file and shell in ("bash", "zsh", "powershell")):
             continue
 
-        rc_target = _prepare_rc_file_install(target.file, target.prog_name, shell)
+        rc_target = _prepare_rc_file_install(completion.file, completion.prog_name, shell)
         if rc_target is not None:
             rc_targets.append(rc_target)
 
@@ -287,16 +310,7 @@ def register(app: App) -> None:
     except CommandCollisionError:
         return
 
-    import functools
     from types import MethodType
 
-    app.generate_completion = functools.cache(app.generate_completion)
-
-    @compl.command
-    def generate(
-        shell: SupportedShell = None,
-    ) -> None:
-        """Generate shell completion script"""
-        app.console.print(_generate(app, _cli_app_name(), shell), soft_wrap=True)
-
+    compl.command(MethodType(generate, app))
     compl.command(MethodType(install, app))

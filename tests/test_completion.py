@@ -31,7 +31,7 @@ def test_completion_cmd_is_registered() -> None:
 
 
 def test_zsh_does_not_include_cyclopts_prefix() -> None:
-    content = completion._generate(app, completion.prog_name, "zsh")
+    content = completion.create_completion_script(app, completion.prog_name, "zsh")
     assert "_cyclopts_" not in content
 
 
