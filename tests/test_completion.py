@@ -28,29 +28,6 @@ def full_app() -> App:
 app = full_app()
 
 
-def test_generate_script_cache() -> None:
-    completion._generate_completion_script.cache_clear()
-    for program in ("cyberdrop", "cyberdrop-dl"):
-        completion.generate_script(app, program, "bash")
-
-    info = completion._generate_completion_script.cache_info()
-    assert info.misses == 1
-    assert info.hits == 1
-    assert info.currsize == 1
-
-    completion.generate_script(app, "cyberdrop", "zsh")
-    info = completion._generate_completion_script.cache_info()
-    assert info.misses == 2
-    assert info.hits == 1
-    assert info.currsize == 2
-
-    completion.generate_script(app, "cyberdrop-dl", "zsh")
-    info = completion._generate_completion_script.cache_info()
-    assert info.misses == 2
-    assert info.hits == 2
-    assert info.currsize == 2
-
-
 def test_completion_cmd_is_registered() -> None:
     assert "completion" in app
 
@@ -61,7 +38,7 @@ def test_zsh_does_not_include_cyclopts_prefix() -> None:
 
 
 def test_no_output_creates_2_completion_files() -> None:
-    out = {f.prog_name: f for f in completion._prepare_completion_paths(app, "bash", None)}
+    out = {f.prog_name: f for f in completion._prepare_targets(app, "bash", None)}
     assert len(out) == 2
     assert set(out) == {"cyberdrop", "cyberdrop-dl"}
     content = None
@@ -74,14 +51,14 @@ def test_no_output_creates_2_completion_files() -> None:
 
 def test_output_creates_1_completion_file(tmp_path: Path) -> None:
     file = tmp_path / "here.sh"
-    out = tuple(completion._prepare_completion_paths(app, "bash", file))
+    out = tuple(completion._prepare_targets(app, "bash", file))
     assert len(out) == 1
     assert out[0].prog_name == "cyberdrop-dl"
     assert out[0].script
 
 
 def test_outputs_zsh_have_underscore_prefix() -> None:
-    out = tuple(completion._prepare_completion_paths(app, "zsh", None))
+    out = tuple(completion._prepare_targets(app, "zsh", None))
     assert len(out) == 2
     for target in out:
         assert target.file.name.startswith("_")

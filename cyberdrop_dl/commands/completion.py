@@ -8,13 +8,12 @@
 from __future__ import annotations
 
 import dataclasses
-import functools
 import logging
 import os
 import sys
 from pathlib import Path
 from textwrap import dedent
-from typing import TYPE_CHECKING, Annotated, Literal, override
+from typing import TYPE_CHECKING, Annotated, Literal
 
 from cyclopts import App
 from cyclopts.exceptions import CommandCollisionError
@@ -217,7 +216,7 @@ class _CompletionTarget:
     script: str
 
 
-def _prepare_completion_paths(app: App, shell: SupportedShell, output: Path | None) -> Iterable[_CompletionTarget]:
+def _prepare_targets(app: App, shell: SupportedShell, output: Path | None) -> Iterable[_CompletionTarget]:
     if output is None:
         output = _default_completion_path(CYBERDROP_DL, shell)
         names = tuple(_custom_script_names(shell, output.suffix))
@@ -227,38 +226,16 @@ def _prepare_completion_paths(app: App, shell: SupportedShell, output: Path | No
     output = output.resolve().absolute()
     output.parent.mkdir(parents=True, exist_ok=True)
 
-    for cli_name, filename in names:
+    for prog_name, filename in names:
         yield _CompletionTarget(
-            prog_name=cli_name,
-            script=generate_script(app, cli_name, shell),
+            prog_name=prog_name,
+            script=generate_script(app, prog_name, shell),
             file=output.with_name(filename),
         )
 
 
-class _AppProxy:
-    def __init__(self, app: App) -> None:
-        self.app: App = app
-
-    @override
-    def __eq__(self, other: object) -> bool:
-        if not isinstance(other, _AppProxy):
-            return NotImplemented
-        return self.app is other.app
-
-    @override
-    def __hash__(self) -> int:
-        return id(self.app)
-
-
-@functools.cache
-def _generate_completion_script(proxy: _AppProxy, /, prog_name: str, shell: SupportedShell) -> str:
-    return proxy.app.generate_completion(prog_name=prog_name, shell=shell).replace("_cyclopts_", "_")
-
-
 def generate_script(app: App, /, prog_name: str, shell: SupportedShell) -> str:
-    placeholder_name = "cyberdrop-dl-placeholder".replace("-", "")
-    script = _generate_completion_script(_AppProxy(app), placeholder_name, shell)
-    return script.replace(placeholder_name, prog_name)
+    return app.generate_completion(prog_name=prog_name, shell=shell).replace("_cyclopts_", "_")
 
 
 # _________________________________________________________________________________
@@ -301,7 +278,7 @@ def install(
         shell = detect_shell()
 
     rc_targets: list[_RCFileTarget] = []
-    for completion in _prepare_completion_paths(app, shell, output):
+    for completion in _prepare_targets(app, shell, output):
         completion.file.write_text(completion.script)
 
         logger.info("Installed '%s' completion at '%s'", shell, completion.file)
