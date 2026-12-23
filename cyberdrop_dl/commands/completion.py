@@ -3,6 +3,7 @@
 # - Create multiple completions files (cyberdrop, cyberdrop-dl)
 # - Completion options are registered as subcommands
 # - Log modifications
+# - Do not include '_cyclopts_' prefix for zsh completions
 
 from __future__ import annotations
 
@@ -290,12 +291,10 @@ def install(
     *,
     add_to_rc_file: Annotated[
         bool,
-        _help("""
-        Adds source line to shell's RC file ('$PROFILE.CurrentUserAllHosts' for powershell)
-        """),
+        _help("Adds source line to shell's RC file ('$PROFILE.CurrentUserAllHosts' for powershell)"),
     ] = True,
 ) -> None:
-    """Install shell completion script to shells's completions location"""
+    """Install completion script to shell's completions location"""
     if shell is None:
         from cyclopts.completion.detect import detect_shell
 
