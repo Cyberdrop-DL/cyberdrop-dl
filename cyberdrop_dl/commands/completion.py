@@ -235,6 +235,11 @@ class _AppProxy:
     def __init__(self, app: App) -> None:
         self.app: App = app
 
+    def __eq__(self, other: object) -> bool:
+        if not isinstance(other, _AppProxy):
+            return NotImplemented
+        return self.app is other.app
+
     def __hash__(self) -> int:
         return id(self.app)
 
@@ -246,7 +251,7 @@ def _generate(proxy: _AppProxy, /, name: str, shell: SupportedShell) -> str:
 
 def create_completion_script(app: App, /, name: str, shell: SupportedShell) -> str:
     placeholder_name = "cyberdrop-dl-placeholder".replace("-", "")
-    script = _generate(_AppProxy(app), placeholder_name, shell=shell)
+    script = _generate(_AppProxy(app), placeholder_name, shell)
     return script.replace(placeholder_name, name)
 
 

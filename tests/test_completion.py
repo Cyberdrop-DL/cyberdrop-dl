@@ -28,6 +28,29 @@ def full_app() -> App:
 app = full_app()
 
 
+def test_generate_script_cache() -> None:
+    completion._generate.cache_clear()
+    for program in ("cyberdrop", "cyberdrop-dl"):
+        completion.create_completion_script(app, program, "bash")
+
+    info = completion._generate.cache_info()
+    assert info.misses == 1
+    assert info.hits == 1
+    assert info.currsize == 1
+
+    completion.create_completion_script(app, "cyberdrop", "zsh")
+    info = completion._generate.cache_info()
+    assert info.misses == 2
+    assert info.hits == 1
+    assert info.currsize == 2
+
+    completion.create_completion_script(app, "cyberdrop-dl", "zsh")
+    info = completion._generate.cache_info()
+    assert info.misses == 2
+    assert info.hits == 2
+    assert info.currsize == 2
+
+
 def test_completion_cmd_is_registered() -> None:
     assert "completion" in app
 
