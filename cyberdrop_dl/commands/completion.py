@@ -1,4 +1,5 @@
 import dataclasses
+import logging
 import os
 import sys
 from collections.abc import Iterable
@@ -12,6 +13,8 @@ from cyclopts.parameter import Parameter
 
 from cyberdrop_dl import __version_patched__, xdg
 from cyberdrop_dl.appdata import _appname as prog_name
+
+logger = logging.getLogger(__name__)
 
 _POSSIBLE_APP_NAMES = {"cyberdrop", "cyberdrop-dl"}
 if __version_patched__:
@@ -52,14 +55,24 @@ def _powershell_profile() -> Path:
     return profile
 
 
+def _powershell_quote(text: str) -> str:
+    from cyclopts.completion.powershell import _ps_string
+
+    return _ps_string(text)
+
+
+def _oh_my_zsh_completions_dir() -> Path | None:
+    from cyclopts.completion.install import _detect_omz_completions_dir
+
+    return _detect_omz_completions_dir()
+
+
 def _get_default_completion_path(name: str, shell: SupportedShell) -> Path:
     # custom cause cyclopts does not take into account XDG
     filename = name
     match shell:
         case "zsh":
-            from cyclopts.completion.install import _detect_omz_completions_dir
-
-            folder: Path = _detect_omz_completions_dir() or Path.home() / ".zsh" / "completions"
+            folder: Path = _oh_my_zsh_completions_dir() or Path.home() / ".zsh" / "completions"
             filename = f"_{name}"
         case "bash":
             folder = xdg.DATA_HOME / "bash-completion" / "completions"
@@ -77,18 +90,106 @@ def _get_default_completion_path(name: str, shell: SupportedShell) -> Path:
     return folder / filename
 
 
-def _generate(app: App, name: str, shell: SupportedShell) -> str:
-    """Generate shell completion script"""
-    return app.generate_completion(prog_name=name, shell=shell).replace("_cyclopts_", "_")
+@dataclasses.dataclass(slots=True, frozen=True, order=True, kw_only=True)
+class RCFileTarget:
+    shell: Literal["bash", "zsh", "powershell"]
+    prog_name: str
+    file: Path
+    cmd: str
+    comment: str
+    script_path: Path
 
 
-def _add_to_rc_file(script_path: Path, name: str, shell: SupportedShell) -> None:
-    if shell not in ("bash", "zsh", "powershell"):
-        return
+def _add_to_rc_file(target: RCFileTarget) -> bool:
+    """Add completion configuration to shell's RC file.
 
-    from cyclopts.completion.install import add_to_rc_file
+    For bash, adds a source line to load the completion script.
+    For zsh, adds the completion directory to fpath so compinit can find it.
+    For PowerShell, adds a dot-source line to the current user's all-hosts profile.
+    """
 
-    add_to_rc_file(script_path, name, shell)
+    shell = target.shell
+    rc_file = target.file.resolve()
+    # Windows PowerShell 5.1 reads a BOM-less profile as ANSI.
+    content, encoding = _read_rc_file(
+        rc_file,
+        default_encoding="utf-8-sig" if shell == "powershell" else "utf-8",
+    )
+    if shell == "zsh" and str(target.script_path.parent) in content and "fpath=" in content:
+        return False
+
+    if target.cmd in content:
+        return False
+
+    if shell == "zsh":
+        # Prepend to ensure fpath is set before any compinit call
+        content = f"{target.comment}\n{target.cmd}\n{content}"
+    else:
+        if content and not content.endswith("\n"):
+            content += "\n"
+        content += f"{target.comment}\n{target.cmd}\n"
+
+    _write_rc_file(rc_file, content, encoding=encoding)
+    return True
+
+
+def _read_rc_file(path: Path, *, default_encoding: str) -> tuple[str, str]:
+    from cyclopts.completion.install import _read_text
+
+    return _read_text(path, default_encoding)
+
+
+def _write_rc_file(path: Path, content: str, *, encoding: str) -> None:
+    from cyclopts.completion.install import _codec_errors
+
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(content.encode(encoding, errors=_codec_errors(encoding)))
+
+
+def _prepare_rc_file_install(
+    script_path: Path, name: str, shell: Literal["bash", "zsh", "powershell"]
+) -> RCFileTarget | None:
+
+    name = name.replace("\r", " ").replace("\n", " ")
+
+    match shell:
+        case "bash":
+            return RCFileTarget(
+                shell=shell,
+                prog_name=name,
+                file=Path.home() / ".bashrc",
+                cmd=f'[ -f "{script_path}" ] && . "{script_path}"',
+                comment=f"# Load {name} completion",
+                script_path=script_path,
+            )
+
+        case "zsh":
+            if _oh_my_zsh_completions_dir():
+                return None
+
+            return RCFileTarget(
+                shell=shell,
+                prog_name=name,
+                file=Path.home() / ".zshrc",
+                cmd=f"fpath=({script_path.parent} $fpath)",
+                comment=f"# {name} completions",
+                script_path=script_path,
+            )
+
+        case "powershell":
+            # Windows PowerShell 5.1 reads a BOM-less profile as ANSI, so keep the line ASCII.
+            quoted = _powershell_quote(str(script_path))
+            return RCFileTarget(
+                shell=shell,
+                prog_name=name,
+                file=_powershell_profile(),
+                cmd=f"if (Test-Path -LiteralPath {quoted}) {{ . {quoted} }}",
+                comment=f"# Load {name} completion",
+                script_path=script_path,
+            )
+
+        case _:
+            raise NotImplementedError
 
 
 def _custom_script_names(shell: SupportedShell, suffix: str) -> Iterable[tuple[str, str]]:
@@ -106,7 +207,7 @@ class _CompletionTarget:
     script: str
 
 
-def _prepare_install_paths(app: App, shell: SupportedShell, output: Path | None) -> Iterable[_CompletionTarget]:
+def _prepare_completion_paths(app: App, shell: SupportedShell, output: Path | None) -> Iterable[_CompletionTarget]:
     placeholder_name = "cyberdrop-dl-placeholder".replace("-", "")
     if output is None:
         output = _get_default_completion_path(placeholder_name, shell)
@@ -126,6 +227,59 @@ def _prepare_install_paths(app: App, shell: SupportedShell, output: Path | None)
         )
 
 
+def _generate(app: App, /, name: str, shell: SupportedShell) -> str:
+    """Generate shell completion script"""
+    return app.generate_completion(prog_name=name, shell=shell).replace("_cyclopts_", "_")
+
+
+def install(
+    app: App,
+    /,
+    shell: SupportedShell = None,
+    output: Annotated[
+        Path | None,
+        _help(f"""
+        Output path for the completion script. If not specified, uses shell-specific default:
+        - zsh: ~/.zsh/completions/_{prog_name}
+        - bash: $XDG_DATA_HOME/bash-completion/completions/{prog_name}
+        - fish: $XDG_CONFIG_HOME/fish/completions/{prog_name}.fish
+        - powershell: Completions/{prog_name}.ps1 inside profile.ps1's folder
+        """),
+    ] = None,
+    *,
+    add_to_rc_file: Annotated[
+        bool,
+        _help("""
+        Adds source line to shell's RC file ('$PROFILE.CurrentUserAllHosts' for powershell).
+        This will load the completions at user login
+        """),
+    ] = True,
+) -> None:
+    """Install shell completion script to appropriate location"""
+    if shell is None:
+        from cyclopts.completion.detect import detect_shell
+
+        shell = detect_shell()
+
+    rc_targets: list[RCFileTarget] = []
+    for target in _prepare_completion_paths(app, shell, output):
+        target.file.write_text(target.script)
+
+        logger.info("Installed '%s' completion at '%s'", shell, target.file)
+        if not (add_to_rc_file and shell in ("bash", "zsh", "powershell")):
+            continue
+
+        rc_target = _prepare_rc_file_install(target.file, target.prog_name, shell)
+        if rc_target is not None:
+            rc_targets.append(rc_target)
+
+    for rc_target in rc_targets:
+        if _add_to_rc_file(rc_target):
+            logger.info("Added '%s' startup command to '%s'", rc_target.prog_name, rc_target.file)
+        else:
+            logger.warning("'%s' startup command already exists in '%s'", rc_target.prog_name, rc_target.file)
+
+
 def register(app: App) -> None:
     compl = App(name="completion", help=f"Generates/install shell completion scripts for {prog_name}")
     try:
@@ -134,49 +288,15 @@ def register(app: App) -> None:
         return
 
     import functools
+    from types import MethodType
 
-    @functools.cache
-    def _generate_cached(name: str, shell: SupportedShell) -> str:
-        return _generate(app, name, shell)
+    app.generate_completion = functools.cache(app.generate_completion)
 
     @compl.command
     def generate(
         shell: SupportedShell = None,
     ) -> None:
         """Generate shell completion script"""
-        app.console.print(_generate_cached(_cli_app_name(), shell), soft_wrap=True)
+        app.console.print(_generate(app, _cli_app_name(), shell), soft_wrap=True)
 
-    @compl.command
-    def install(
-        shell: SupportedShell = None,
-        output: Annotated[
-            Path | None,
-            _help(f"""
-            Output path for the completion script. If not specified, uses shell-specific default:
-            - zsh: ~/.zsh/completions/_{prog_name}
-            - bash: $XDG_DATA_HOME/bash-completion/completions/{prog_name}
-            - fish: $XDG_CONFIG_HOME/fish/completions/{prog_name}.fish
-            - powershell: Completions/{prog_name}.ps1 inside profile.ps1's folder
-            """),
-        ] = None,
-        *,
-        add_to_rc_file: Annotated[
-            bool,
-            _help("""
-            Adds source line to shell's RC file ('$PROFILE.CurrentUserAllHosts' for powershell).
-            This will load the completions at user login
-            """),
-        ] = True,
-    ) -> None:
-        """Install shell completion script to appropriate location"""
-        if shell is None:
-            from cyclopts.completion.detect import detect_shell
-
-            shell = detect_shell()
-
-        for target in _prepare_install_paths(app, shell, output):
-            target.file.write_text(target.script)
-            if add_to_rc_file:
-                _add_to_rc_file(target.file, target.prog_name, shell)
-
-            app.console.print(f"Installed '{shell}' shell completion at '{target.file}'")
+    compl.command(MethodType(install, app))
