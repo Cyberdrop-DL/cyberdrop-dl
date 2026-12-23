@@ -291,9 +291,11 @@ def install(
 
     for rc_target in rc_targets:
         if _add_to_rc_file(rc_target):
-            logger.info("Added '%s' startup command to '%s'", rc_target.prog_name, rc_target.file)
+            msg = "Added '%s' startup command to '%s'"
         else:
-            logger.warning("'%s' completion source command already exists in '%s'", rc_target.prog_name, rc_target.file)
+            msg = "'%s' completion source command already exists in '%s'"
+
+        logger.info(msg, rc_target.prog_name, rc_target.file)
 
 
 def register(app: App) -> None:
