@@ -44,10 +44,11 @@ def make_app() -> App:
 
 
 def should_load_lazy_module(tokens: list[str]) -> bool:
-    return env.IS_PYTEST or not tokens or tokens[0] in {"download", "retry", "docs", "--help"}
+    return env.IS_PYTEST or not tokens or tokens[0] in {"download", "retry", "docs", "--help", "completion"}
 
 
 def register_lazy_modules(app: App) -> None:
+    from cyberdrop_dl.commands import completion
     from cyberdrop_dl.commands.retry import app as retry_app
     from cyberdrop_dl.commands.scrape import download
 
@@ -56,6 +57,8 @@ def register_lazy_modules(app: App) -> None:
             app.command(cmd)
         except CommandCollisionError:
             pass
+
+    completion.register(app)
 
 
 app = make_app()

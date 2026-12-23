@@ -1,0 +1,62 @@
+from __future__ import annotations
+
+from typing import TYPE_CHECKING
+
+from cyberdrop_dl.cli import make_app, register_lazy_modules
+from cyberdrop_dl.commands import completion
+
+if TYPE_CHECKING:
+    from pathlib import Path
+
+    from cyclopts.core import App
+
+
+def full_app() -> App:
+    from cyberdrop_dl.cli import app
+
+    new_app = make_app()
+    for cmd in app:
+        if not cmd.startswith("-"):
+            new_app.command(app[cmd], name=cmd)
+
+    register_lazy_modules(new_app)
+    return new_app
+
+
+app = full_app()
+
+
+def test_completion_cmd_is_registered() -> None:
+    assert "completion" in app
+
+
+def test_zsh_does_not_include_cyclopts_prefix() -> None:
+    content = completion._generate(app, completion.prog_name, "zsh")
+    assert "_cyclopts_" not in content
+
+
+def test_no_output_creates_2_completion_files() -> None:
+    out = dict(completion._prepare_install_paths(app, "bash", None))
+    assert len(out) == 2
+    assert set(out) == {"cyberdrop", "cyberdrop-dl"}
+    content = None
+    for file in out.values():
+        new_content = file.read_text()
+        assert new_content
+        assert new_content != content
+        content = new_content
+
+
+def test_output_creates_1_completion_file(tmp_path: Path) -> None:
+    file = tmp_path / "here.sh"
+    out = dict(completion._prepare_install_paths(app, "bash", file))
+    assert len(out) == 1
+    assert set(out) == {"cyberdrop-dl"}
+    assert file.read_text()
+
+
+def test_outputs_zsh_have_underscore_prefix() -> None:
+    out = dict(completion._prepare_install_paths(app, "zsh", None))
+    assert len(out) == 2
+    for file in out.values():
+        assert file.name.startswith("_")
