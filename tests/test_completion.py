@@ -36,12 +36,12 @@ def test_zsh_does_not_include_cyclopts_prefix() -> None:
 
 
 def test_no_output_creates_2_completion_files() -> None:
-    out = dict(completion._prepare_install_paths(app, "bash", None))
+    out = {f.prog_name: f for f in completion._prepare_install_paths(app, "bash", None)}
     assert len(out) == 2
     assert set(out) == {"cyberdrop", "cyberdrop-dl"}
     content = None
     for file in out.values():
-        new_content = file.read_text()
+        new_content = file.script
         assert new_content
         assert new_content != content
         content = new_content
@@ -49,14 +49,14 @@ def test_no_output_creates_2_completion_files() -> None:
 
 def test_output_creates_1_completion_file(tmp_path: Path) -> None:
     file = tmp_path / "here.sh"
-    out = dict(completion._prepare_install_paths(app, "bash", file))
+    out = tuple(completion._prepare_install_paths(app, "bash", file))
     assert len(out) == 1
-    assert set(out) == {"cyberdrop-dl"}
-    assert file.read_text()
+    assert out[0].prog_name == "cyberdrop-dl"
+    assert out[0].script
 
 
 def test_outputs_zsh_have_underscore_prefix() -> None:
-    out = dict(completion._prepare_install_paths(app, "zsh", None))
+    out = tuple(completion._prepare_install_paths(app, "zsh", None))
     assert len(out) == 2
-    for file in out.values():
-        assert file.name.startswith("_")
+    for target in out:
+        assert target.file.name.startswith("_")

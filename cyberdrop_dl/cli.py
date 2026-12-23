@@ -29,6 +29,7 @@ def make_app() -> App:
     return App(
         name="cyberdrop-dl",
         version=__version__,
+        backend="asyncio",
         default_parameter=DEFAULT_PARAMETER,
         help_prologue=f"cyberdrop-dl [blue]v{__version__}[/blue]\nBulk [cyan]asynchronous[/cyan] downloader for multiple file hosts",
         help_format="rich",
