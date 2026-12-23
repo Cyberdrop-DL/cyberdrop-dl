@@ -55,4 +55,9 @@ TEST_CASES = [
         ],
         "count": 15,
     },
+    {
+        "url": "https://thirstpics.cc/a/YDNHVhcS8GuXszqFB5YNH/",
+        "results": [],
+        "count": 100,
+    },
 ]
