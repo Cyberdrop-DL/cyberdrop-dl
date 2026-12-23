@@ -1,12 +1,13 @@
+from __future__ import annotations
+
 import dataclasses
 import functools
 import logging
 import os
 import sys
-from collections.abc import Iterable
 from pathlib import Path
 from textwrap import dedent
-from typing import Annotated, Literal
+from typing import TYPE_CHECKING, Annotated, Literal
 
 from cyclopts import App
 from cyclopts.exceptions import CommandCollisionError
@@ -14,6 +15,9 @@ from cyclopts.parameter import Parameter
 
 from cyberdrop_dl import __version_patched__, xdg
 from cyberdrop_dl.appdata import _appname as prog_name
+
+if TYPE_CHECKING:
+    from collections.abc import Iterable
 
 logger = logging.getLogger(__name__)
 
@@ -92,7 +96,7 @@ def _get_default_completion_path(name: str, shell: SupportedShell) -> Path:
 
 
 @dataclasses.dataclass(slots=True, frozen=True, order=True, kw_only=True)
-class RCFileTarget:
+class _RCFileTarget:
     shell: Literal["bash", "zsh", "powershell"]
     prog_name: str
     file: Path
@@ -101,7 +105,7 @@ class RCFileTarget:
     script_path: Path
 
 
-def _add_to_rc_file(target: RCFileTarget) -> bool:
+def _add_to_rc_file(target: _RCFileTarget) -> bool:
     """Add completion configuration to shell's RC file.
 
     For bash, adds a source line to load the completion script.
@@ -149,13 +153,13 @@ def _write_rc_file(path: Path, content: str, *, encoding: str) -> None:
 
 def _prepare_rc_file_install(
     script_path: Path, name: str, shell: Literal["bash", "zsh", "powershell"]
-) -> RCFileTarget | None:
+) -> _RCFileTarget | None:
 
     name = name.replace("\r", " ").replace("\n", " ")
 
     match shell:
         case "bash":
-            return RCFileTarget(
+            return _RCFileTarget(
                 shell=shell,
                 prog_name=name,
                 file=Path.home() / ".bashrc",
@@ -168,7 +172,7 @@ def _prepare_rc_file_install(
             if _oh_my_zsh_completions_dir():
                 return None
 
-            return RCFileTarget(
+            return _RCFileTarget(
                 shell=shell,
                 prog_name=name,
                 file=Path.home() / ".zshrc",
@@ -180,7 +184,7 @@ def _prepare_rc_file_install(
         case "powershell":
             # Windows PowerShell 5.1 reads a BOM-less profile as ANSI, so keep the line ASCII.
             quoted = _powershell_quote(str(script_path))
-            return RCFileTarget(
+            return _RCFileTarget(
                 shell=shell,
                 prog_name=name,
                 file=_powershell_profile(),
@@ -209,21 +213,20 @@ class _CompletionTarget:
 
 
 def _prepare_completion_paths(app: App, shell: SupportedShell, output: Path | None) -> Iterable[_CompletionTarget]:
-    placeholder_name = "cyberdrop-dl-placeholder".replace("-", "")
+
     if output is None:
-        output = _get_default_completion_path(placeholder_name, shell)
+        output = _get_default_completion_path(prog_name, shell)
         names = tuple(_custom_script_names(shell, output.suffix))
     else:
         names = [(prog_name, output.name)]
 
     output = output.resolve().absolute()
     output.parent.mkdir(parents=True, exist_ok=True)
-    script = create_completion_script(app, placeholder_name, shell)
 
     for cli_name, filename in names:
         yield _CompletionTarget(
             prog_name=cli_name,
-            script=script.replace(placeholder_name, cli_name),
+            script=create_completion_script(app, cli_name, shell),
             file=output.with_name(filename),
         )
 
@@ -242,7 +245,9 @@ def _generate(proxy: _AppProxy, /, name: str, shell: SupportedShell) -> str:
 
 
 def create_completion_script(app: App, /, name: str, shell: SupportedShell) -> str:
-    return _generate(_AppProxy(app), name, shell=shell)
+    placeholder_name = "cyberdrop-dl-placeholder".replace("-", "")
+    script = _generate(_AppProxy(app), placeholder_name, shell=shell)
+    return script.replace(placeholder_name, name)
 
 
 def generate(
@@ -284,7 +289,7 @@ def install(
 
         shell = detect_shell()
 
-    rc_targets: list[RCFileTarget] = []
+    rc_targets: list[_RCFileTarget] = []
     for completion in _prepare_completion_paths(app, shell, output):
         completion.file.write_text(completion.script)
 

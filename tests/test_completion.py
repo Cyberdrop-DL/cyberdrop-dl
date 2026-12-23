@@ -2,6 +2,8 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+import pytest
+
 from cyberdrop_dl.cli import make_app, register_lazy_modules
 from cyberdrop_dl.commands import completion
 
@@ -60,3 +62,21 @@ def test_outputs_zsh_have_underscore_prefix() -> None:
     assert len(out) == 2
     for target in out:
         assert target.file.name.startswith("_")
+
+
+@pytest.mark.parametrize(
+    ("shell", "suffix", "expected"),
+    [
+        ("bash", "", ("cyberdrop", "cyberdrop-dl")),
+        ("bash", ".sh", ("cyberdrop.sh", "cyberdrop-dl.sh")),
+        ("bash", ".cmd", ("cyberdrop.cmd", "cyberdrop-dl.cmd")),
+        ("zsh", "", ("_cyberdrop", "_cyberdrop-dl")),
+        ("zsh", ".sh", ("_cyberdrop.sh", "_cyberdrop-dl.sh")),
+        ("powershell", "", ("cyberdrop", "cyberdrop-dl")),
+        ("powershell", ".ps1", ("cyberdrop.ps1", "cyberdrop-dl.ps1")),
+    ],
+)
+def test_custom_script_name(shell: completion.SupportedShell, suffix: str, expected: tuple[str, ...]) -> None:
+    out = dict(completion._custom_script_names(shell, suffix))
+    assert tuple(out) == ("cyberdrop", "cyberdrop-dl")
+    assert tuple(out.values()) == expected
