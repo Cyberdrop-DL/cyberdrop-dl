@@ -293,7 +293,7 @@ def install(
         if _add_to_rc_file(rc_target):
             logger.info("Added '%s' startup command to '%s'", rc_target.prog_name, rc_target.file)
         else:
-            logger.warning("'%s' startup command already exists in '%s'", rc_target.prog_name, rc_target.file)
+            logger.warning("'%s' completion source command already exists in '%s'", rc_target.prog_name, rc_target.file)
 
 
 def register(app: App) -> None:
