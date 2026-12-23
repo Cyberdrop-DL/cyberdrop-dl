@@ -29,23 +29,23 @@ app = full_app()
 
 
 def test_generate_script_cache() -> None:
-    completion._generate.cache_clear()
+    completion._generate_completion_script.cache_clear()
     for program in ("cyberdrop", "cyberdrop-dl"):
-        completion.create_completion_script(app, program, "bash")
+        completion.generate_script(app, program, "bash")
 
-    info = completion._generate.cache_info()
+    info = completion._generate_completion_script.cache_info()
     assert info.misses == 1
     assert info.hits == 1
     assert info.currsize == 1
 
-    completion.create_completion_script(app, "cyberdrop", "zsh")
-    info = completion._generate.cache_info()
+    completion.generate_script(app, "cyberdrop", "zsh")
+    info = completion._generate_completion_script.cache_info()
     assert info.misses == 2
     assert info.hits == 1
     assert info.currsize == 2
 
-    completion.create_completion_script(app, "cyberdrop-dl", "zsh")
-    info = completion._generate.cache_info()
+    completion.generate_script(app, "cyberdrop-dl", "zsh")
+    info = completion._generate_completion_script.cache_info()
     assert info.misses == 2
     assert info.hits == 2
     assert info.currsize == 2
@@ -56,7 +56,7 @@ def test_completion_cmd_is_registered() -> None:
 
 
 def test_zsh_does_not_include_cyclopts_prefix() -> None:
-    content = completion.create_completion_script(app, completion.prog_name, "zsh")
+    content = completion.generate_script(app, completion.CYBERDROP_DL, "zsh")
     assert "_cyclopts_" not in content
 
 

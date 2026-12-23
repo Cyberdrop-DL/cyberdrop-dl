@@ -1,3 +1,9 @@
+# Difference from cyclopts's default completion:
+# - Respects XDG env vars
+# - Create multiple completions files (cyberdrop, cyberdrop-dl)
+# - Completion options are registered as subcommands
+# - Log modifications
+
 from __future__ import annotations
 
 import dataclasses
@@ -7,21 +13,21 @@ import os
 import sys
 from pathlib import Path
 from textwrap import dedent
-from typing import TYPE_CHECKING, Annotated, Literal
+from typing import TYPE_CHECKING, Annotated, Literal, override
 
 from cyclopts import App
 from cyclopts.exceptions import CommandCollisionError
 from cyclopts.parameter import Parameter
 
 from cyberdrop_dl import __version_patched__, xdg
-from cyberdrop_dl.appdata import _appname as prog_name
 
 if TYPE_CHECKING:
     from collections.abc import Iterable
 
 logger = logging.getLogger(__name__)
 
-_POSSIBLE_APP_NAMES = {"cyberdrop", "cyberdrop-dl"}
+CYBERDROP_DL = "cyberdrop-dl"
+_POSSIBLE_APP_NAMES = {"cyberdrop", CYBERDROP_DL}
 if __version_patched__:
     _POSSIBLE_APP_NAMES.add("cyberdrop-dl-patched")
 
@@ -37,7 +43,7 @@ def _cli_app_name() -> str:
     name = Path(sys.argv[0]).stem
     if name in _POSSIBLE_APP_NAMES:
         return name
-    return prog_name
+    return CYBERDROP_DL
 
 
 def _help(text: str) -> Parameter:
@@ -60,7 +66,7 @@ def _powershell_profile() -> Path:
     return profile
 
 
-def _powershell_quote(text: str) -> str:
+def _powershell_quote_ascii(text: str) -> str:
     from cyclopts.completion.powershell import _ps_string
 
     return _ps_string(text)
@@ -72,22 +78,20 @@ def _oh_my_zsh_completions_dir() -> Path | None:
     return _detect_omz_completions_dir()
 
 
-def _get_default_completion_path(name: str, shell: SupportedShell) -> Path:
-    # custom cause cyclopts does not take into account XDG
-    filename = name
+def _default_completion_path(prog_name: str, shell: SupportedShell) -> Path:
     match shell:
         case "zsh":
             folder: Path = _oh_my_zsh_completions_dir() or Path.home() / ".zsh" / "completions"
-            filename = f"_{name}"
+            filename = f"_{prog_name}"
         case "bash":
             folder = xdg.DATA_HOME / "bash-completion" / "completions"
+            filename = prog_name
         case "fish":
             folder = xdg.CONFIG_HOME / "fish" / "completions"
-            filename = f"{name}.fish"
+            filename = f"{prog_name}.fish"
         case "powershell":
             folder = _powershell_profile().parent / "Completions"
-            filename = f"{name}.ps1"
-
+            filename = f"{prog_name}.ps1"
         case _:
             raise ValueError(f"Unsupported shell: {shell}")
 
@@ -115,7 +119,6 @@ def _add_to_rc_file(target: _RCFileTarget) -> bool:
 
     shell = target.shell
     rc_file = target.file.resolve()
-    # Windows PowerShell 5.1 reads a BOM-less profile as ANSI.
     content, encoding = _read_rc_file(
         rc_file,
         default_encoding="utf-8-sig" if shell == "powershell" else "utf-8",
@@ -152,19 +155,21 @@ def _write_rc_file(path: Path, content: str, *, encoding: str) -> None:
 
 
 def _prepare_rc_file_install(
-    script_path: Path, name: str, shell: Literal["bash", "zsh", "powershell"]
+    script_path: Path,
+    prog_name: str,
+    shell: Literal["bash", "zsh", "powershell"],
 ) -> _RCFileTarget | None:
 
-    name = name.replace("\r", " ").replace("\n", " ")
+    prog_name = prog_name.replace("\r", " ").replace("\n", " ")
 
     match shell:
         case "bash":
             return _RCFileTarget(
                 shell=shell,
-                prog_name=name,
+                prog_name=prog_name,
                 file=Path.home() / ".bashrc",
                 cmd=f'[ -f "{script_path}" ] && . "{script_path}"',
-                comment=f"# Load {name} completion",
+                comment=f"# Load {prog_name} completion",
                 script_path=script_path,
             )
 
@@ -174,22 +179,21 @@ def _prepare_rc_file_install(
 
             return _RCFileTarget(
                 shell=shell,
-                prog_name=name,
+                prog_name=prog_name,
                 file=Path.home() / ".zshrc",
                 cmd=f"fpath=({script_path.parent} $fpath)",
-                comment=f"# {name} completions",
+                comment=f"# {prog_name} completions",
                 script_path=script_path,
             )
 
         case "powershell":
-            # Windows PowerShell 5.1 reads a BOM-less profile as ANSI, so keep the line ASCII.
-            quoted = _powershell_quote(str(script_path))
+            quoted_path = _powershell_quote_ascii(str(script_path))
             return _RCFileTarget(
                 shell=shell,
-                prog_name=name,
+                prog_name=prog_name,
                 file=_powershell_profile(),
-                cmd=f"if (Test-Path -LiteralPath {quoted}) {{ . {quoted} }}",
-                comment=f"# Load {name} completion",
+                cmd=f"if (Test-Path -LiteralPath {quoted_path}) {{ . {quoted_path} }}",
+                comment=f"# Load {prog_name} completion",
                 script_path=script_path,
             )
 
@@ -213,12 +217,11 @@ class _CompletionTarget:
 
 
 def _prepare_completion_paths(app: App, shell: SupportedShell, output: Path | None) -> Iterable[_CompletionTarget]:
-
     if output is None:
-        output = _get_default_completion_path(prog_name, shell)
+        output = _default_completion_path(CYBERDROP_DL, shell)
         names = tuple(_custom_script_names(shell, output.suffix))
     else:
-        names = [(prog_name, output.name)]
+        names = [(CYBERDROP_DL, output.name)]
 
     output = output.resolve().absolute()
     output.parent.mkdir(parents=True, exist_ok=True)
@@ -226,7 +229,7 @@ def _prepare_completion_paths(app: App, shell: SupportedShell, output: Path | No
     for cli_name, filename in names:
         yield _CompletionTarget(
             prog_name=cli_name,
-            script=create_completion_script(app, cli_name, shell),
+            script=generate_script(app, cli_name, shell),
             file=output.with_name(filename),
         )
 
@@ -235,24 +238,29 @@ class _AppProxy:
     def __init__(self, app: App) -> None:
         self.app: App = app
 
+    @override
     def __eq__(self, other: object) -> bool:
         if not isinstance(other, _AppProxy):
             return NotImplemented
         return self.app is other.app
 
+    @override
     def __hash__(self) -> int:
         return id(self.app)
 
 
 @functools.cache
-def _generate(proxy: _AppProxy, /, name: str, shell: SupportedShell) -> str:
-    return proxy.app.generate_completion(prog_name=name, shell=shell).replace("_cyclopts_", "_")
+def _generate_completion_script(proxy: _AppProxy, /, prog_name: str, shell: SupportedShell) -> str:
+    return proxy.app.generate_completion(prog_name=prog_name, shell=shell).replace("_cyclopts_", "_")
 
 
-def create_completion_script(app: App, /, name: str, shell: SupportedShell) -> str:
+def generate_script(app: App, /, prog_name: str, shell: SupportedShell) -> str:
     placeholder_name = "cyberdrop-dl-placeholder".replace("-", "")
-    script = _generate(_AppProxy(app), placeholder_name, shell)
-    return script.replace(placeholder_name, name)
+    script = _generate_completion_script(_AppProxy(app), placeholder_name, shell)
+    return script.replace(placeholder_name, prog_name)
+
+
+# _________________________________________________________________________________
 
 
 def generate(
@@ -261,7 +269,7 @@ def generate(
     shell: SupportedShell = None,
 ) -> None:
     """Generate shell completion script"""
-    script = create_completion_script(app, _cli_app_name(), shell)
+    script = generate_script(app, _cli_app_name(), shell)
     app.console.print(script, soft_wrap=True)
 
 
@@ -272,23 +280,22 @@ def install(
     output: Annotated[
         Path | None,
         _help(f"""
-        Output path for the completion script. If not specified, uses shell-specific default:
-        - zsh: ~/.zsh/completions/_{prog_name}
-        - bash: $XDG_DATA_HOME/bash-completion/completions/{prog_name}
-        - fish: $XDG_CONFIG_HOME/fish/completions/{prog_name}.fish
-        - powershell: Completions/{prog_name}.ps1 inside profile.ps1's folder
+        Output path for the completion script. If not specified, uses shell's default:
+        - zsh: ~/.zsh/completions/_{CYBERDROP_DL}
+        - bash: $XDG_DATA_HOME/bash-completion/completions/{CYBERDROP_DL}
+        - fish: $XDG_CONFIG_HOME/fish/completions/{CYBERDROP_DL}.fish
+        - powershell: Completions/{CYBERDROP_DL}.ps1 inside profile.ps1's folder
         """),
     ] = None,
     *,
     add_to_rc_file: Annotated[
         bool,
         _help("""
-        Adds source line to shell's RC file ('$PROFILE.CurrentUserAllHosts' for powershell).
-        This will load the completions at user login
+        Adds source line to shell's RC file ('$PROFILE.CurrentUserAllHosts' for powershell)
         """),
     ] = True,
 ) -> None:
-    """Install shell completion script to appropriate location"""
+    """Install shell completion script to shells's completions location"""
     if shell is None:
         from cyclopts.completion.detect import detect_shell
 
@@ -314,7 +321,7 @@ def install(
 
 
 def register(app: App) -> None:
-    compl = App(name="completion", help=f"Generates/install shell completion scripts for {prog_name}")
+    compl = App(name="completion", help=f"Generate/install shell completion scripts for {CYBERDROP_DL}")
     try:
         app.command(compl)
     except CommandCollisionError:
@@ -322,5 +329,5 @@ def register(app: App) -> None:
 
     from types import MethodType
 
-    compl.command(MethodType(generate, app))
+    compl.command(MethodType(generate, app), alias="create")
     compl.command(MethodType(install, app))
