@@ -1,10 +1,7 @@
 from __future__ import annotations
 
-import importlib.util
 from http.cookies import SimpleCookie
 from typing import TYPE_CHECKING, Any, Literal
-
-IS_INSTALLED = importlib.util.find_spec("wreq") is not None
 
 if TYPE_CHECKING:
     from collections.abc import Generator
@@ -14,23 +11,26 @@ if TYPE_CHECKING:
     from wreq.tls import TlsVersion
     from wreq.wreq import Client as WreqClient
     from wreq.wreq import Method
-    from wreq.wreq import Response as Response  # noqa: PLC0414
+    from wreq.wreq import Response as Response
 
     from cyberdrop_dl.config import Config
-    from cyberdrop_dl.constants import ImpersonateTarget
     from cyberdrop_dl.network import HttpMethod
 
+    IS_INSTALLED: bool
 
 else:
 
     class WreqClient: ...
 
-    if IS_INSTALLED:
+    try:
         from wreq.wreq import Response
 
-    else:
+        IS_INSTALLED = True
+    except ImportError:
 
         class Response: ...
+
+        IS_INSTALLED = False
 
 
 def cast_method(method: HttpMethod) -> Method:
@@ -46,25 +46,28 @@ def cast_tls(version: Literal["1.2", "1.3"]) -> TlsVersion:
     return getattr(TlsVersion, tls)
 
 
-def cast_impersonate(target: ImpersonateTarget | Literal[True]) -> Emulation | Profile:
+def cast_impersonate(target: str | Literal[True]) -> Emulation | Profile:
     from wreq.emulation import Emulation, Platform
 
-    return {
-        True: Emulation.Chrome149,
-        "chrome": Emulation.Chrome149,
-        "edge": Emulation.Edge148,
-        "safari": Emulation.Safari26_4,
-        "safari_ios": Emulation.SafariIos26_2,
-        "chrome_android": Emulation(Emulation.Chrome149, Platform.Android),
-        "firefox": Emulation.Firefox151,
-    }[target]
+    try:
+        return {
+            True: Emulation.Chrome149,
+            "chrome": Emulation.Chrome149,
+            "edge": Emulation.Edge148,
+            "safari": Emulation.Safari26_4,
+            "safari_ios": Emulation.SafariIos26_2,
+            "chrome_android": Emulation(Emulation.Chrome149, Platform.Android),
+            "firefox": Emulation.Firefox151,
+        }[target]
+    except LookupError:
+        raise ValueError(target) from None
 
 
 def create_client(config: Config) -> WreqClient:
     import datetime as dt
 
     import wassima
-    from wreq import redirect  # pyright: ignore[reportPrivateImportUsage]
+    from wreq import redirect
     from wreq.dns import DnsOptions
     from wreq.proxy import Proxy
     from wreq.tls import CertStore
@@ -89,7 +92,7 @@ def create_client(config: Config) -> WreqClient:
         raise_for_status=False,
         dns_options=DnsOptions(system_dns=True),
         tls_min_version=cast_tls(net.tls.min_version),
-        tls_verify=net.tls.verify and CertStore.from_der_certs(wassima.root_der_certificates()),
+        tls_verify=net.tls.verify and CertStore.from_der_certs(wassima.root_der_certificates(hybrid_store=True)),
         connect_timeout=dt.timedelta(seconds=net.connection_timeout),
         cookie_store=True,
         redirect=redirect.Policy.limited(8),

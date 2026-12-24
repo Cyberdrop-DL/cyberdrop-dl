@@ -15,6 +15,7 @@ from typing_extensions import TypeVar
 
 from cyberdrop_dl.exceptions import InvalidContentTypeError, ScrapeError
 from cyberdrop_dl.network import get_logger, wreq
+from cyberdrop_dl.network.curl_cffi import CurlResponse
 from cyberdrop_dl.network.flaresolverr import Solution as FlaresolverrSolution
 from cyberdrop_dl.url_objects import AbsoluteHttpURL
 from cyberdrop_dl.utils import css, strict_variadic, truncated_preview
@@ -24,13 +25,6 @@ if TYPE_CHECKING:
     from collections.abc import AsyncIterator
 
     from bs4 import BeautifulSoup
-    from curl_cffi.requests.models import Response as CurlResponse
-else:
-    try:
-        from curl_cffi.requests.models import Response as CurlResponse
-    except ImportError:
-
-        class CurlResponse: ...
 
 
 logger = get_logger(__name__)

@@ -9,9 +9,19 @@ if TYPE_CHECKING:
 
     from curl_cffi import CurlSslVersion
     from curl_cffi.requests import AsyncSession, BrowserTypeLiteral
-    from curl_cffi.requests.models import Response as CurlResponse
+    from curl_cffi.requests.models import Response
 
     from cyberdrop_dl.config import Config
+
+else:
+    try:
+        from curl_cffi.requests.models import Response
+    except ImportError:
+
+        class Response: ...
+
+
+CurlResponse = Response
 
 
 DEFAULT_TARGET = "chrome"

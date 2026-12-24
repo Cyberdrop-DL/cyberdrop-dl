@@ -173,6 +173,7 @@ ignore = [
     "FLY002",  # static-join-to-f-string
     "G004",  # logging-f-string
     "N806",  # uppercase variables in functions
+    "PLC0414",  # useless import alias
     "PLC0415",  # import-outside-top-level
     "PLR2004",  # magic-value-comparison
     "PLW2901",  # redefined-loop-name

@@ -355,7 +355,7 @@ class HTTPClient:
                     headers=dict(request.headers),
                     json=request.json,
                     body=request.data,
-                    emulation=wreq.cast_impersonate(request.impersonate),  # pyright: ignore[reportArgumentType]
+                    emulation=wreq.cast_impersonate(request.impersonate),
                     **request.params,
                 )
                 async with resp:
