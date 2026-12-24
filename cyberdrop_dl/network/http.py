@@ -106,6 +106,7 @@ class HTTPClient:
         self._cookies: aiohttp.CookieJar | None = None
         self._flaresolverr: flaresolverr.Client | None = None
         self._curl_session: AsyncSession[CurlResponse] | None = None
+        self.stack: contextlib.AsyncExitStack = contextlib.AsyncExitStack()
         self._use_flaresolverr_ua: set[str] = set()
         self._flaresolverr_ua: str = ""
         self._wreq_session: WreqClient | None = None
@@ -187,6 +188,7 @@ class HTTPClient:
             self.cookies.update_cookies(simple_cookie, url)
 
     async def __aenter__(self) -> Self:
+        await self.stack.__aenter__()
         self._session = self.create_aiohttp_session()
         self._download_session = self.create_aiohttp_session()
         return self
@@ -197,16 +199,22 @@ class HTTPClient:
             if self._curl_session is not None:
                 tg.create_task(self._curl_session.close())
 
+            async def close_main_session() -> None:
+                if self._flaresolverr is not None:
+                    await self._flaresolverr.aclose()
+                await self._session.close()
+
+            tg.create_task(close_main_session())
+            tg.create_task(self.stack.aclose())
+
             if self._wreq_session is not None:
                 self._wreq_session.close()
 
-            if self._flaresolverr is not None:
-                # close before closing aiohttp session
-                await self._flaresolverr.aclose()
-            await self._session.close()
-
     def _create_curl_session(self) -> AsyncSession[CurlResponse]:
-        session = curl_cffi.create_session(self.config)
+        session = curl_cffi.create_session(
+            self.config,
+            cacert=self.stack.enter_context(tcp.temp_ca_file()),
+        )
         session.cookies = {cookie.key: cookie.value for cookie in self.cookies}
         for (domain, path), cookie in self.cookies.cookies.items():
             for morsel in cookie.values():

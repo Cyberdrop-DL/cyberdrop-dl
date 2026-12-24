@@ -1,7 +1,10 @@
 from __future__ import annotations
 
+import contextlib
 import logging
 import ssl
+import tempfile
+from pathlib import Path
 from typing import TYPE_CHECKING
 
 import aiohttp
@@ -11,7 +14,6 @@ from cyberdrop_dl.utils import TextExtractor, b64, cache_first_call
 
 if TYPE_CHECKING:
     from collections.abc import Generator, Iterable
-    from pathlib import Path
 
 
 logger = logging.getLogger(__name__)
@@ -101,3 +103,12 @@ def _load_cert_chain(file: Path) -> tuple[int, int]:
 def _read_cert_chain(path: Path) -> Generator[bytes]:
     for cert in TextExtractor(path.read_text()).repeat(ssl.PEM_HEADER, ssl.PEM_FOOTER):
         yield b64.decode_bytes(cert.encode("ascii", "strict"))
+
+
+@contextlib.contextmanager
+def temp_ca_file() -> Generator[Path]:
+    with tempfile.TemporaryDirectory() as temp_dir:
+        cadata = wassima.generate_ca_bundle(hybrid_store=True)
+        path = Path(temp_dir) / "cacert.pem"
+        path.write_text(cadata)
+        yield path
