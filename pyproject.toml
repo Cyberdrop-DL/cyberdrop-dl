@@ -1,6 +1,6 @@
 [project]
 name = "cyberdrop-dl"
-version = "10.19.0dev1"
+version = "10.19.0dev2"
 authors = [{name = "Jacob B", email = "admin@script-ware.net"}]
 classifiers = [
     "Development Status :: 5 - Production/Stable",
@@ -26,7 +26,7 @@ dependencies = [
     "certifi >=2026.11.20",
     "cffi == 2.1.1",
     "curl-cffi >=0.17.1,<0.18.0; implementation_name == 'cpython' ",
-    "cyclopts>=5.7.6,<6.0.0",
+    "cyclopts>=5.9.0,<6.0.0",
     "idna>=3.22",
     "imagesize >= 2.0.1",
     "m3u8 >=6.0.0",
@@ -42,7 +42,7 @@ dependencies = [
     "rich >=15.0.0",
     "rich-rst==2.2.0",
     "send2trash >=2.2.0",
-    "soupsieve >=4.1.5",
+    "soupsieve >=4.1.6",
     "typing-extensions>=4.16.0",
     "wassima>=2.1.5",
     "wcwidth>=0.9.6",
@@ -58,15 +58,15 @@ requires-python = ">=3.12"
 
 [project.optional-dependencies]
 apprise = [
-    "apprise >=2.3.0,<3.0.0",
+    "apprise >=2.4.0,<3.0.0",
     "click ==8.5.1",
     "oauthlib>=4.0.1",
-    "urllib3>=2.8.0",  # Transient dep with CVE
+    "urllib3>=2.8.1",  # Transient dep with CVE
     'pywin32>=312; platform_system == "Windows"',
     'tzdata>=2026.6; platform_system == "Windows"'
 ]
 lxml = ["lxml>=6.2.1"]
-wreq = ["wreq>=0.13.0"]
+wreq = ["wreq>=0.13.1"]
 
 [project.scripts]
 cyberdrop = "cyberdrop_dl.__main__:main"
@@ -85,7 +85,7 @@ requires = ["hatchling>=1.33.0"]
 [dependency-groups]
 dev = [
     "aiosqlite",
-    "prek>=0.6.1",
+    "prek>=0.6.2",
     "pytest-asyncio>=1.4.1",
     "pytest>=9.1.1",
     "ruff>=0.17.8,<0.18.0"
