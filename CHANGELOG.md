@@ -24,15 +24,27 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## UNRELEASED
 
+### Added
+
+- New `completion generate` and `completion install` commands
+
 ### Changed
 
 - Use `hatchling` as build backend
 - Rename package to `cyberdrop-dl` (drop the `-patched` suffix)
 - Development will continue under the original `cyberdrop-dl` package
+- Disable downloads to mountpoints that could not be resolved at startup
 
 ### Deprecated
 
 - The `cyberdrop-dl-patched` package is deprecated and will stop receiving updates in the future. Please switch to `cyberdrop-dl`
+
+### Fixed
+
+- Downloads never starting if any mountpoint takes too long to resolve (ex: unavailable CIFS mounts)
+- Custom `--ca-certs` not being used for requests with impersonation
+- Extract video from astro component (pimpbunny)
+- Handle albums with nullable profile URLs (thirstpics)
 
 ## [10.18.0] - 2026-12-07
 
