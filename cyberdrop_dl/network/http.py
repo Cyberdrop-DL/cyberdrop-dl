@@ -16,7 +16,7 @@ from cyberdrop_dl import aio, context, cookies, ddos_guard, env
 from cyberdrop_dl.constants import CDL_USER_AGENT
 from cyberdrop_dl.cookies import SiteCookies, make_simple_cookie
 from cyberdrop_dl.exceptions import DDOSGuardError, DownloadError, ScrapeError
-from cyberdrop_dl.network import curl_cffi, flaresolverr, get_logger, tcp, wreq
+from cyberdrop_dl.network import curl_cffi, flaresolverr, get_logger, tls, wreq
 from cyberdrop_dl.network.request import Request, RequestParams
 from cyberdrop_dl.network.response import AbstractResponse, FlareSolverrResponse
 from cyberdrop_dl.signature import dataclass_repr
@@ -116,8 +116,8 @@ class HTTPClient:
     @property
     def ssl_context(self) -> SSLContext | bool:
         if self._ssl_context is None:
-            self._ssl_context = self.config.network.tls.verify and tcp.create_ssl_context(
-                tcp.resolve_tls_version(self.config.network.tls.min_version),
+            self._ssl_context = self.config.network.tls.verify and tls.create_context(
+                tls.resolve_version(self.config.network.tls.min_version),
                 self.config.network.tls.ca_certs,
             )
         return self._ssl_context
@@ -213,7 +213,7 @@ class HTTPClient:
     def _create_curl_session(self) -> AsyncSession[CurlResponse]:
         session = curl_cffi.create_session(
             self.config,
-            cacert=self.stack.enter_context(tcp.temp_ca_file()),
+            cacert=self.stack.enter_context(tls.temp_ca_file()),
         )
         session.cookies = {cookie.key: cookie.value for cookie in self.cookies}
         for (domain, path), cookie in self.cookies.cookies.items():
@@ -237,7 +237,7 @@ class HTTPClient:
                 sock_read=self.config.network.read_timeout,
             ),
             proxy=self.config.network.proxy,
-            connector=tcp.create_connector(self.ssl_context),
+            connector=tls.create_connector(self.ssl_context),
             requote_redirect_url=False,
         )
 

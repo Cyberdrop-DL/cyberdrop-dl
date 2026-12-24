@@ -3,6 +3,8 @@ from __future__ import annotations
 from http.cookies import SimpleCookie
 from typing import TYPE_CHECKING, Any, Literal
 
+from cyberdrop_dl.network import tls
+
 if TYPE_CHECKING:
     from collections.abc import Generator
 
@@ -66,7 +68,6 @@ def cast_impersonate(target: str | Literal[True]) -> Emulation | Profile:
 def create_client(config: Config) -> WreqClient:
     import datetime as dt
 
-    import wassima
     from wreq import redirect
     from wreq.dns import DnsOptions
     from wreq.proxy import Proxy
@@ -92,7 +93,7 @@ def create_client(config: Config) -> WreqClient:
         raise_for_status=False,
         dns_options=DnsOptions(system_dns=True),
         tls_min_version=cast_tls(net.tls.min_version),
-        tls_verify=net.tls.verify and CertStore.from_der_certs(wassima.root_der_certificates(hybrid_store=True)),
+        tls_verify=net.tls.verify and CertStore.from_der_certs(tls.root_der_certificates()),
         connect_timeout=dt.timedelta(seconds=net.connection_timeout),
         cookie_store=True,
         redirect=redirect.Policy.limited(8),
