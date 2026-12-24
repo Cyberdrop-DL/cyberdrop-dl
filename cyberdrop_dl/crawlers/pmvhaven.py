@@ -200,7 +200,7 @@ class PMVAPI(API):
         data, pages = await aio.peek_next(self.pager(api_url))
         playlist = _deserialize(Playlist, data)
 
-        async def video_pages():
+        async def video_pages() -> AsyncGenerator[map[Video]]:
             async for data in pages:
                 yield _parse_videos(data["videoDetails"])
 

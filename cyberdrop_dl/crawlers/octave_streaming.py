@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import dataclasses
-from typing import TYPE_CHECKING, ClassVar
+from typing import TYPE_CHECKING, ClassVar, override
 
 from cyberdrop_dl.cache import disk_cached_method
 from cyberdrop_dl.crawlers.crawler import API, Crawler, DownloadConfig, SupportedPaths
@@ -9,14 +9,14 @@ from cyberdrop_dl.models import type_adapter
 from cyberdrop_dl.models.validators import strings
 from cyberdrop_dl.url_objects import AbsoluteHttpURL, ScrapeItem
 from cyberdrop_dl.utils import dates
-from cyberdrop_dl.utils.dataclass import DictDataclass
+from cyberdrop_dl.utils.dataclass import DictDataclass, struct
 from cyberdrop_dl.utils.errors import error_handling_wrapper
 
 if TYPE_CHECKING:
     from collections.abc import Generator
 
 
-@dataclasses.dataclass(slots=True, frozen=True)
+@struct(kw_only=False)
 class TrackSettings:
     quality: str
     ext: str
@@ -45,6 +45,7 @@ class OctaveMusicCrawler(Crawler):
 
         self._audio: TrackSettings = TrackSettings(quality, ext)
 
+    @override
     async def fetch(self, scrape_item: ScrapeItem) -> None:
         match scrape_item.url.parts[1:]:
             case ["artist", artist_id]:

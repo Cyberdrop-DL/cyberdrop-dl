@@ -67,7 +67,8 @@ class XeroticaCrawler(Crawler):
         scrape_item.setup_as_album(self.create_title(f"{name} [model]"))
 
         async for soup in pages:
-            for new_item in self.iter_children(scrape_item, soup, Selector.VIDEOS):
+            urls = await self.extr_urls(soup, Selector.VIDEOS)
+            for new_item in scrape_item.create_children(urls):
                 self.create_task(self.run(new_item, check_referer=True))
 
     @error_handling_wrapper
@@ -76,5 +77,6 @@ class XeroticaCrawler(Crawler):
         scrape_item.setup_as_album(self.create_title(f"{query} [search]"))
 
         async for soup in pages:
-            for new_item in self.iter_children(scrape_item, soup, Selector.VIDEOS):
+            urls = await self.extr_urls(soup, Selector.VIDEOS)
+            for new_item in scrape_item.create_children(urls):
                 self.create_task(self.run(new_item, check_referer=True))

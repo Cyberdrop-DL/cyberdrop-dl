@@ -79,10 +79,7 @@ def may_block[**P, T](name: str | None = None) -> Callable[[Callable[P, T]], Cal
 
 
 def _get_coro_frame(coro: Coroutine[Any, Any, object]) -> FrameType | None:
-    try:
-        return coro.cr_frame  # pyright: ignore[reportUnknownMemberType, reportUnknownVariableType, reportAttributeAccessIssue]
-    except AttributeError:
-        return None
+    return getattr(coro, "cr_frame", None)
 
 
 def get_coro_name(coro: Coroutine[Any, Any, object]) -> str | None:
@@ -256,7 +253,7 @@ async def peek_next[T](async_iterable: AsyncIterable[T], /) -> tuple[T, AsyncGen
     async_iterator = aiter(async_iterable)
     first = await async_next(async_iterator)
 
-    async def replay_gen():
+    async def replay_gen() -> AsyncGenerator[T]:
         yield first
         async for item in async_iterator:
             yield item
@@ -672,7 +669,7 @@ class maybe_aclosing[T](contextlib.AbstractAsyncContextManager[Any, None]):  # n
     async def __aenter__(self) -> AsyncIterable[T]:
         return self.thing
 
-    async def __aexit__(self, *exc_info) -> None:
+    async def __aexit__(self, *_: object) -> None:
         if callable(aclose := getattr(self.thing, "aclose", None)):
             await aclose()  # pyright: ignore[reportGeneralTypeIssues]
 
@@ -688,7 +685,7 @@ class closing[T: _HasAsyncClose](contextlib.AbstractAsyncContextManager[T, None]
     async def __aenter__(self) -> T:
         return self.thing
 
-    async def __aexit__(self, *_) -> None:
+    async def __aexit__(self, *_: object) -> None:
         await self.thing.close()
 
 

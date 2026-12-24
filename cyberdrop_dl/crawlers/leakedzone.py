@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import binascii
 from http import HTTPStatus
 from typing import TYPE_CHECKING, ClassVar, Literal, final
 
@@ -9,7 +8,7 @@ from cyberdrop_dl.crawlers.crawler import Crawler, SupportedPaths
 from cyberdrop_dl.exceptions import ScrapeError
 from cyberdrop_dl.network.http import HTTPConfig
 from cyberdrop_dl.url_objects import AbsoluteHttpURL
-from cyberdrop_dl.utils import css, extr_text
+from cyberdrop_dl.utils import b64, css, extr_text
 from cyberdrop_dl.utils.dataclass import struct
 from cyberdrop_dl.utils.errors import error_handling_wrapper
 
@@ -146,7 +145,8 @@ class LeakedZoneCrawler(Crawler):
 
         sleep = aio.periodic_sleep(10)
         async for soup in pages:
-            for new_item in self.iter_children(scrape_item, soup, Selector.PROFILE_MEDIA):
+            urls = await self.extr_urls(soup, Selector.PROFILE_MEDIA)
+            for new_item in scrape_item.create_children(urls):
                 self.create_task(self.run(new_item))
                 scrape_item.add_children()
                 await sleep()
@@ -214,4 +214,4 @@ class LeakedZoneCrawler(Crawler):
 
 def _decode_video_url(url: str) -> str:
     # cut first and last 16 characters, reverse, base64 decode
-    return binascii.a2b_base64(url[-17:15:-1]).decode()
+    return b64.decode(url[-17:15:-1]).decode()

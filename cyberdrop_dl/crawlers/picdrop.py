@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import asyncio
-import dataclasses
 import json
 from typing import TYPE_CHECKING, Any, ClassVar, Self, override
 
@@ -10,7 +9,7 @@ from cyberdrop_dl.crawlers.crawler import API, Crawler, SupportedPaths
 from cyberdrop_dl.network.http import HTTPConfig
 from cyberdrop_dl.url_objects import AbsoluteHttpURL
 from cyberdrop_dl.utils import extr_text
-from cyberdrop_dl.utils.dataclass import deserialize
+from cyberdrop_dl.utils.dataclass import deserialize, struct
 from cyberdrop_dl.utils.errors import error_handling_wrapper
 from cyberdrop_dl.utils.urls import remove_query_params
 
@@ -82,7 +81,7 @@ class PicDropCrawler(Crawler):
         )
 
 
-@dataclasses.dataclass(slots=True, frozen=True)
+@struct
 class File:
     key: str
     name: str
@@ -103,7 +102,7 @@ class File:
         return deserialize(cls, file, thumb=thumb)
 
 
-@dataclasses.dataclass(slots=True, frozen=True)
+@struct
 class Gallery:
     key: str
     name: str

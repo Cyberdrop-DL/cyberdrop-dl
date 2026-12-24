@@ -1,12 +1,12 @@
 from __future__ import annotations
 
-import base64
 import dataclasses
 from typing import TYPE_CHECKING, Any, ClassVar, Final
 
 from cyberdrop_dl.crawlers.crawler import Crawler, SupportedDomains, SupportedPaths
 from cyberdrop_dl.exceptions import ScrapeError
 from cyberdrop_dl.url_objects import AbsoluteHttpURL
+from cyberdrop_dl.utils import b64
 from cyberdrop_dl.utils.errors import error_handling_wrapper
 
 if TYPE_CHECKING:
@@ -123,7 +123,7 @@ def _select_best_src(formats: list[dict[str, str]]) -> str:
 
 
 def _decode_url(url: str) -> str:
-    return base64.b64decode(
+    return b64.decode(
         url.translate(
             str.maketrans(
                 {

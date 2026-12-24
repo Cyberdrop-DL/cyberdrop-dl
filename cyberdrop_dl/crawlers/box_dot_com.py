@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import contextlib
-import dataclasses
 import itertools
 from collections import deque
 from pathlib import PurePosixPath
@@ -12,7 +11,7 @@ from cyberdrop_dl.crawlers.crawler import API, Crawler, SupportedDomains, Suppor
 from cyberdrop_dl.exceptions import ScrapeError
 from cyberdrop_dl.network.http import HTTPConfig
 from cyberdrop_dl.url_objects import AbsoluteHttpURL
-from cyberdrop_dl.utils.dataclass import deserialize
+from cyberdrop_dl.utils.dataclass import deserialize, struct
 from cyberdrop_dl.utils.errors import error_handling_wrapper
 
 if TYPE_CHECKING:
@@ -147,7 +146,7 @@ class BoxDotComCrawler(Crawler):
 @HTTPConfig(headers={"X-Box-Client-Name": "enduserapp", "Referer": "https://app.box.com"})
 class BoxDotComAPI(API):
     @signature.copy(API.request_json)
-    async def request_json(self, *args, **kwargs) -> dict[str, Any]:
+    async def request_json(self, *args: Any, **kwargs: Any) -> dict[str, Any]:
         async with self.request(*args, **kwargs) as resp:
             context.ORIGIN.set(resp.url.origin())
             content = await resp.text()
@@ -197,14 +196,14 @@ class Node(TypedDict):
     can_download: bool
 
 
-@dataclasses.dataclass(slots=True, frozen=True)
+@struct
 class ShareItem:
     item_id: int
     name: str
     type: Literal["file", "folder"]
 
 
-@dataclasses.dataclass(slots=True, frozen=True)
+@struct
 class File:
     id: int
     name: str
@@ -222,7 +221,7 @@ class File:
         return f"/s/{self.share}/file/{self.id}"
 
 
-@dataclasses.dataclass(slots=True, frozen=True)
+@struct
 class Folder:
     id: int
     name: str

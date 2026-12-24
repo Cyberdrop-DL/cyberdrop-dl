@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import base64
 import contextlib
 import copy
 import dataclasses
@@ -16,6 +15,7 @@ from typing_extensions import TypedDict, TypeIs
 from cyberdrop_dl import signature
 from cyberdrop_dl.exceptions import MaxChildrenError
 from cyberdrop_dl.filepath import sanitize_folder
+from cyberdrop_dl.utils import b64
 
 if TYPE_CHECKING:
     from collections.abc import Awaitable, Callable, Generator, Iterable, Mapping, Sequence
@@ -102,7 +102,7 @@ if TYPE_CHECKING:
 else:
     AbsoluteHttpURL = yarl.URL
 
-    def _FakePath():  # noqa: N802
+    def _FakePath() -> None:  # noqa: N802
         return None
 
 
@@ -250,7 +250,7 @@ class MediaItem:
             assert type(self.uploaded_at) is int, f"Invalid {self.uploaded_at =!r} from {self.referer}"
             self.uploaded_at_date = dt.datetime.fromtimestamp(self.uploaded_at, tz=dt.UTC)
 
-        self.base64_id = base64.urlsafe_b64encode("".join(self.id).encode()).decode().rstrip("=")
+        self.base64_id = b64.urlsafe_encode("".join(self.id).encode()).decode().rstrip("=")
 
     def __hash__(self) -> int:
         return hash(self.id)

@@ -4,6 +4,9 @@ import dataclasses
 import sys
 from typing import TYPE_CHECKING, Any, ClassVar, Final, Literal, Protocol, Self, dataclass_transform, overload
 
+from pydantic.dataclasses import dataclass as p_dataclass
+from pydantic.fields import Field
+
 from cyberdrop_dl.constants import MISSING
 from cyberdrop_dl.utils import fast_cache
 
@@ -93,6 +96,7 @@ def struct[T](
     kw_only: bool = True,
     frozen: bool = True,
     extras: Literal["forbid", "ignore"] = "forbid",
+    validate: bool | Literal["pydantic"] = False,
 ) -> Callable[[type[T]], type[T]]: ...
 
 
@@ -104,25 +108,29 @@ def struct[T](
     kw_only: bool = True,
     frozen: bool = True,
     extras: Literal["forbid", "ignore"] = "forbid",
+    validate: bool | Literal["pydantic"] = False,
 ) -> type[T]: ...
 
 
-@dataclass_transform(frozen_default=True, kw_only_default=True, field_specifiers=(dataclasses.field,))
-def struct[T](
+@dataclass_transform(frozen_default=True, kw_only_default=True, field_specifiers=(dataclasses.field, Field))
+def struct[T](  # noqa: PLR0913
     cls: type[T] | None = None,
     *,
     order: bool = False,
     kw_only: bool = True,
     frozen: bool = True,
     extras: Literal["forbid", "ignore"] = "forbid",
+    validate: bool | Literal["pydantic"] = False,
 ) -> Callable[[type[T]], type[T]] | type[T]:
 
     def wrap(cls: type[T]) -> type[T]:
-        dt_cls = dataclasses.dataclass(frozen=frozen, kw_only=kw_only, order=order, slots=True)(cls)
+        make_dc = p_dataclass if validate else dataclasses.dataclass
+
+        dt_cls = make_dc(frozen=frozen, kw_only=kw_only, order=order, slots=True)(cls)
         if extras == "ignore":
             return filter_unknown_kwargs(dt_cls)  # pyright: ignore[reportUnknownVariableType, reportArgumentType]
 
-        return dt_cls
+        return dt_cls  # pyright: ignore[reportReturnType]
 
     if cls is None:
         return wrap

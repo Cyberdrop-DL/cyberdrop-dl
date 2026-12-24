@@ -5,7 +5,7 @@ from typing import TYPE_CHECKING, overload
 import yarl
 from typing_extensions import TypeIs, deprecated
 
-from cyberdrop_dl.utils import Deduper, is_blob_or_svg
+from cyberdrop_dl.utils import Deduper, b64, is_blob_or_svg
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Mapping
@@ -239,6 +239,11 @@ def suffix_from_url(url: yarl.URL) -> str:
 
     stem, _, suffix = _second_to_last_part(url).rpartition(".")
     return f".{suffix}" if stem and suffix else ""
+
+
+def basic_auth(username: str, password: str) -> str:
+    token = b64.encode(f"{username}:{password}".encode()).decode("ascii")
+    return f"Basic {token}"
 
 
 class URLDeduper(Deduper[str]):

@@ -1,11 +1,10 @@
 from __future__ import annotations
 
-import base64
 from typing import TYPE_CHECKING, ClassVar
 
 from cyberdrop_dl.crawlers.crawler import Crawler, DownloadConfig, SupportedPaths
 from cyberdrop_dl.url_objects import AbsoluteHttpURL
-from cyberdrop_dl.utils import extr_text
+from cyberdrop_dl.utils import b64, extr_text
 from cyberdrop_dl.utils.errors import error_handling_wrapper
 
 if TYPE_CHECKING:
@@ -31,7 +30,7 @@ class XPorniumCrawler(Crawler):
             return
 
         text = await self.request_text(scrape_item.url)
-        src, thumb = base64.b64decode(extr_text(text, "XPSYS('", "');")).decode(), extr_text(text, 'poster="', '" ')
+        src, thumb = b64.decode(extr_text(text, "XPSYS('", "');")).decode(), extr_text(text, 'poster="', '" ')
 
         await self.handle_file(
             scrape_item.url,

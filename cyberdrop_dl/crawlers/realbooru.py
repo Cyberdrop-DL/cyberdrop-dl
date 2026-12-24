@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, ClassVar, final
+from typing import TYPE_CHECKING, ClassVar, final, override
 
 from cyberdrop_dl.crawlers.crawler import Crawler, SupportedPaths
 from cyberdrop_dl.network.http import HTTPConfig
@@ -32,6 +32,7 @@ class RealBooruCrawler(Crawler):
     def __post_init__(self) -> None:
         self.update_cookies({"resize-original": "1"})
 
+    @override
     async def fetch(self, scrape_item: ScrapeItem) -> None:
         match scrape_item.url.parts[1:]:
             case ["index.php"]:
@@ -49,11 +50,12 @@ class RealBooruCrawler(Crawler):
     async def tags(self, scrape_item: ScrapeItem, tags: str) -> None:
         scrape_item.setup_as_album(self.create_title(tags.strip()))
         async for soup in self.web_pager(scrape_item.url, relative_to=scrape_item.url):
-            for new_item in self.iter_children(scrape_item, soup, Selector.CONTENT):
+            urls = await self.extr_urls(soup, Selector.CONTENT)
+            for new_item in scrape_item.create_children(urls):
                 self.create_task(self.run(new_item))
 
     @error_handling_wrapper
     async def file(self, scrape_item: ScrapeItem) -> None:
         soup = await self.request_soup(scrape_item.url)
-        src = css.select(soup, Selector.MEDIA, "src")
+        src = await css.aselect(soup, Selector.MEDIA, "src")
         await self.direct_file(scrape_item, self.parse_url(src))

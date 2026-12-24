@@ -22,6 +22,52 @@ All notable changes to this project will be documented here. For more details, v
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## UNRELEASED
+
+### Added
+
+- New `completion generate` and `completion install` commands
+
+### Changed
+
+- Use `hatchling` as build backend
+- Rename package to `cyberdrop-dl` (drop the `-patched` suffix)
+- Development will continue under the original `cyberdrop-dl` package
+- Disable downloads to mountpoints that could not be resolved at startup
+
+### Deprecated
+
+- The `cyberdrop-dl-patched` package is deprecated and will stop receiving updates in the future. Please switch to `cyberdrop-dl`
+
+### Fixed
+
+- Downloads never starting if any mountpoint takes too long to resolve (ex: unavailable CIFS mounts)
+- Custom `--ca-certs` not being used for requests with impersonation
+- Extract video from astro component (pimpbunny)
+- Handle albums with nullable profile URLs (thirstpics)
+
+## [10.18.0] - 2026-12-07
+
+### Added
+
+- Support creator's DMs (onlyhaven)
+- Thirstpics support
+
+### Changed
+
+- Always download `.ts` files
+- Check that `.ts` files are actual video files after download
+
+### Fixed
+
+- `KeyError` on the last page of a profile (VKVideo)
+- Invalidate hashes if the size of the file on disk does not match size on database
+- Do not download videos from profile's friends (KVS sites)
+- Some URLs being skipped as duplicates if they come from the same listing (PixelDrain/Nova)
+- All videos being skipped when downloading a profile (ashemaletube)
+- `403 - Forbidden` on videos (missav)
+- Handle new obfuscated video URLs (xHamster)
+
 ## [10.17.3] - 2026-11-28
 
 ### Fixed

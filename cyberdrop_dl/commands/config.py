@@ -58,7 +58,7 @@ def fill(*, cli: CLIarguments | None = None) -> None:
         logger.info("Added '%s' to config", key)
 
 
-def _compare_dict_keys(dict1: dict[str, Any], dict2: dict[str, Any], prefix: str = ""):
+def _compare_dict_keys(dict1: dict[str, Any], dict2: dict[str, Any], prefix: str = "") -> tuple[list[str], list[str]]:
     missing_in_dict2: list[str] = []
     missing_in_dict1: list[str] = []
 

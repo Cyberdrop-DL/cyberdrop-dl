@@ -1,7 +1,5 @@
 from __future__ import annotations
 
-import base64
-import dataclasses
 import hashlib
 import json
 from collections import deque
@@ -17,12 +15,14 @@ from cyberdrop_dl.downloader.http import Downloader
 from cyberdrop_dl.exceptions import ScrapeError
 from cyberdrop_dl.mediaprops import Codecs
 from cyberdrop_dl.url_objects import AbsoluteHttpURL, MediaItem
-from cyberdrop_dl.utils import css
-from cyberdrop_dl.utils.dataclass import deserialize
+from cyberdrop_dl.utils import b64, css
+from cyberdrop_dl.utils.dataclass import deserialize, struct
 from cyberdrop_dl.utils.errors import error_handling_wrapper
 from cyberdrop_dl.utils.m3u8 import M3U8, Rendition
 
 if TYPE_CHECKING:
+    from collections.abc import Generator
+
     from cyberdrop_dl.constants import HttpMethod
     from cyberdrop_dl.network.request import RequestParams
     from cyberdrop_dl.url_objects import ScrapeItem
@@ -177,14 +177,14 @@ class UpFileCrawler(Crawler):
         return await super().sniff_ext(url, method, **kwargs)
 
 
-@dataclasses.dataclass(slots=True, frozen=True)
+@struct
 class Node:
     id: str
     name: str
     parse = classmethod(deserialize)
 
 
-@dataclasses.dataclass(slots=True, frozen=True)
+@struct
 class File(Node):
     path: str
     type: Literal["file"]
@@ -193,14 +193,14 @@ class File(Node):
     kind: str
 
 
-@dataclasses.dataclass(slots=True, frozen=True)
+@struct
 class Folder(Node):
     breadcrumb: tuple[Node, ...]
     items: list[dict[str, Any]]
     type: Literal["folder"] = "folder"
 
 
-@dataclasses.dataclass(slots=True, frozen=True)
+@struct
 class VideoMeta:
     segments: list[int]
     codecs: Codecs
@@ -220,7 +220,7 @@ class UpFileAPI(API):
         html = await self.request_text(self.PRIMARY_URL / "public" / path)
         _PT.set(await _extract_boot_token(html))
         init = await self.request_json(self.ENTRYPOINT / path / "init", "POST", json={}, headers=self.headers)
-        _KEY.set(base64.b64decode(init["key"]))
+        _KEY.set(b64.decode(init["key"]))
 
     async def list(self, path: str, subfolder: str | None = None) -> Folder:
         url = self.ENTRYPOINT / path / "list"
@@ -249,7 +249,7 @@ def _extract_boot_token(html: str) -> str:
 def _create_m3u8(url: AbsoluteHttpURL, segments: int, duration: int) -> M3U8:
     target_duration = int(duration) + (1 if duration % 1 > 0 else 0)
 
-    def lines():
+    def lines() -> Generator[str]:
         yield "#EXTM3U"
         yield f"#EXT-X-TARGETDURATION:{target_duration}"
         yield "#EXT-X-VERSION:3"

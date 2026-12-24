@@ -2,10 +2,12 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, ClassVar, final, override
 
+from cyberdrop_dl import aio
 from cyberdrop_dl.crawlers.crawler import Crawler, SupportedPaths, auto_task_id
 from cyberdrop_dl.exceptions import ScrapeError
 from cyberdrop_dl.url_objects import AbsoluteHttpURL
 from cyberdrop_dl.utils import css, open_graph
+from cyberdrop_dl.utils.dataclass import struct
 from cyberdrop_dl.utils.errors import error_handling_wrapper
 
 if TYPE_CHECKING:
@@ -20,15 +22,13 @@ if TYPE_CHECKING:
 class Selector:
     ALBUM = 'a[href^="/album/"]'
     ALBUM_NAME = ".panel-heading > .pull-left"
+    ALBUM_PHOTO = "img[id^='album_photo_']"
 
     IMAGE = "img.img-responsive-mw"
-    THUMBNAIL = "img[id^='album_photo_']"
-
     VIDEO = "a[href^='/video/']"
-    VIDEO_SRC = "source[title='HD'], source[title='SD']"
 
 
-class TokioMotionCrawler(Crawler):
+class TokyoMotionCrawler(Crawler):
     SUPPORTED_PATHS: ClassVar[SupportedPaths] = {
         "Albums": (
             "/user/<user>/albums/",
@@ -83,12 +83,17 @@ class TokioMotionCrawler(Crawler):
         if await self.check_complete_from_referer(scrape_item.url):
             return
 
-        soup = await self.request_soup(scrape_item.url)
-        _check_private(soup)
-        src = self.parse_url(css.select(soup, Selector.VIDEO_SRC, "src"))
-        title = open_graph.title(soup)
-        filename = self.create_custom_filename(title, ext := ".mp4", file_id=video_id)
-        await self.handle_file(src, scrape_item, video_id + ext, ext, custom_filename=filename)
+        html = await self.request_html(scrape_item.url)
+        video = await _extr_video(html, video_id)
+        await self.handle_file(
+            video.hd or video.sd,
+            scrape_item,
+            video_id,
+            ext := ".mp4",
+            custom_filename=self.create_custom_filename(video.title, ext, file_id=video_id),
+            metadata=video,
+            thumbnail=video.thumb,
+        )
 
     @error_handling_wrapper
     async def photo(self, scrape_item: ScrapeItem) -> None:
@@ -102,23 +107,19 @@ class TokioMotionCrawler(Crawler):
 
     @error_handling_wrapper
     async def album(self, scrape_item: ScrapeItem, album_id: str) -> None:
-        soup = await self.request_soup(scrape_item.url)
-        _check_private(soup)
+        soup, pages = await aio.peek_next(self._web_pager(scrape_item.url))
         title = css.select_text(soup, Selector.ALBUM_NAME)
         scrape_item.setup_as_album(self.create_title(title, album_id), album_id=album_id)
 
-        while True:
-            self._iter_album_images(scrape_item, soup)
-            try:
-                next_page = css.select(soup, self.NEXT_PAGE_SELECTOR, "href")
-            except css.SelectorError:
-                break
-            soup = await self.request_soup(self.parse_url(next_page))
+        async for soup in pages:
+            await self._iter_album_images(scrape_item, soup)
 
-    def _iter_album_images(self, scrape_item: ScrapeItem, soup: BeautifulSoup) -> None:
-        for link in css.iselect(soup, Selector.THUMBNAIL, "src"):
-            src = self.parse_url(link.replace("/tmb/", "/"))
-            self.create_eager_task(self.direct_file(scrape_item, src))
+    async def _iter_album_images(self, scrape_item: ScrapeItem, soup: BeautifulSoup) -> None:
+        sleep = aio.periodic_sleep(10)
+        async with aio.non_cancelling_taskgroup() as tg:
+            for img in await _extr_album_images(soup):
+                tg.create_task(self.direct_file(scrape_item, img))
+                await sleep()
 
     @error_handling_wrapper
     async def profile(self, scrape_item: ScrapeItem) -> None:
@@ -136,12 +137,12 @@ class TokioMotionCrawler(Crawler):
                 scrape_item.setup_as_album("favorite")
                 scrape_item.append_folders("photos")
                 async for soup in self._web_pager(scrape_item.url):
-                    self._iter_album_images(scrape_item, soup)
+                    await self._iter_album_images(scrape_item, soup)
 
             case ["photos"]:
                 scrape_item.setup_as_album("photos")
                 async for soup in self._web_pager(scrape_item.url):
-                    self._iter_album_images(scrape_item, soup)
+                    await self._iter_album_images(scrape_item, soup)
 
             case ["albums"]:
                 scrape_item.setup_as_album("albums")
@@ -167,7 +168,8 @@ class TokioMotionCrawler(Crawler):
     @error_handling_wrapper
     async def crawl_children(self, scrape_item: ScrapeItem, selector: str) -> None:
         async for soup in self._web_pager(scrape_item.url):
-            for new_item in self.iter_children(scrape_item, soup, selector):
+            urls = await self.extr_urls(soup, selector)
+            for new_item in scrape_item.create_children(urls):
                 self.create_task(self.run(new_item))
 
     async def _web_pager(self, url: AbsoluteHttpURL) -> AsyncIterator[BeautifulSoup]:
@@ -182,3 +184,41 @@ class TokioMotionCrawler(Crawler):
 def _check_private(soup: BeautifulSoup) -> None:
     if "This is a private" in soup.get_text():
         raise ScrapeError(401, "Private - Requires being friends with the owner")
+
+
+@struct
+class Video:
+    id: str
+    title: str
+    thumb: AbsoluteHttpURL
+    previews: tuple[AbsoluteHttpURL, ...]
+    hd: AbsoluteHttpURL | None
+    sd: AbsoluteHttpURL
+
+
+@aio.to_thread
+def _extr_video(html: str, video_id: str) -> Video:
+    if "This is a private" in html:
+        raise ScrapeError(401, "Private - Requires being friends with the owner")
+
+    soup = css.soup(html)
+    hd = css.select_or_none(soup, "source[title='HD']", "src")
+    sd = css.select(soup, "source[title='SD']", "src")
+    thumb = TokyoMotionCrawler.parse_url(open_graph.image(soup))
+
+    return Video(
+        id=video_id,
+        title=open_graph.title(soup),
+        thumb=thumb,
+        previews=tuple(thumb.with_name(f"{i}.jpg") for i in range(1, 21)),
+        hd=TokyoMotionCrawler.parse_url(hd) if hd else None,
+        sd=TokyoMotionCrawler.parse_url(sd),
+    )
+
+
+@aio.to_thread
+def _extr_album_images(soup: BeautifulSoup) -> list[AbsoluteHttpURL]:
+    return [
+        TokyoMotionCrawler.parse_url(link.replace("/tmb/", "/"))
+        for link in css.iselect(soup, Selector.ALBUM_PHOTO, "src")
+    ]

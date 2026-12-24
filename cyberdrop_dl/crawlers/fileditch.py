@@ -1,7 +1,5 @@
 from __future__ import annotations
 
-import base64
-import dataclasses
 from typing import TYPE_CHECKING, ClassVar, override
 
 from cyberdrop_dl import aio, env
@@ -11,7 +9,8 @@ from cyberdrop_dl.crawlers.crawler import Crawler, SupportedDomains, SupportedPa
 from cyberdrop_dl.exceptions import DDOSGuardError, DownloadError, ScrapeError
 from cyberdrop_dl.network.http import HTTPConfig
 from cyberdrop_dl.url_objects import AbsoluteHttpURL
-from cyberdrop_dl.utils import b64_pad, css, extr_text
+from cyberdrop_dl.utils import b64, css, extr_text
+from cyberdrop_dl.utils.dataclass import struct
 from cyberdrop_dl.utils.errors import error_handling_wrapper
 
 if TYPE_CHECKING:
@@ -134,7 +133,7 @@ class FileditchCrawler(Crawler):
         )
 
 
-@dataclasses.dataclass(slots=True, frozen=True)
+@struct
 class File:
     name: str
     path: str
@@ -174,11 +173,12 @@ class FileditchAlbumsCrawler(Crawler, wiki_site="FileditchAlbums"):
     @error_handling_wrapper
     async def album(self, scrape_item: ScrapeItem, album_id: str) -> None:
         soup, pages = await aio.peek_next(self.web_pager(scrape_item.url))
-        name = self.create_title(css.select_text(soup, "h1.title"))
+        name = self.create_title(await css.aselect_text(soup, "h1.title"))
         scrape_item.setup_as_album(name, album_id=album_id)
         sleep = aio.periodic_sleep(10)
         async for soup in pages:
-            for new_item in self.iter_children(scrape_item, soup, ".grid article.card > a.thumb[href]"):
+            urls = await self.extr_urls(soup, ".grid article.card > a.thumb[href]")
+            for new_item in scrape_item.create_children(urls):
                 self.handle_embed(new_item)
                 scrape_item.add_children()
                 await sleep()
@@ -199,7 +199,7 @@ def _file_path(url: AbsoluteHttpURL) -> str:
     if not url.query and len(url.parts) == 2:
         # https://<node>/<token>, token = urlsafe_b64("<expires>:<sig>:<n>/<path>") without padding
         try:
-            token = base64.urlsafe_b64decode(b64_pad(url.name)).decode()
+            token = b64.urlsafe_decode(url.name).decode()
             expires, sig, path = token.split(":", 2)
         except ValueError:
             pass

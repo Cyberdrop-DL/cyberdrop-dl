@@ -50,7 +50,7 @@ jobs:
 
       - name: Install dependencies
         run: |
-          uv sync --locked --no-build --all-extras
+          uv sync --locked --no-build-package pydantic_core --no-build-package PyYAML --all-extras
 
       - run: uvx basedpyright cyberdrop_dl --level error
         timeout-minutes: 5
@@ -64,10 +64,12 @@ jobs:
 
     strategy:
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
+        os: [ubuntu-latest, windows-latest]
         python-version: [3.12, 3.14, 3.15]
         include:
           - os: windows-11-arm
+            python-version: 3.14
+          - os: macos-latest
             python-version: 3.14
       fail-fast: true
 
@@ -78,11 +80,6 @@ jobs:
           persist-credentials: false
           submodules: true
 
-      - name: Replace symlinks
-        if: startsWith(matrix.os, 'windows')
-        shell: bash
-        run: rm cyberdrop_dl/aiosqlite; cp -a vendor/aiosqlite/aiosqlite cyberdrop_dl/aiosqlite;
-
       - name: Install uv
         uses: astral-sh/setup-uv@v10.3.2
         with:
@@ -91,7 +88,7 @@ jobs:
 
       - name: Install dependencies
         run: |
-          uv sync --locked --no-build --all-extras
+          uv sync --locked --no-build-package pydantic_core --no-build-package PyYAML --all-extras
 
       - name: Run pytest
         timeout-minutes: 10

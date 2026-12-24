@@ -1,12 +1,11 @@
 from __future__ import annotations
 
-import base64
 import json
 from typing import TYPE_CHECKING, ClassVar
 
 from cyberdrop_dl.crawlers.crawler import API, Crawler, DownloadConfig, SupportedDomains, SupportedPaths
 from cyberdrop_dl.url_objects import AbsoluteHttpURL
-from cyberdrop_dl.utils import b64_pad, css, extr_text, open_graph
+from cyberdrop_dl.utils import b64, css, extr_text, open_graph
 from cyberdrop_dl.utils.dataclass import struct
 from cyberdrop_dl.utils.errors import error_handling_wrapper
 
@@ -76,7 +75,7 @@ class VidSonicAPI(API):
         except css.SelectorError:
             src = extr_text(html, "const _0x1 = '", "'")
         else:
-            src = json.loads(base64.b64decode(b64_pad(config)))["source"]
+            src = json.loads(b64.decode(config))["source"]
 
         src = bytes.fromhex(src.replace("|", "")).decode()[::-1]
 

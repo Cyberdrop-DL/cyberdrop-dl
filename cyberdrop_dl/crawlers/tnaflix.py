@@ -87,8 +87,9 @@ class TNAFlixCrawler(Crawler):
         scrape_item.setup_as_album(title)
 
         async for soup in pages:
-            for new_scrape_item in self.iter_children(scrape_item, soup, Selector.VIDEOS_THUMBS):
-                self.create_task(self.run(new_scrape_item, check_referer=True))
+            urls = await self.extr_urls(soup, Selector.VIDEOS_THUMBS)
+            for new_item in scrape_item.create_children(urls):
+                self.create_task(self.run(new_item, check_referer=True))
 
 
 def _parse_formats(soup: BeautifulSoup) -> Generator[Format]:

@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import dataclasses
 import json
 from typing import TYPE_CHECKING, Any, ClassVar
 
@@ -8,6 +7,7 @@ from cyberdrop_dl.crawlers.crawler import API, Crawler, SupportedPaths
 from cyberdrop_dl.exceptions import ScrapeError
 from cyberdrop_dl.url_objects import AbsoluteHttpURL
 from cyberdrop_dl.utils import extr_text
+from cyberdrop_dl.utils.dataclass import struct
 from cyberdrop_dl.utils.errors import error_handling_wrapper
 
 if TYPE_CHECKING:
@@ -53,14 +53,14 @@ class AdobeLightroomCrawler(Crawler):
             await self.handle_file(src, scrape_item, image.id, ext, custom_filename=filename)
 
 
-@dataclasses.dataclass(slots=True)
+@struct
 class Album:
     id: str
     name: str
     assets_url: AbsoluteHttpURL
 
 
-@dataclasses.dataclass(slots=True)
+@struct
 class Image:
     id: str
     created: str
@@ -84,7 +84,7 @@ class AdobeLightroomAPI(API):
             name = album["payload"]["name"]
 
         assets_url = _override_origin(album["base"]) + album["links"]["/rels/space_album_images_videos"]["href"]
-        return Album(album["id"], name, self.parse_url(assets_url))
+        return Album(id=album["id"], name=name, assets_url=self.parse_url(assets_url))
 
     async def images(self, assets_url: AbsoluteHttpURL) -> AsyncGenerator[map[Image]]:
         next_page = assets_url

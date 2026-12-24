@@ -97,8 +97,9 @@ class ImageBamCrawler(Crawler):
         scrape_item.setup_as_album(title, album_id=gallery_id)
 
         while True:
-            for new_scrape_item in self.iter_children(scrape_item, soup, Selector.THUMBNAILS):
-                self.create_task(self._image_task(new_scrape_item))
+            urls = await self.extr_urls(soup, Selector.THUMBNAILS)
+            for new_item in scrape_item.create_children(urls):
+                self.create_task(self._image_task(new_item))
 
             try:
                 next_page = css.select(soup, Selector.NEXT_PAGE, "href")

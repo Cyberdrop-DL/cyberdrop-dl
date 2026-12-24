@@ -1,7 +1,6 @@
 # https://github.com/s9e/TextFormatter/tree/c3ac3530bb59b9589ba56aed87b7c03874598db8/src/Plugins/MediaEmbed/Configurator/sites
 from __future__ import annotations
 
-import dataclasses
 from collections.abc import Callable
 from typing import TYPE_CHECKING, ClassVar
 
@@ -9,6 +8,7 @@ import yarl
 
 from cyberdrop_dl.crawlers.crawler import Crawler, SupportedPaths
 from cyberdrop_dl.url_objects import AbsoluteHttpURL
+from cyberdrop_dl.utils.dataclass import struct
 from cyberdrop_dl.utils.errors import error_handling_wrapper
 
 if TYPE_CHECKING:
@@ -20,7 +20,7 @@ type Resolver = Callable[[Embed, str], AbsoluteHttpURL | str]
 SITES: dict[str, Embed] = {}
 
 
-@dataclasses.dataclass(slots=True, frozen=True)
+@struct
 class Embed:
     name: str
     base: str
@@ -33,7 +33,7 @@ class Embed:
         def add(fn: Resolver) -> None:
             for name, base in sites.items():
                 assert name not in SITES
-                SITES[name] = Embed(name, base, AbsoluteHttpURL(base), fn)
+                SITES[name] = Embed(name=name, base=base, url=AbsoluteHttpURL(base), resolve=fn)
 
         return add
 

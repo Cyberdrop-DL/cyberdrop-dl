@@ -14,7 +14,7 @@ from cyberdrop_dl.utils.errors import error_handling_wrapper
 from cyberdrop_dl.utils.urls import name_from_url, parse_http_url
 
 if TYPE_CHECKING:
-    from collections.abc import AsyncGenerator
+    from collections.abc import AsyncGenerator, Generator
 
     from cyberdrop_dl.constants import HttpMethod
     from cyberdrop_dl.network.request import RequestParams
@@ -69,7 +69,8 @@ class EromeCrawler(Crawler):
         scrape_item.setup_as_profile(title)
 
         async for soup in self.web_pager(scrape_item.url):
-            for new_item in self.iter_children(scrape_item, soup, Selector.ALBUM):
+            urls = await self.extr_urls(soup, Selector.ALBUM)
+            for new_item in scrape_item.create_children(urls):
                 self.create_task(self.run(new_item))
 
     @error_handling_wrapper
@@ -77,7 +78,8 @@ class EromeCrawler(Crawler):
         title = self.create_title(f"{query} [search]")
         scrape_item.setup_as_album(title)
         async for soup in self.web_pager(scrape_item.url):
-            for new_item in self.iter_children(scrape_item, soup, Selector.ALBUM):
+            urls = await self.extr_urls(soup, Selector.ALBUM)
+            for new_item in scrape_item.create_children(urls):
                 self.create_task(self.run(new_item))
 
     @override
@@ -182,11 +184,11 @@ class Album:
 def _extract_album(html: str) -> Album:
     soup = css.soup(html)
 
-    def videos():
+    def videos() -> Generator[Media]:
         for video in css.iselect(soup, Selector.VIDEO):
             yield Media(src=parse_http_url(css.select(video, "source", "src")), thumb=css.attr_or_none(video, "poster"))
 
-    def images():
+    def images() -> Generator[Media]:
         for url in unique(css.iselect(soup, Selector.IMAGES, "src")):
             yield Media(src=parse_http_url(url))
 

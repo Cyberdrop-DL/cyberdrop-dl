@@ -2,6 +2,8 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any
 
+from cyberdrop_dl import ffprobe
+
 if TYPE_CHECKING:
     from collections.abc import Generator, Iterable, Sequence
 
@@ -33,8 +35,8 @@ def generate_report() -> str:
                 ["Program", "Version", "Location"],
                 [
                     ("cyberdrop-dl", __version__, str(entrypoint)),
-                    ("ffmpeg", str(ffmpeg.version()), str(ffmpeg.which_ffmpeg())),
-                    ("ffprobe", str(ffmpeg.ffprobe_version()), str(ffmpeg.which_ffprobe())),
+                    ("ffmpeg", str(ffmpeg.version()), str(ffmpeg.which())),
+                    ("ffprobe", str(ffprobe.version()), str(ffprobe.which())),
                 ],
             ),
             _table(

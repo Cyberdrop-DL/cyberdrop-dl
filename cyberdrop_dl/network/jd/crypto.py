@@ -1,10 +1,10 @@
 from __future__ import annotations
 
-import base64
 import hashlib
 import hmac
 from typing import Literal
 
+from cyberdrop_dl.utils import b64
 from cyberdrop_dl.utils.crypto import aes_cbc_decrypt, aes_cbc_encrypt, aes_pad, aes_unpad
 
 
@@ -21,13 +21,13 @@ def encrypt(data: bytes, token: bytes) -> str:
     data = aes_pad(data)
     middle = len(token) // 2
     iv, key = token[:middle], token[middle:]
-    return base64.b64encode(aes_cbc_encrypt(data, key, iv)).decode("utf-8")
+    return b64.encode(aes_cbc_encrypt(data, key, iv)).decode("utf-8")
 
 
 def decrypt(data: str, token: bytes) -> bytes:
     middle = len(token) // 2
     iv, key = token[:middle], token[middle:]
-    out = aes_cbc_decrypt(base64.b64decode(data), key, iv)
+    out = aes_cbc_decrypt(b64.decode(data), key, iv)
     return aes_unpad(out)
 
 

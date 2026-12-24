@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import dataclasses
 import json
 import logging
 from typing import TYPE_CHECKING, Any, ClassVar, Unpack, override
@@ -10,6 +9,7 @@ from cyberdrop_dl.exceptions import ScrapeError
 from cyberdrop_dl.network.http import HTTPConfig
 from cyberdrop_dl.url_objects import AbsoluteHttpURL
 from cyberdrop_dl.utils.crypto import aes_cbc_decrypt
+from cyberdrop_dl.utils.dataclass import struct
 from cyberdrop_dl.utils.errors import error_handling_wrapper
 
 if TYPE_CHECKING:
@@ -71,7 +71,7 @@ class VidStackCrawler(Crawler):
         )
 
 
-@dataclasses.dataclass(slots=True, frozen=True)
+@struct
 class Video:
     id: str
     title: str
@@ -87,8 +87,8 @@ class VidStackAPI(API):
         url = (self.origin / "api/v1/video").with_query(id=video_id)
         info = await self.request_aes_json(url, referer=referer)
         return Video(
-            video_id,
-            info["title"],
+            id=video_id,
+            title=info["title"],
             thumb=self.parse_url(info["poster"], self.origin),
             src=self.parse_url(info["source"], self.origin),
         )

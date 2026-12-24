@@ -61,20 +61,21 @@ class TwPornstarsCrawler(TwimgCrawler):
             return
 
         soup = await self.request_soup(scrape_item.url)
-        src = self.parse_url(css.select(soup, Selector.MEDIA, "src"))
+        src = self.parse_url(await css.aselect(soup, Selector.MEDIA, "src"))
         src = src.with_path(src.path.removesuffix(":large"))
         if "video" in src.host:
             await self.direct_file(scrape_item, src)
-            return
-        await self.photo(scrape_item, src)
+        else:
+            await self.photo(scrape_item, src)
 
     @error_handling_wrapper
     async def collection(self, scrape_item: ScrapeItem) -> None:
         soup, pages = await aio.peek_next(self.web_pager(scrape_item.url))
-        name = css.select_text(soup, Selector.TITLE)
+        name = await css.aselect_text(soup, Selector.TITLE)
         title = self.create_title(name.removesuffix("'s pics and videos"))
         scrape_item.setup_as_album(title)
 
         async for soup in pages:
-            for new_item in self.iter_children(scrape_item, soup, Selector.THUMBS):
+            urls = await self.extr_urls(soup, Selector.THUMBS)
+            for new_item in scrape_item.create_children(urls):
                 self.create_task(self.run(new_item, check_referer=True))

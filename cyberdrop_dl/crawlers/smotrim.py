@@ -1,11 +1,10 @@
 from __future__ import annotations
 
-import dataclasses
 from typing import TYPE_CHECKING, Any, ClassVar, Self, override
 
 from cyberdrop_dl.crawlers.crawler import API, Crawler, SupportedPaths, compose_ep_name
 from cyberdrop_dl.url_objects import AbsoluteHttpURL
-from cyberdrop_dl.utils.dataclass import deserialize
+from cyberdrop_dl.utils.dataclass import deserialize, struct
 from cyberdrop_dl.utils.errors import error_handling_wrapper
 
 if TYPE_CHECKING:
@@ -92,7 +91,7 @@ class SmotrimCrawler(Crawler):
         )
 
 
-@dataclasses.dataclass(slots=True, frozen=True)
+@struct
 class Media:
     id: int
     publicId: int  # noqa: N815
@@ -112,7 +111,7 @@ class Media:
         )
 
 
-@dataclasses.dataclass(slots=True, frozen=True)
+@struct
 class Series:
     id: int
     title: str
@@ -126,7 +125,7 @@ class Series:
         return self.title
 
 
-@dataclasses.dataclass(slots=True, frozen=True)
+@struct
 class Episode:
     id: int
     title: str | None

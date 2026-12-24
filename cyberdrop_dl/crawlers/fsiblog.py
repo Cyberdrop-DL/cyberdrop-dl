@@ -93,7 +93,8 @@ class FSIBlogCrawler(Crawler):
         title = self.create_title(query)
         scrape_item.setup_as_album(title)
         async for soup in self.web_pager(scrape_item.url):
-            for new_scrape_item in self.iter_children(scrape_item, soup, Selector.ARTICLE):
-                self.create_task(self._post_task(new_scrape_item))
+            urls = await self.extr_urls(soup, Selector.ARTICLE)
+            for new_item in scrape_item.create_children(urls):
+                self.create_task(self._post_task(new_item))
 
     _post_task = auto_task_id(post)

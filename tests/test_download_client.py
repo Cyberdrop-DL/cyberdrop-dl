@@ -140,7 +140,7 @@ class TestIsUtf8File:
         file.write_bytes(b"a" * 8191 + "€".encode("utf-8"))
         assert _is_utf8_file(file) is True
 
-    def test_invalid_sequence_across_chunk_boundary(self, tmp_path: Path):
+    def test_invalid_sequence_across_chunk_boundary(self, tmp_path: Path) -> None:
         file = tmp_path / "boundary_invalid.txt"
         file.write_bytes(b"a" * 8191 + b"\xe2\x28\xa1")
 

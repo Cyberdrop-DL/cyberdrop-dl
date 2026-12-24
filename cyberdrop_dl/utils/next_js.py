@@ -4,7 +4,6 @@ We only parse a subset of the spec (w/ regex instead of a state machine) and dis
 
 from __future__ import annotations
 
-import base64
 import dataclasses
 import logging
 import re
@@ -12,7 +11,7 @@ from collections.abc import Generator
 from enum import IntEnum, StrEnum
 from typing import TYPE_CHECKING, Any, NewType, final
 
-from cyberdrop_dl.utils import css, json, remove_quotes
+from cyberdrop_dl.utils import b64, css, json, remove_quotes
 
 if TYPE_CHECKING:
     from collections.abc import Generator, Iterable, Mapping
@@ -109,7 +108,7 @@ def _decode_push(raw_push: str) -> _Push:
         case [_FlightType.PAYLOAD | _FlightType.FORM_STATE as type_, value]:
             return _FlightType(type_), value
         case [_FlightType.BINARY, value]:
-            return _FlightType.BINARY, base64.b64decode(value.encode()).decode()
+            return _FlightType.BINARY, b64.decode(value.encode()).decode()
         case _:
             raise RuntimeError(f"Invalid NextJS push found: {push!r}")
 

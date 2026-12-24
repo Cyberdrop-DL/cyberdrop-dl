@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import dataclasses
 from typing import TYPE_CHECKING, Any, ClassVar, TypedDict, override
 
 from cyberdrop_dl.cache import disk_cached_method
@@ -8,6 +7,7 @@ from cyberdrop_dl.crawlers.crawler import API, Crawler, SupportedPaths
 from cyberdrop_dl.network.http import HTTPConfig
 from cyberdrop_dl.url_objects import AbsoluteHttpURL
 from cyberdrop_dl.utils import dates
+from cyberdrop_dl.utils.dataclass import struct
 from cyberdrop_dl.utils.errors import error_handling_wrapper
 
 if TYPE_CHECKING:
@@ -91,7 +91,7 @@ class PinterestCrawler(Crawler):
         scrape_item.append_folders(pin_title)
 
         for media in _extract_media_from_pin(pin):
-            self.create_eager_task(self._media(scrape_item, Media(media["id"], self.parse_url(media["url"]))))
+            self.create_eager_task(self._media(scrape_item, Media(id=media["id"], url=self.parse_url(media["url"]))))
             scrape_item.add_children()
 
     async def _media(self, scrape_item: ScrapeItem, media: Media) -> None:
@@ -113,7 +113,7 @@ class PinterestCrawler(Crawler):
         await self.handle_file(media.url, scrape_item, filename, ext, m3u8=m3u8)
 
 
-@dataclasses.dataclass(slots=True, order=True)
+@struct(order=True)
 class Media:
     id: str
     url: AbsoluteHttpURL

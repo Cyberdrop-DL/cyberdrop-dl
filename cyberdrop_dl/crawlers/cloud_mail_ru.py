@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any, ClassVar
+from typing import TYPE_CHECKING, Any, ClassVar, override
 
 from cyberdrop_dl.crawlers.crawler import Crawler, SupportedPaths
 from cyberdrop_dl.url_objects import AbsoluteHttpURL
@@ -28,12 +28,13 @@ class CloudMailRuCrawler(Crawler):
     async def __async_post_init__(self) -> None:
         await self._get_dispacher_server(self.PRIMARY_URL)
 
+    @override
     @classmethod
     def transform_url(cls, url: AbsoluteHttpURL) -> AbsoluteHttpURL:
         return super().transform_url(url).with_query(None)
 
     @error_handling_wrapper
-    async def _get_dispacher_server(self, _) -> None:
+    async def _get_dispacher_server(self, _: object) -> None:
         with self.disable_on_error("Unable to get download server url (weblink_get)"):
             # v4 requires auth, v3 does not
             api_url = self.PRIMARY_URL / "api/v3/dispatcher"

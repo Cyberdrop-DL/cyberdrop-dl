@@ -37,7 +37,7 @@ jobs:
       - name: Install dependencies
         run: |
           sudo apt install ffmpeg -y
-          uv sync --no-build --locked --all-extras
+          uv sync --no-build-package pydantic_core --no-build-package PyYAML --locked --all-extras
 
       - name: Run pytest
         run: |

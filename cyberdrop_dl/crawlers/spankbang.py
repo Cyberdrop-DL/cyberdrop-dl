@@ -1,7 +1,7 @@
 from __future__ import annotations
 
-import dataclasses
-from typing import TYPE_CHECKING, ClassVar, final
+import itertools
+from typing import TYPE_CHECKING, Any, ClassVar, final, override
 
 from cyberdrop_dl import aio
 from cyberdrop_dl.crawlers.crawler import Crawler, SupportedPaths
@@ -10,7 +10,9 @@ from cyberdrop_dl.mediaprops import Resolution
 from cyberdrop_dl.network.http import HTTPConfig
 from cyberdrop_dl.url_objects import AbsoluteHttpURL, ScrapeItem
 from cyberdrop_dl.utils import css, extr_text, json
+from cyberdrop_dl.utils.dataclass import struct
 from cyberdrop_dl.utils.errors import error_handling_wrapper
+from cyberdrop_dl.utils.urls import name_from_url
 
 if TYPE_CHECKING:
     from collections.abc import Generator
@@ -27,28 +29,43 @@ class Selector:
     NEXT_PAGE = ".pagination li.next > a[href]"
 
     VIDEO_REMOVED = "#video_removed, .video_removed"
-    _playlist, _video = ".js-video-item > a[href*='/playlist/']", ".js-video-item > a[href*='/video/']"
     VIDEOS = ", ".join(
-        (
-            "#search_v2 " + _playlist,
-            "#search_v2 " + _video,
-            "#search_page " + _playlist,
-            "#search_page " + _video,
+        f"{tid} {selector}"
+        for tid, selector in itertools.product(
+            (
+                "#search_v2",
+                "#search_page",
+            ),
+            (
+                ".js-video-item > a[href*='/playlist/']",
+                ".js-video-item > a[href*='/video/']",
+            ),
         )
     )
 
 
-@dataclasses.dataclass(slots=True)
+@struct
 class Video:
     id: str
     stream_id: str
     stream_key: str
     title: str
+    thumb: str | None
+    formats: tuple[Format, ...]
+
+
+@struct
+class Format:
     resolution: Resolution
-    url: str
+    url: AbsoluteHttpURL
+    name: str
+    hls: bool
+
+    def score(self) -> tuple[Resolution, bool]:
+        return (self.resolution, not self.hls)
 
 
-@HTTPConfig(impersonate=True, rate_limit=(2, 5))
+@HTTPConfig(impersonate="firefox", rate_limit=(2, 5))
 class SpankBangCrawler(Crawler):
     SUPPORTED_PATHS: ClassVar[SupportedPaths] = {
         "Playlist": "/<playlist_id>/playlist/...",
@@ -68,9 +85,10 @@ class SpankBangCrawler(Crawler):
     FOLDER_DOMAIN: ClassVar[str] = "SpankBang"
     NEXT_PAGE_SELECTOR: ClassVar[str] = Selector.NEXT_PAGE
 
-    async def __async_post_init__(self) -> None:
+    def __post_init__(self) -> None:
         self.update_cookies({"country": "US", "age_pass": 1})
 
+    @override
     async def fetch(self, scrape_item: ScrapeItem) -> None:
         match scrape_item.url.parts[1:]:
             case [playlist_id, "playlist", _, _page]:
@@ -85,11 +103,12 @@ class SpankBangCrawler(Crawler):
                 playlist_id, _, video_id = id_.partition("-")
                 if video_id:
                     await self.video(scrape_item, video_id)
-                    return
-                await self.playlist(scrape_item, playlist_id)
+                else:
+                    await self.playlist(scrape_item, playlist_id)
             case _:
                 raise ValueError
 
+    @override
     @classmethod
     def transform_url(cls, url: AbsoluteHttpURL) -> AbsoluteHttpURL:
         url = super().transform_url(url).with_host(cls.PRIMARY_URL.host)
@@ -106,7 +125,7 @@ class SpankBangCrawler(Crawler):
         if await self.check_complete_from_referer(old_db_url):
             return
 
-        async with self.request(scrape_item.url, impersonate=True) as resp:
+        async with self.request(scrape_item.url) as resp:
             if await self.check_complete_from_referer(resp.url):
                 return
 
@@ -122,15 +141,31 @@ class SpankBangCrawler(Crawler):
         if old_db_url2 != old_db_url and await self.check_complete_from_referer(old_db_url2):
             return
 
-        link = self.parse_url(video.url)
-        _, ext = self.get_filename_and_ext(link.name)
-        filename = self.create_custom_filename(video.title, ext, file_id=video.id, resolution=video.resolution)
-        await self.handle_file(link, scrape_item, video.title, ext, custom_filename=filename, metadata=video)
+        await self._video(scrape_item, video)
+
+    async def _video(self, scrape_item: ScrapeItem, video: Video) -> None:
+        best_format = max(video.formats, key=Format.score)
+        assert best_format.hls is False
+        name = name_from_url(best_format.url)
+        await self.handle_file(
+            best_format.url,
+            scrape_item,
+            video.title,
+            ext := self.get_filename_and_ext(name).suffix,
+            custom_filename=self.create_custom_filename(
+                video.title,
+                ext,
+                file_id=video.id,
+                resolution=best_format.resolution,
+            ),
+            metadata=video,
+            thumbnail=video.thumb,
+        )
 
     @error_handling_wrapper
     async def playlist(self, scrape_item: ScrapeItem, playlist_id: str) -> None:
         soup, pages = await aio.peek_next(self.web_pager(scrape_item.url))
-        name = css.select_text(soup, Selector.PLAYLIST_TITLE)
+        name = await css.aselect_text(soup, Selector.PLAYLIST_TITLE)
         if (trash := name.casefold().rfind(" playlist")) != -1:
             name = name[:trash].strip()
 
@@ -153,8 +188,11 @@ class SpankBangCrawler(Crawler):
             await self._iter_videos(scrape_item, soup)
 
     async def _iter_videos(self, scrape_item: ScrapeItem, soup: BeautifulSoup) -> None:
-        for new_item in self.iter_children(scrape_item, soup, Selector.VIDEOS):
+        sleep = aio.periodic_sleep(10)
+        urls = await self.extr_urls(soup, Selector.VIDEOS)
+        for new_item in scrape_item.create_children(urls):
             self.create_task(self.run(new_item, check_referer=True))
+            await sleep()
 
 
 @aio.to_thread
@@ -167,27 +205,35 @@ def _parse_video(html: str, display_id: str) -> Video:
 
     title_tag = css.select(soup, "div#video h1")
     stream_js_text = css.select_text(soup, Selector.STREAM_DATA)
-    stream_data = extr_text(stream_js_text, "stream_data = ", ";")
-    res, url = max(_parse_formats(stream_data))
+    stream_data = json.load_js_obj(extr_text(stream_js_text, "stream_data = ", ";"))
     return Video(
         id=display_id,
-        resolution=res,
-        url=url,
+        formats=tuple(sorted(_parse_formats(stream_data), key=Format.score)),
+        thumb=stream_data.get("cover_image"),
         stream_id=extr_text(stream_js_text, "ana_video_id = ", ";").strip("'"),
         stream_key=css.select(soup, "[data-streamkey]", "data-streamkey"),
         title=css.attr_or_none(title_tag, "title") or css.text(title_tag),
     )
 
 
-def _parse_formats(stream_data: str) -> Generator[tuple[Resolution, str]]:
-    formats: dict[str, list[str]] = json.load_js_obj(stream_data)
-    for name, options in formats.items():
-        if not options or "m3u8" in name:
+def _parse_formats(stream_data: dict[str, Any]) -> Generator[Format]:
+    for name, options in stream_data.items():
+        if not (options and type(options) is list):
             continue
 
+        if "mpd" in name or name == "m3u8":
+            continue
+
+        if name.startswith("m3u8_"):
+            res = name.partition("m3u8_")[-1]
+            hls = True
+        else:
+            res = name
+            hls = False
+
         try:
-            resolution = Resolution.parse(name)
+            resolution = Resolution.parse(res)
         except ValueError:
             continue
 
-        yield resolution, options[-1]
+        yield Format(url=SpankBangCrawler.parse_url(options[-1]), hls=hls, resolution=resolution, name=name)

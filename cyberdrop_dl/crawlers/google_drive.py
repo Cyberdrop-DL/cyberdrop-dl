@@ -124,12 +124,13 @@ class GoogleDriveCrawler(Crawler):
         embeded_folder_url = (self.PRIMARY_URL / "embeddedfolderview").with_query(id=folder_id)
         soup = await self.request_soup(embeded_folder_url)
 
-        folder_name = css.select_text(soup, "title")
+        folder_name = await css.aselect_text(soup, "title")
         title = self.create_title(folder_name, folder_id)
         scrape_item.setup_as_album(title, album_id=folder_id)
 
         sleep = aio.periodic_sleep(100)
-        for new_item in self.iter_children(scrape_item, soup, "div.flip-entry-info > a[href]"):
+        urls = await self.extr_urls(soup, "div.flip-entry-info > a[href]")
+        for new_item in scrape_item.create_children(urls):
             self.create_task(self.run(new_item))
             await sleep()
 
@@ -139,22 +140,23 @@ class GoogleDriveCrawler(Crawler):
         if version not in _KNOWN_FILE_ID_VERSIONS:
             msg = f"{scrape_item.url} has an unknown file_id {version = }. Falling back to download as normal file"
             self.log.warning(msg)
-            return await self._drive_file(scrape_item, file_id)
+            await self._drive_file(scrape_item, file_id)
 
-        if len(file_id) < _DRIVE_ID_LEN:
+        elif len(file_id) < _DRIVE_ID_LEN:
             msg = f"{scrape_item.url} has an invalid file_id. Needs to be at least {_DRIVE_ID_LEN} long"
             self.log.error(msg)
-            raise ValueError
+            raise ScrapeError.unknown_url()
 
-        if len(file_id) < _DOCS_ID_LEN:
-            return await self._drive_file(scrape_item, file_id)
+        elif len(file_id) < _DOCS_ID_LEN:
+            await self._drive_file(scrape_item, file_id)
 
-        return await self._docs_file(scrape_item, file_id, doc)
+        else:
+            await self._docs_file(scrape_item, file_id, doc)
 
     async def _drive_file(self, scrape_item: ScrapeItem, file_id: str) -> None:
         scrape_item.url = self.PRIMARY_URL / "file/d" / file_id
         export_url = (self.PRIMARY_URL / "uc").with_query(id=file_id, export="download", confirm="True")
-        return await self._file(scrape_item, export_url)
+        await self._file(scrape_item, export_url)
 
     @error_handling_wrapper
     async def _docs_file(self, scrape_item: ScrapeItem, file_id: str, doc: str | None) -> None:
@@ -175,7 +177,7 @@ class GoogleDriveCrawler(Crawler):
 
         scrape_item.url = (_DOCS_URL / doc / "d" / file_id).with_query(format=proper_format)
         export_url = (_DOCS_URL / doc / "export").with_query(id=file_id, format=proper_format)
-        return await self._file(scrape_item, export_url)
+        await self._file(scrape_item, export_url)
 
     @error_handling_wrapper
     async def _file(self, scrape_item: ScrapeItem, export_url: AbsoluteHttpURL) -> None:

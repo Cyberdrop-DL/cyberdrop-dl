@@ -3,8 +3,6 @@ from __future__ import annotations
 import itertools
 from typing import TYPE_CHECKING, Any, ClassVar, Self
 
-from pydantic import dataclasses
-
 from cyberdrop_dl import aio
 from cyberdrop_dl.cache import disk_cached_method
 from cyberdrop_dl.crawlers.crawler import API, Crawler, SupportedDomains, SupportedPaths
@@ -13,7 +11,7 @@ from cyberdrop_dl.mediaprops import ISO639Subtitle, Resolution
 from cyberdrop_dl.network.http import HTTPConfig
 from cyberdrop_dl.url_objects import AbsoluteHttpURL, MuxVideo, ScrapeItem
 from cyberdrop_dl.utils import unique
-from cyberdrop_dl.utils.dataclass import deserialize
+from cyberdrop_dl.utils.dataclass import deserialize, struct
 from cyberdrop_dl.utils.errors import error_handling_wrapper
 
 if TYPE_CHECKING:
@@ -205,7 +203,7 @@ class PeerTubeAPI(API):
         raise NodeInfoError("PeerTube instance does not support the nodeinfo protocol")
 
 
-@dataclasses.dataclass(slots=True, frozen=True)
+@struct
 class Video:
     uuid: str
     name: str
@@ -232,7 +230,7 @@ class Video:
 
 
 # ruff: noqa: N815
-@dataclasses.dataclass(slots=True, frozen=True, order=True)
+@struct(order=True)
 class File:
     resolution: Resolution | None
     fps: int | None

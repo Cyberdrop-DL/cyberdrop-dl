@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import dataclasses
 import json
 from typing import TYPE_CHECKING, Any, ClassVar, Self
 
@@ -8,6 +7,7 @@ from cyberdrop_dl import aio
 from cyberdrop_dl.crawlers.crawler import Crawler, SupportedPaths
 from cyberdrop_dl.url_objects import AbsoluteHttpURL
 from cyberdrop_dl.utils import extr_text
+from cyberdrop_dl.utils.dataclass import struct
 from cyberdrop_dl.utils.errors import error_handling_wrapper
 
 if TYPE_CHECKING:
@@ -62,7 +62,7 @@ class WikiFeetXCrawler(WikiFeetCrawler):
     PRIMARY_URL: ClassVar[AbsoluteHttpURL] = AbsoluteHttpURL("https://wikifeetx.com")
 
 
-@dataclasses.dataclass(slots=True, kw_only=True)
+@struct
 class Photo:
     TAGS: ClassVar[Mapping[str, str]] = {
         "A": "Arches",
@@ -87,7 +87,7 @@ class Photo:
         )
 
 
-@dataclasses.dataclass(slots=True, kw_only=True)
+@struct
 class Celeb:
     name: str
     height_us: str

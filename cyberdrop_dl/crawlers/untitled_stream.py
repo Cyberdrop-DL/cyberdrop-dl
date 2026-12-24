@@ -12,6 +12,8 @@ from cyberdrop_dl.utils.errors import error_handling_wrapper
 from cyberdrop_dl.utils.urls import parse_http_url
 
 if TYPE_CHECKING:
+    from collections.abc import Generator
+
     from cyberdrop_dl.url_objects import ScrapeItem
 
 
@@ -84,7 +86,7 @@ class Track:
 
     @classmethod
     def parse(cls, track: dict[str, Any]) -> Self:
-        def sources():
+        def sources() -> Generator[Source]:
             urls = filter(None, map(track.get, ("file_url", "audio_url", "audio_fallback_url")))
             for url in map(parse_http_url, urls):
                 if location := url.path.partition("/object/")[-1]:

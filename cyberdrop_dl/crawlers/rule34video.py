@@ -55,15 +55,16 @@ class Rule34VideoCrawler(KernelVideoSharingCrawler):
     @error_handling_wrapper
     async def search(self, scrape_item: ScrapeItem, query: str | None = None, type_: str = "") -> None:
         soup = await self.request_soup(scrape_item.url)
-        title = css.select_text(soup, Selector.TITLE, decompose="span")
+        title = await css.aselect_text(soup, Selector.TITLE, decompose="span")
         for trash in ("Videos for: ", "Tagged with "):
             title = title.removeprefix(trash)
 
         title = self.create_title(f"{title} [{type_}]")
         scrape_item.setup_as_album(title)
 
-        for new_scrape_item in self.iter_children(scrape_item, soup, Selector.THUMBS):
-            self.create_task(self.run(new_scrape_item))
+        urls = await self.extr_urls(soup, Selector.THUMBS)
+        for new_item in scrape_item.create_children(urls):
+            self.create_task(self.run(new_item))
 
         await self._iter_extra_pages(scrape_item, type_, query)
 
@@ -86,5 +87,6 @@ class Rule34VideoCrawler(KernelVideoSharingCrawler):
             ),
             from_params=from_name,
         ):
-            for new_scrape_item in self.iter_children(scrape_item, soup, Selector.THUMBS):
-                self.create_task(self.run(new_scrape_item))
+            urls = await self.extr_urls(soup, Selector.THUMBS)
+            for new_item in scrape_item.create_children(urls):
+                self.create_task(self.run(new_item))

@@ -245,6 +245,7 @@ These crawlers will ignore custom user-agents and will always use `cyberdrop-dl/
 - MegaNz
 - Pawchive
 - Transfer.it
+- nHentai
 <!-- END_CUSTOM_UA_CRAWLERS -->
 
 {% endhint %}

@@ -70,8 +70,9 @@ class TurboVidCrawler(Crawler):
         title = self.create_title(f"{query} [search]")
         scrape_item.setup_as_album(title)
         async for soup in self.web_pager(scrape_item.url):
-            for new_scrape_item in self.iter_children(scrape_item, soup, Selector.SEARCH_RESULTS):
-                self.create_task(self.run(new_scrape_item))
+            urls = await self.extr_urls(soup, Selector.SEARCH_RESULTS)
+            for new_item in scrape_item.create_children(urls):
+                self.create_task(self.run(new_item))
 
     @error_handling_wrapper
     async def album(self, scrape_item: ScrapeItem, album_id: str) -> None:

@@ -106,7 +106,7 @@ class _UIError(CDLBaseError):
         message: str | None = None,
         status: str | int | None = None,
         origin: HasParents | yarl.URL | Path | None = None,
-    ):
+    ) -> None:
         super().__init__(self.UI_MSG, message=message or self.DEFAULT_MSG, status=status, origin=origin)
 
 

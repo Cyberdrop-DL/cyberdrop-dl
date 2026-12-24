@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import base64
 import json
 import re
 from typing import TYPE_CHECKING, ClassVar
@@ -8,7 +7,7 @@ from typing import TYPE_CHECKING, ClassVar
 from cyberdrop_dl import aio
 from cyberdrop_dl.crawlers.crawler import Crawler, SupportedPaths
 from cyberdrop_dl.url_objects import AbsoluteHttpURL
-from cyberdrop_dl.utils import css, dates
+from cyberdrop_dl.utils import b64, css, dates
 from cyberdrop_dl.utils.dataclass import struct
 from cyberdrop_dl.utils.errors import error_handling_wrapper
 
@@ -113,5 +112,5 @@ def _decode_src(cdn: str) -> AbsoluteHttpURL:
     prefix, suffix = add(parts[6]), add(parts[7])
     parts[1] = "cdn8"
     parts[5] = str(int(parts[5]) - prefix - suffix)
-    parts.insert(2, base64.b64encode(f"{prefix}-sxyprn.com-{suffix}".encode()).decode())
+    parts.insert(2, b64.encode(f"{prefix}-sxyprn.com-{suffix}".encode()).decode())
     return SxyPrnCrawler.parse_url("/".join(parts))

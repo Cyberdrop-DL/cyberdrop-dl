@@ -1,16 +1,16 @@
 from __future__ import annotations
 
+import functools
 import itertools
 import logging
 import operator
-from collections.abc import Mapping
-from typing import TYPE_CHECKING, Any, Self, cast, final, overload
+from typing import TYPE_CHECKING, Any, Protocol, Self, cast, final, overload
 
 from cyberdrop_dl.constants import MISSING
 from cyberdrop_dl.exceptions import ScrapeError
 
 if TYPE_CHECKING:
-    from collections.abc import Callable, Generator, Iterable, Iterator
+    from collections.abc import Callable, Generator, Iterable, Iterator, Mapping
 
 
 __tracebackhide__ = True
@@ -69,11 +69,32 @@ def truncated_preview(content: str, max_len: int = 100) -> str:
     return f"{content[:max_len]} ... ({len(content) - max_len:,} chars omitted)"
 
 
-def basic_auth(username: str, password: str) -> str:
-    import base64
+class _LazyGlobal[R](Protocol):
+    __name__: str
 
-    token = base64.b64encode(f"{username}:{password}".encode()).decode("ascii")
-    return f"Basic {token}"
+    def __call__(self) -> R: ...
+
+    @property
+    def value(self) -> R: ...
+
+    def clear(self) -> None: ...
+
+
+def cache_first_call[R](fn: Callable[[], R]) -> _LazyGlobal[R]:
+    """Use as lazy globals"""
+
+    @functools.wraps(fn)
+    def wrapper() -> R:
+        if not hasattr(wrapper, "value"):
+            wrapper.value = fn()  # pyright: ignore[reportAttributeAccessIssue]
+        return wrapper.value  # pyright: ignore[reportUnknownMemberType, reportUnknownVariableType, reportAttributeAccessIssue]
+
+    def clear() -> None:
+        vars(wrapper).pop("value", None)
+
+    wrapper.clear = clear  # pyright: ignore[reportAttributeAccessIssue]
+
+    return cast("_LazyGlobal[R]", cast("Callable[[],R]", wrapper))
 
 
 def fast_cache[T, R](fn: Callable[[T], R]) -> Callable[[T], R]:
@@ -82,6 +103,7 @@ def fast_cache[T, R](fn: Callable[[T], R]) -> Callable[[T], R]:
     cache never expires"""
     cache: dict[T, R] = {}
 
+    @functools.wraps(fn)
     def compute(obj: T) -> R:
         val = cache.get(obj, MISSING)
         if val is not MISSING:
@@ -91,12 +113,6 @@ def fast_cache[T, R](fn: Callable[[T], R]) -> Callable[[T], R]:
         return val
 
     return compute
-
-
-def b64_pad(b64_string: str) -> str:
-    if pad := len(b64_string) % 4:
-        return b64_string + "=" * (4 - pad)
-    return b64_string
 
 
 type AnythingButTupleOrList = (
@@ -241,6 +257,7 @@ def catch[**P, R](
     fn: Callable[P, R], exc: tuple[type[Exception], ...] | type[Exception] = Exception
 ) -> Callable[P, R | None]:
 
+    @functools.wraps(fn)
     def call(*args: P.args, **kwargs: P.kwargs) -> R | None:
         try:
             return fn(*args, **kwargs)
@@ -265,9 +282,18 @@ def transform_generator[**P, T, R](
         func: Callable[P, Iterable[T]],
     ) -> Callable[P, R]:
 
+        @functools.wraps(func)
         def wrapper(*args: P.args, **kwargs: P.kwargs) -> R:
             return converter(func(*args, **kwargs))
 
         return wrapper
 
     return decorator
+
+
+def decode_custom_base(text: str, alphabet: str) -> int:
+    alphabet_map = {char: index for index, char in enumerate(alphabet)}
+    out, base = 0, len(alphabet_map)
+    for char in text:
+        out = out * base + alphabet_map[char]
+    return out

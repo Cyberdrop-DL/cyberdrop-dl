@@ -6,7 +6,7 @@ import functools
 import inspect
 import logging
 from http import HTTPStatus
-from typing import TYPE_CHECKING, Concatenate, Protocol, cast, final, overload
+from typing import TYPE_CHECKING, Concatenate, Never, Protocol, cast, final, overload
 
 import aiohttp.client_exceptions
 import mega.errors
@@ -261,7 +261,7 @@ async def error_handling_context(self: _HasManager, item: ScrapeItem | MediaItem
         yield
     except Exception as e:  # noqa: BLE001
 
-        def handle(e: Exception):
+        def handle(e: Exception) -> Never:
             with _rewrite_exc_ctx(item):
                 raise e from e.__cause__
 

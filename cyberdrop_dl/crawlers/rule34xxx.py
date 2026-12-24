@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, ClassVar
+from typing import TYPE_CHECKING, ClassVar, final, override
 
 from cyberdrop_dl import aio
 from cyberdrop_dl.crawlers.crawler import Crawler, SupportedPaths
@@ -12,12 +12,11 @@ if TYPE_CHECKING:
     from cyberdrop_dl.url_objects import ScrapeItem
 
 
+@final
 class Selector:
     CONTENT = "div[class=image-list] span a"
     DATE = "li:-soup-contains('Posted: ')"
-    _IMAGE = "img[id=image]"
-    _VIDEO = "video source"
-    IMAGE_OR_VIDEO = f"{_IMAGE}, {_VIDEO}"
+    IMAGE_OR_VIDEO = "img#image, video source"
 
 
 class Rule34XXXCrawler(Crawler):
@@ -30,9 +29,10 @@ class Rule34XXXCrawler(Crawler):
     DOMAIN: ClassVar[str] = "rule34.xxx"
     FOLDER_DOMAIN: ClassVar[str] = "Rule34XXX"
 
-    async def __async_post_init__(self) -> None:
+    def __post_init__(self) -> None:
         self.update_cookies({"resize-original": "1"})
 
+    @override
     async def fetch(self, scrape_item: ScrapeItem) -> None:
         if tags := scrape_item.url.query.get("tags"):
             await self.tag(scrape_item, tags)
@@ -48,13 +48,15 @@ class Rule34XXXCrawler(Crawler):
         scrape_item.setup_as_album(title)
 
         async for soup in pages:
-            for new_scrape_item in self.iter_children(scrape_item, soup, Selector.CONTENT):
-                self.create_task(self.run(new_scrape_item))
+            urls = await self.extr_urls(soup, Selector.CONTENT)
+            for new_item in scrape_item.create_children(urls):
+                self.create_task(self.run(new_item))
 
     @error_handling_wrapper
     async def file(self, scrape_item: ScrapeItem) -> None:
         soup = await self.request_soup(scrape_item.url)
-        date = extr_text(css.select_text(soup, Selector.DATE), "Posted: ", "by")
+        date = await css.aselect_text(soup, Selector.DATE)
+        date = extr_text(date, "Posted: ", "by")
         scrape_item.uploaded_at = self.parse_iso_date(date)
-        link_str = css.select(soup, Selector.IMAGE_OR_VIDEO, "src")
-        await self.direct_file(scrape_item, self.parse_url(link_str))
+        src = await css.aselect(soup, Selector.IMAGE_OR_VIDEO, "src")
+        await self.direct_file(scrape_item, self.parse_url(src))

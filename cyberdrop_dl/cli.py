@@ -25,10 +25,11 @@ COMMANDS_DOCS = Path(__file__).parent / "commands" / "commands"
 NO_CONFIG_COMMANDS = []
 
 
-def make_app():
+def make_app() -> App:
     return App(
         name="cyberdrop-dl",
         version=__version__,
+        backend="asyncio",
         default_parameter=DEFAULT_PARAMETER,
         help_prologue=f"cyberdrop-dl [blue]v{__version__}[/blue]\nBulk [cyan]asynchronous[/cyan] downloader for multiple file hosts",
         help_format="rich",
@@ -44,10 +45,11 @@ def make_app():
 
 
 def should_load_lazy_module(tokens: list[str]) -> bool:
-    return env.IS_PYTEST or not tokens or tokens[0] in {"download", "retry", "docs", "--help"}
+    return env.IS_PYTEST or not tokens or tokens[0] in {"download", "retry", "docs", "--help", "completion"}
 
 
 def register_lazy_modules(app: App) -> None:
+    from cyberdrop_dl.commands import completion
     from cyberdrop_dl.commands.retry import app as retry_app
     from cyberdrop_dl.commands.scrape import download
 
@@ -56,6 +58,8 @@ def register_lazy_modules(app: App) -> None:
             app.command(cmd)
         except CommandCollisionError:
             pass
+
+    completion.register(app)
 
 
 app = make_app()

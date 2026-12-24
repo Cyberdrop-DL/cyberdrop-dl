@@ -73,7 +73,8 @@ class CyberdropCrawler(Crawler):
         scrape_item.uploaded_at = self.parse_date(date, "%d.%m.%Y")
 
         sleep = aio.periodic_sleep(10)
-        for new_item in self.iter_children(scrape_item, soup, Selector.ALBUM_ITEM):
+        urls = await self.extr_urls(soup, Selector.ALBUM_ITEM)
+        for new_item in scrape_item.create_children(urls):
             self.create_task(self.run(new_item))
             await sleep()
 

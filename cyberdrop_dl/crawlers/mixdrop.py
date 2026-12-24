@@ -1,13 +1,13 @@
 from __future__ import annotations
 
 import asyncio
-import dataclasses
 from typing import TYPE_CHECKING, ClassVar, override
 
 from cyberdrop_dl.crawlers.crawler import Crawler, SupportedDomains, SupportedPaths
 from cyberdrop_dl.exceptions import ScrapeError
 from cyberdrop_dl.url_objects import AbsoluteHttpURL
 from cyberdrop_dl.utils import css, js_unpacker
+from cyberdrop_dl.utils.dataclass import struct
 from cyberdrop_dl.utils.errors import error_handling_wrapper
 
 if TYPE_CHECKING:
@@ -70,7 +70,7 @@ class MixDropCrawler(Crawler):
         return await asyncio.to_thread(_parse_video, file_id, html)
 
 
-@dataclasses.dataclass(slots=True, frozen=True)
+@struct
 class File:
     id: str
     title: str
@@ -81,7 +81,7 @@ class File:
 def _parse_video(video_id: str, html: str) -> File:
     props = dict(_extract_md_core_props(html))
     return File(
-        video_id,
+        id=video_id,
         title=css.select_text(css.soup(html), ".title"),
         src=MixDropCrawler.parse_url(props["wurl"]),
         thumb=props.get("poster"),

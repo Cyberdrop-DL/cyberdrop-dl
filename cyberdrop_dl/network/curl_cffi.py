@@ -5,6 +5,8 @@ import warnings
 from typing import TYPE_CHECKING, Any, Literal, cast
 
 if TYPE_CHECKING:
+    from pathlib import Path
+
     from curl_cffi import CurlSslVersion
     from curl_cffi.requests import AsyncSession, BrowserTypeLiteral
     from curl_cffi.requests.models import Response as CurlResponse
@@ -27,7 +29,7 @@ def cast_tls(version: Literal["1.2", "1.3"]) -> CurlSslVersion:
             raise ValueError(version)
 
 
-def create_session(config: Config) -> AsyncSession[CurlResponse]:
+def create_session(config: Config, cacert: Path | None = None) -> AsyncSession[CurlResponse]:
     from curl_cffi import CurlFollow, CurlHttpVersion, CurlOpt, CurlSslVersion
     from curl_cffi.aio import AsyncCurl
     from curl_cffi.requests import AsyncSession
@@ -37,7 +39,7 @@ def create_session(config: Config) -> AsyncSession[CurlResponse]:
 
     with warnings.catch_warnings():
         warnings.filterwarnings("ignore", category=CurlCffiWarning)
-        acurl = AsyncCurl(loop=loop)
+        acurl = AsyncCurl(cacert=str(cacert or ""), loop=loop)
 
     net = config.network
 

@@ -67,7 +67,8 @@ class MasahubCrawler(Crawler):
         scrape_item.setup_as_album(title)
         found = False
         async for soup in self.web_pager(scrape_item.url):
-            for new_item in self.iter_children(scrape_item, soup, "article[data-vid] a"):
+            urls = await self.extr_urls(soup, "article[data-vid] a")
+            for new_item in scrape_item.create_children(urls):
                 found = True
                 self.create_task(self.run(new_item))
 

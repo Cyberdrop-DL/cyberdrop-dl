@@ -13,7 +13,7 @@ from cyberdrop_dl.crawlers.crawler import API, Crawler, SupportedPaths
 from cyberdrop_dl.exceptions import ScrapeError
 from cyberdrop_dl.network.http import HTTPConfig
 from cyberdrop_dl.url_objects import AbsoluteHttpURL
-from cyberdrop_dl.utils.dataclass import DictDataclass
+from cyberdrop_dl.utils.dataclass import deserialize, struct
 from cyberdrop_dl.utils.errors import error_handling_wrapper
 
 if TYPE_CHECKING:
@@ -90,7 +90,8 @@ class ArchiveOrgAPI(API):
 
     async def item(self, identifier: str) -> Item:
         metadata = await self.metadata(identifier)
-        return Item.from_dict(
+        return deserialize(
+            Item,
             metadata["metadata"],
             files=tuple(_parse_files(metadata["files"])),
         )
@@ -104,8 +105,8 @@ class ArchiveOrgAPI(API):
         return resp
 
 
-@dataclasses.dataclass(slots=True)
-class Item(DictDataclass):
+@struct
+class Item:
     identifier: str
     mediatype: str
     title: str
@@ -116,8 +117,8 @@ class Item(DictDataclass):
         return self.mediatype == "collection"
 
 
-@dataclasses.dataclass(slots=True)
-class File(DictDataclass):
+@struct(frozen=False)
+class File:
     name: str
     source: str
     format: str
@@ -156,6 +157,6 @@ def _parse_files(files: list[dict[str, Any]]) -> Generator[File]:
         if "mtime" not in file_info:
             continue
 
-        file = File.from_dict(file_info)
+        file = deserialize(File, file_info)
         if file.suffix not in {".torrent", ".sqlite"}:
             yield file

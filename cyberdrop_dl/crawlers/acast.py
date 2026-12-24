@@ -1,11 +1,10 @@
 from __future__ import annotations
 
-import dataclasses
 from typing import TYPE_CHECKING, ClassVar
 
 from cyberdrop_dl.crawlers.crawler import API, Crawler, SupportedPaths
 from cyberdrop_dl.url_objects import AbsoluteHttpURL, ScrapeItem
-from cyberdrop_dl.utils.dataclass import DictDataclass
+from cyberdrop_dl.utils.dataclass import DictDataclass, struct
 from cyberdrop_dl.utils.errors import error_handling_wrapper
 
 if TYPE_CHECKING:
@@ -59,7 +58,7 @@ class ACastCrawler(Crawler):
         await self.handle_file(src, scrape_item, filename, ext, metadata=ep)
 
 
-@dataclasses.dataclass(slots=True)
+@struct
 class Episode(DictDataclass):
     id: str
     title: str
@@ -73,7 +72,7 @@ class Episode(DictDataclass):
 
     def __post_init__(self) -> None:
         if self.episode is None and self.season is not None and self.episodeType == "full":
-            self.episode = 0
+            object.__setattr__(self, "episode", 0)
         if self.episode is not None:
             assert self.season is not None
 
@@ -87,7 +86,7 @@ class Episode(DictDataclass):
         return f"S{self.season:02}E{self.episode:02} - {self.title}"
 
 
-@dataclasses.dataclass(slots=True)
+@struct
 class Show:
     title: str
     episodes: Iterable[Episode]
@@ -105,5 +104,6 @@ class ACastAPI(API):
         api_url = self.ENTRYPOINT / "shows" / show
         resp = await self.request_json(api_url)
         return Show(
-            title := resp["title"], episodes=(Episode.from_dict(ep, show_title=title) for ep in resp["episodes"])
+            title=resp["title"],
+            episodes=(Episode.from_dict(ep, show_title=resp["title"]) for ep in resp["episodes"]),
         )

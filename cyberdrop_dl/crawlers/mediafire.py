@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import asyncio
-import base64
 import itertools
 from collections import deque
 from http import HTTPStatus
@@ -16,7 +15,7 @@ from cyberdrop_dl.crawlers.crawler import API, Crawler, SupportedPaths, URLConfi
 from cyberdrop_dl.exceptions import ScrapeError
 from cyberdrop_dl.network.http import HTTPConfig
 from cyberdrop_dl.url_objects import AbsoluteHttpURL
-from cyberdrop_dl.utils import b64_pad, css, is_blob_or_svg
+from cyberdrop_dl.utils import b64, css, is_blob_or_svg
 from cyberdrop_dl.utils.dataclass import deserialize, struct
 from cyberdrop_dl.utils.errors import error_handling_wrapper
 
@@ -128,7 +127,7 @@ class MediaFireCrawler(Crawler):
 
         await self._walk_folder(scrape_item, folder)
 
-    async def _walk_folder(self, scrape_item: ScrapeItem, folder: Folder):
+    async def _walk_folder(self, scrape_item: ScrapeItem, folder: Folder) -> None:
         downloaded = await self.get_completed_by_album(folder.folderkey)
         path: tuple[str, ...] = ()
         subfolders: deque[tuple[tuple[str, ...], str]] = deque()
@@ -267,7 +266,7 @@ def _extract_dl(html: str) -> str:
         raise ScrapeError(422)
 
     if encoded_url := css.attr_or_none(download_button, "data-scrambled-url"):
-        return base64.b64decode(b64_pad(encoded_url)).decode()
+        return b64.decode(encoded_url).decode()
 
     url = css.attr(download_button, "href")
     if is_blob_or_svg(url):

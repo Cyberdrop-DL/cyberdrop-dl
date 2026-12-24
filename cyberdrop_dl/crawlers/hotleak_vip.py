@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import binascii
 import dataclasses
 import itertools
 import json
@@ -11,7 +10,7 @@ from cyberdrop_dl import aio
 from cyberdrop_dl.crawlers.crawler import Crawler, DownloadConfig, SupportedPaths
 from cyberdrop_dl.network.http import HTTPConfig
 from cyberdrop_dl.url_objects import AbsoluteHttpURL
-from cyberdrop_dl.utils import css
+from cyberdrop_dl.utils import b64, css
 from cyberdrop_dl.utils.errors import error_handling_wrapper
 
 if TYPE_CHECKING:
@@ -149,4 +148,4 @@ class HotLeakVipCrawler(Crawler):
 def _decode_video_url(url: str) -> str:
     # cut first and last 16 characters, reverse, base64 decode
     # TODO: Research if this work on any JW Player
-    return binascii.a2b_base64(url[-17:15:-1]).decode()
+    return b64.decode(url[-17:15:-1]).decode()

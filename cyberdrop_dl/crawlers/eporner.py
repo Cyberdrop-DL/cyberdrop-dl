@@ -117,9 +117,10 @@ class EpornerCrawler(Crawler):
             part, selector = parts
             url = canonical_url / part
             async for soup in self.web_pager(url):
-                for new_scrape_item in self.iter_children(scrape_item, soup, selector):
-                    new_scrape_item.append_folders(name)
-                    self.create_task(self.run(new_scrape_item))
+                urls = await self.extr_urls(soup, selector)
+                for new_item in scrape_item.create_children(urls):
+                    new_item.append_folders(name)
+                    self.create_task(self.run(new_item))
 
     @error_handling_wrapper
     async def playlist(self, scrape_item: ScrapeItem, *, from_profile: bool = False) -> None:
@@ -133,8 +134,9 @@ class EpornerCrawler(Crawler):
             scrape_item.setup_as_album(title)
 
         async for soup in pages:
-            for new_scrape_item in self.iter_children(scrape_item, soup, Selector.VIDEO):
-                self.create_task(self.run(new_scrape_item, check_referer=True))
+            urls = await self.extr_urls(soup, Selector.VIDEO)
+            for new_item in scrape_item.create_children(urls):
+                self.create_task(self.run(new_item, check_referer=True))
 
     @error_handling_wrapper
     async def gallery(self, scrape_item: ScrapeItem) -> None:
@@ -169,8 +171,9 @@ class EpornerCrawler(Crawler):
     async def search_photos(self, scrape_item: ScrapeItem, query: str) -> None:
         scrape_item.setup_as_album(self.create_title(f"{query} [photo search]"))
         async for soup in self.web_pager(scrape_item.url):
-            for new_scrape_item in self.iter_children(scrape_item, soup, ".mbphoto2 > a"):
-                self.create_task(self.run(new_scrape_item))
+            urls = await self.extr_urls(soup, ".mbphoto2 > a")
+            for new_item in scrape_item.create_children(urls):
+                self.create_task(self.run(new_item))
 
     @error_handling_wrapper
     async def video(self, scrape_item: ScrapeItem, video_id: str) -> None:

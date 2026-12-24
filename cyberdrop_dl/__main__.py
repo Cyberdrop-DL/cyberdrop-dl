@@ -1,8 +1,12 @@
 from __future__ import annotations
 
+import logging
 from typing import TYPE_CHECKING
 
+from cyberdrop_dl import __version_patched__
+
 if TYPE_CHECKING:
+    import contextlib
     from collections.abc import Sequence
 
     from rich.console import RenderableType
@@ -24,49 +28,76 @@ def _error_panel(message: RenderableType, title: str = "Error") -> Panel:
     )
 
 
-def run_cdl(args: Sequence[str] | None = None) -> int:
+def _run_cdl(args: Sequence[str] | None = None) -> int:
+    from cyberdrop_dl import system, tracebacks
+    from cyberdrop_dl.cli import app, parse_tokens, register_lazy_modules, should_load_lazy_module
+    from cyberdrop_dl.exceptions import CDLConfigRuntimeErrorsGroup, DatabaseError
+
+    system.ensure_not_running_as_admin()
+    tokens = parse_tokens(args)
+    if should_load_lazy_module(tokens):
+        register_lazy_modules(app)
+
+    try:
+        app(tokens)
+    except DatabaseError as exc:
+        tb = tracebacks.from_exception(exc.with_traceback(None))
+        app.console.print(_error_panel(tb))
+    except CDLConfigRuntimeErrorsGroup as exc_group:
+        tb = tracebacks.from_exception(exc_group)
+        app.console.print(_error_panel(tb, title=exc_group.message or "Invalid Config"))
+    except ValueError as exc:
+        from pydantic_core import ValidationError
+
+        if not isinstance(exc, ValidationError):
+            raise
+        tb = tracebacks.from_exception(exc.with_traceback(None))
+        app.console.print(_error_panel(tb))
+    else:
+        return 0
+
+    return 1
+
+
+def _setup_console() -> contextlib.AbstractContextManager[None]:
     from cyberdrop_dl import tracebacks
     from cyberdrop_dl.logs import setup_console_logging
 
     tracebacks.install_exception_hook()
 
-    with setup_console_logging():
-        from cyberdrop_dl import system
+    return setup_console_logging()
 
-        system.ensure_not_running_as_admin()
 
-        from cyberdrop_dl.cli import app, parse_tokens, register_lazy_modules, should_load_lazy_module
-        from cyberdrop_dl.exceptions import CDLConfigRuntimeErrorsGroup, DatabaseError
+def _warn_if_patched() -> None:
+    if not __version_patched__:
+        return
 
-        tokens = parse_tokens(args)
-        if should_load_lazy_module(tokens):
-            register_lazy_modules(app)
+    import time
+    import warnings
 
-        try:
-            app(tokens)
-        except DatabaseError as exc:
-            tb = tracebacks.from_exception(exc.with_traceback(None))
-            app.console.print(_error_panel(tb))
-        except CDLConfigRuntimeErrorsGroup as exc_group:
-            tb = tracebacks.from_exception(exc_group)
-            app.console.print(_error_panel(tb, title=exc_group.message or "Invalid Config"))
-        except ValueError as exc:
-            from pydantic_core import ValidationError
+    warnings.warn(
+        "The 'cyberdrop-dl-patched' package is deprecated. Please switch to 'cyberdrop-dl'", FutureWarning, stacklevel=3
+    )
+    time.sleep(5)
 
-            if not isinstance(exc, ValidationError):
-                raise
-            tb = tracebacks.from_exception(exc.with_traceback(None))
-            app.console.print(_error_panel(tb))
-        else:
-            return 0
 
-        return 1
+def run_cdl(args: Sequence[str] | None = None) -> int:
+    __tracebackhide__ = True
+    _warn_if_patched()
+    with _setup_console():
+        return _run_cdl(args)
 
 
 def main(args: Sequence[str] | None = None) -> None:
     __tracebackhide__ = True
+
     try:
-        raise SystemExit(run_cdl(args))
+        with _setup_console():
+            logging.captureWarnings(capture=True)
+            _warn_if_patched()
+            logging.captureWarnings(capture=False)
+            raise SystemExit(_run_cdl(args))
+
     except KeyboardInterrupt:
         raise SystemExit(130) from None
 

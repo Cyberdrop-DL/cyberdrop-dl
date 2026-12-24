@@ -121,8 +121,9 @@ class PorntrexCrawler(Crawler):
         else:
             last_page = 1
 
-        for new_scrape_item in self.iter_children(scrape_item, soup, Selector.VIDEOS_OR_ALBUMS):
-            self.create_task(self.run(new_scrape_item))
+        urls = await self.extr_urls(soup, Selector.VIDEOS_OR_ALBUMS)
+        for new_item in scrape_item.create_children(urls):
+            self.create_task(self.run(new_item))
 
         await self._ajax_pagination(scrape_item, last_page)
 
@@ -134,9 +135,10 @@ class PorntrexCrawler(Crawler):
             albums_url = scrape_item.url / "albums"
             soup = await self.request_soup(albums_url)
 
-            for new_scrape_item in self.iter_children(scrape_item, soup, Selector.ALBUMS):
-                new_scrape_item.append_folders("albums")
-                self.create_task(self.run(new_scrape_item))
+            urls = await self.extr_urls(soup, Selector.ALBUMS)
+            for new_item in scrape_item.create_children(urls):
+                new_item.append_folders("albums")
+                self.create_task(self.run(new_item))
 
     async def _ajax_pagination(self, scrape_item: ScrapeItem, last_page: int, **kwargs: str) -> None:  # noqa: C901
         if last_page == 1:
@@ -175,5 +177,6 @@ class PorntrexCrawler(Crawler):
             page_url = page_url.update_query({from_param_name: page})
             soup = await self.request_soup(page_url)
 
-            for new_scrape_item in self.iter_children(scrape_item, soup, Selector.VIDEOS_OR_ALBUMS):
-                self.create_task(self.run(new_scrape_item))
+            urls = await self.extr_urls(soup, Selector.VIDEOS_OR_ALBUMS)
+            for new_item in scrape_item.create_children(urls):
+                self.create_task(self.run(new_item))

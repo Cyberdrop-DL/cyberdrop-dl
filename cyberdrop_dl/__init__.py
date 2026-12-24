@@ -5,31 +5,34 @@ import importlib.metadata
 TYPE_CHECKING = False
 
 if TYPE_CHECKING:
-    from collections.abc import Generator
+    from collections.abc import Iterable
 
-__dist_name__ = "cyberdrop-dl-patched"
-_dist = None
-__version__ = importlib.metadata.version(__dist_name__)
-__repo_url__ = "https://github.com/Cyberdrop-DL/cyberdrop-dl"
+
+def _version_or_none(pkg: str) -> str | None:
+    try:
+        return importlib.metadata.version(pkg)
+    except importlib.metadata.PackageNotFoundError:
+        return None
 
 
 def distribution() -> importlib.metadata.Distribution:
-    global _dist  # noqa: PLW0603
-    if _dist is None:
-        _dist = importlib.metadata.distribution(__dist_name__)
-    return _dist
+    # TODO: drop this function on v11
+    return _distribution
 
 
-def dependencies() -> Generator[tuple[str, str | None]]:
+def dependencies() -> Iterable[tuple[str, str | None]]:
     import re
 
-    for req in distribution().requires or []:
+    for req in _distribution.requires or ():
         m = re.match(r"^[A-Za-z0-9]([A-Za-z0-9._-]*[A-Za-z0-9])?", req)
         assert m is not None
         pkg = m.group(0)
-        try:
-            version = importlib.metadata.version(pkg)
-        except importlib.metadata.PackageNotFoundError:
-            version = None
-
+        version = _version_or_none(pkg)
         yield pkg, version
+
+
+__dist_name__ = "cyberdrop-dl"
+_distribution = importlib.metadata.distribution(__dist_name__)
+__repo_url__ = "https://github.com/Cyberdrop-DL/cyberdrop-dl"
+__version__ = _distribution.version
+__version_patched__ = _version_or_none("cyberdrop-dl-patched")

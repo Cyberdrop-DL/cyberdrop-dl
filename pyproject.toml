@@ -1,6 +1,6 @@
 [project]
-name = "cyberdrop-dl-patched"
-version = "10.18.0dev0"
+name = "cyberdrop-dl"
+version = "10.19.0dev2"
 authors = [{name = "Jacob B", email = "admin@script-ware.net"}]
 classifiers = [
     "Development Status :: 5 - Production/Stable",
@@ -20,32 +20,32 @@ dependencies = [
     "aiohttp >=3.14.5, < 4.0.0",
     "aiolimiter >=1.3.0",
     "async-mega-py >=3.0.0",
-    "backports.zstd >=1.8.1; implementation_name=='cpython' and python_version < '3.14'",
+    "backports.zstd >=1.9.0; implementation_name=='cpython' and python_version < '3.14'",
     "beautifulsoup4 >=4.15.0",
     "brotli >=1.2.1; implementation_name=='cpython' and sys_platform!='ios'",
     "certifi >=2026.11.20",
     "cffi == 2.1.1",
-    "curl-cffi >=0.17.0,<0.18.0; implementation_name == 'cpython' ",
-    "cyclopts>=5.3.3,<6.0.0",
-    "idna>=3.20",
+    "curl-cffi >=0.17.1,<0.18.0; implementation_name == 'cpython' ",
+    "cyclopts>=5.9.0,<6.0.0",
+    "idna>=3.22",
     "imagesize >= 2.0.1",
     "m3u8 >=6.0.0",
     "markdown>=3.11.1",
-    "multidict>=7.2.1",
+    "multidict>=7.3.0",
     "propcache>=0.5.4",
     "psutil >=7.2.1; sys_platform != 'android'",
     "pycparser >= 3.12.0",
-    "pycryptodome >=4.6.0",
+    "pycryptodome >=4.8.0",
     "pydantic >= 2.14.1,<2.16.0",
-    "pyyaml >=6.0.4",
+    "pyyaml >=6.0.5",
     "questionary>=2.1.1",
     "rich >=15.0.0",
     "rich-rst==2.2.0",
     "send2trash >=2.2.0",
-    "soupsieve >=4.1.3",
+    "soupsieve >=4.1.6",
     "typing-extensions>=4.16.0",
     "wassima>=2.1.5",
-    "wcwidth>=0.9.4",
+    "wcwidth>=0.9.6",
     "xxhash >=4.0.2"
 ]
 description = "Bulk downloader for multiple file hosts"
@@ -58,20 +58,19 @@ requires-python = ">=3.12"
 
 [project.optional-dependencies]
 apprise = [
-    "apprise >=2.3.0,<3.0.0",
+    "apprise >=2.4.0,<3.0.0",
     "click ==8.5.1",
     "oauthlib>=4.0.1",
-    "urllib3>=2.8.0",  # Transient dep with CVE
+    "urllib3>=2.8.1",  # Transient dep with CVE
     'pywin32>=312; platform_system == "Windows"',
     'tzdata>=2026.6; platform_system == "Windows"'
 ]
 lxml = ["lxml>=6.2.1"]
-wreq = ["wreq>=0.13.0"]
+wreq = ["wreq>=0.13.1"]
 
 [project.scripts]
 cyberdrop = "cyberdrop_dl.__main__:main"
 cyberdrop-dl = "cyberdrop_dl.__main__:main"
-cyberdrop-dl-patched = "cyberdrop_dl.__main__:main"
 
 [project.urls]
 Changelog = "https://github.com/Cyberdrop-DL/cyberdrop-dl/blob/main/CHANGELOG.md"
@@ -80,15 +79,16 @@ Issues = "https://github.com/Cyberdrop-DL/cyberdrop-dl/issues"
 Repository = "https://github.com/Cyberdrop-DL/cyberdrop-dl"
 
 [build-system]
-build-backend = "uv_build"
-requires = ["uv_build>=0.13.5,<0.14.0"]
+build-backend = "hatchling.build"
+requires = ["hatchling>=1.33.0"]
 
 [dependency-groups]
 dev = [
-    "prek>=0.5.7",
+    "aiosqlite",
+    "prek>=0.6.2",
     "pytest-asyncio>=1.4.1",
     "pytest>=9.1.1",
-    "ruff>=0.17.4,<0.18.0"
+    "ruff>=0.17.8,<0.18.0"
 ]
 
 [tool.basedpyright]
@@ -118,6 +118,20 @@ omit = [
     "cyberdrop_dl/crawlers/*",
     "tests/*"
 ]
+
+[tool.hatch.build.targets.sdist]
+include = [
+    "/vendor",
+    "CHANGELOG.md",
+    "cyberdrop_dl/",
+    "README.md"
+]
+
+[tool.hatch.build.targets.wheel]
+include = ["cyberdrop_dl"]
+
+[tool.hatch.build.targets.wheel.force-include]
+"vendor/aiosqlite/aiosqlite" = "cyberdrop_dl/_aiosqlite"
 
 [tool.pytest.ini_options]
 addopts = ["--tb=short", "-ra", "-s", "-v"]
@@ -149,7 +163,7 @@ extend-safe-fixes = [
     "TC"  # move import from and to TYPE_CHECKING blocks
 ]
 ignore = [
-    "ANN",  # flake8-annotations
+    "ANN401",  # Any type
     "COM812",  # missing-trailing-comma
     "CPY001",  # Missing copyright notice at top of file
     "D",  # Documentation
@@ -180,11 +194,11 @@ extend-allowed-calls = ["cyberdrop_dl.context.enter"]
 
 [tool.ruff.lint.flake8-import-conventions]
 banned-from = [
-    "base64",
     "cyberdrop_dl.aio",
     "cyberdrop_dl.context",
     "cyberdrop_dl.stats",
     "cyberdrop_dl.tracebacks",
+    "cyberdrop_dl.xdg",
     "dataclasses",
     "datetime",
     "functools",
@@ -203,7 +217,8 @@ banned-from = [
 
 [tool.ruff.lint.flake8-tidy-imports.banned-api]
 "asyncio.gather".msg = "Use aio.gather instead"
-"xml.etree".msg = "Use utils.xml instead"
+"base64".msg = "Use utils.b64"
+"xml.etree".msg = "Use utfils.xml instead"
 
 [tool.ruff.lint.per-file-ignores]
 "**/{tests,docs,scripts}/*" = [
@@ -231,10 +246,7 @@ spaces_indent_inline_array = 4
 
 [tool.uv]
 default-groups = "all"
-exclude-newer = "7 days"
-required-version = ">=0.13.5"
+required-version = ">=0.13.13"
 
-[tool.uv.build-backend]
-module-name = ["cyberdrop_dl"]
-module-root = ""
-source-include = ["CHANGELOG.md", "README.md"]
+[tool.uv.sources]
+aiosqlite = {path = "./vendor/aiosqlite"}

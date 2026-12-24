@@ -1,13 +1,14 @@
 from __future__ import annotations
 
-import dataclasses
+from collections.abc import Generator
 from typing import TYPE_CHECKING, Any, ClassVar, Self, override
 
 from cyberdrop_dl.crawlers.vk import full_res_img, try_parse_url
 from cyberdrop_dl.exceptions import ScrapeError
 from cyberdrop_dl.mediaprops import ISO639Subtitle
+from cyberdrop_dl.url_objects import AbsoluteHttpURL
 from cyberdrop_dl.utils import css
-from cyberdrop_dl.utils.dataclass import deserialize
+from cyberdrop_dl.utils.dataclass import deserialize, struct
 from cyberdrop_dl.utils.urls import parse_http_url
 
 if TYPE_CHECKING:
@@ -20,7 +21,7 @@ class APIObject:
     parse = classmethod(deserialize)
 
 
-@dataclasses.dataclass(slots=True, frozen=True)
+@struct
 class Owned(APIObject):
     id: int
     owner_id: int
@@ -30,7 +31,7 @@ class Owned(APIObject):
         return f"{self.owner_id}_{self.id}"
 
 
-@dataclasses.dataclass(slots=True, frozen=True)
+@struct
 class Post(Owned):
     date: int
     from_id: int
@@ -38,7 +39,7 @@ class Post(Owned):
     text: str | None = None
 
 
-@dataclasses.dataclass(slots=True, frozen=True)
+@struct
 class Owner(APIObject):
     id: int
     type: str
@@ -54,7 +55,7 @@ class Owner(APIObject):
         )
 
 
-@dataclasses.dataclass(slots=True, frozen=True)
+@struct
 class Format(APIObject):
     name: str
     url: AbsoluteHttpURL
@@ -65,7 +66,7 @@ class Format(APIObject):
         return (not self.hls, self.height or 0)
 
 
-@dataclasses.dataclass(slots=True, frozen=True)
+@struct
 class Video(Owned):
     thumb: str | None
     date: int
@@ -89,7 +90,7 @@ class Video(Owned):
         if restriction := video.get("content_restricted_message") or video.get("restriction", {}).get("text"):
             restriction = css.unescape(restriction)
 
-        def subs():
+        def subs() -> Generator[ISO639Subtitle]:
             for sub in video.get("subtitles") or video.get("subs") or ():
                 if url := sub.get("url"):
                     yield ISO639Subtitle(
@@ -117,7 +118,7 @@ class Video(Owned):
         return f"{self.prefix}{self.slug}"
 
 
-@dataclasses.dataclass(slots=True, frozen=True)
+@struct
 class PhotoSize(APIObject):
     TYPES: ClassVar[tuple[str, ...]] = (
         "base",
@@ -148,7 +149,7 @@ class PhotoSize(APIObject):
         return (self.height or 0, self.width or 0)
 
 
-@dataclasses.dataclass(slots=True, frozen=True)
+@struct
 class Photo(Owned):
     date: int
     sources: tuple[PhotoSize, ...]
@@ -175,7 +176,7 @@ class Photo(Owned):
         return deserialize(cls, photo, sources=tuple(sources()))
 
 
-@dataclasses.dataclass(slots=True, frozen=True)
+@struct
 class Audio(Owned):
     title: str
     date: int
@@ -189,7 +190,7 @@ class Audio(Owned):
         return f"audio{self.slug}"
 
 
-@dataclasses.dataclass(slots=True, frozen=True)
+@struct
 class AudioPlaylist(Owned):
     title: str
     count: int
@@ -208,20 +209,20 @@ class AudioPlaylist(Owned):
         return deserialize(cls, playlist, thumb=Graffiti.parse(g) if (g := playlist.get("photo")) else None)
 
 
-@dataclasses.dataclass(slots=True, frozen=True)
+@struct
 class VideoPlaylist(Owned):
     title: str
     count: int
 
 
-@dataclasses.dataclass(slots=True, frozen=True)
+@struct
 class Graffiti(APIObject):  # Old photo format
     sizes: dict[int, AbsoluteHttpURL]
 
     @override
     @classmethod
     def parse(cls, photo: dict[str, Any]) -> Self:
-        def sizes():
+        def sizes() -> Generator[tuple[int, AbsoluteHttpURL]]:
             for name, value in photo.items():
                 match name.partition("_"):
                     case ["photo", _, size] if size and (url := try_parse_url(value)):
@@ -236,7 +237,7 @@ class Graffiti(APIObject):  # Old photo format
         return url
 
 
-@dataclasses.dataclass(slots=True, frozen=True)
+@struct
 class File(Owned):
     title: str
     ext: str
@@ -248,7 +249,7 @@ class File(Owned):
         return f"doc{self.slug}"
 
 
-@dataclasses.dataclass(slots=True, frozen=True)
+@struct
 class Link(APIObject):
     url: str
     title: str
@@ -256,7 +257,7 @@ class Link(APIObject):
     caption: str | None = None
 
 
-@dataclasses.dataclass(slots=True, frozen=True)
+@struct
 class Album(Owned):
     title: str | None = None
     created: int | None = None
@@ -266,7 +267,7 @@ class Album(Owned):
         return f"album{self.slug}"
 
 
-@dataclasses.dataclass(slots=True, frozen=True)
+@struct
 class CatalogSection(APIObject):
     id: str
     next_from: str | None

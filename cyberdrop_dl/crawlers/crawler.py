@@ -7,6 +7,7 @@ import logging
 import re
 from abc import ABC, abstractmethod
 from collections import Counter
+from collections.abc import Callable
 from pathlib import Path
 from types import MappingProxyType
 from typing import TYPE_CHECKING, Any, ClassVar, Concatenate, Final, Literal, Self, Unpack, final
@@ -224,9 +225,11 @@ class Crawler(HTTPMixin, HLSMixin, ABC):
 
     @final
     @staticmethod
-    def db_path_builder(key: Literal["url", "name", "path", "path_qs", "path_qs_frag", "path_frag"]):
+    def db_path_builder[T: Crawler](
+        key: Literal["url", "name", "path", "path_qs", "path_qs_frag", "path_frag"],
+    ) -> Callable[[type[T]], type[T]]:
 
-        def apply[T: Crawler](cls: type[T]) -> type[T]:
+        def apply(cls: type[T]) -> type[T]:
             cls.__db_path__ = staticmethod(_DB_PATH_BUILDERS[key])
             return URLConfig(ignore_fragment=not ("frag" in key or key == "url"))(cls)
 
@@ -436,7 +439,7 @@ class Crawler(HTTPMixin, HLSMixin, ABC):
 
     @final
     @classmethod
-    def get_logger(cls, name: str | None = None):
+    def get_logger(cls, name: str | None = None) -> _CrawlerLogger:
         return _get_logger(name or cls.FOLDER_DOMAIN)
 
     @final
@@ -524,7 +527,7 @@ class Crawler(HTTPMixin, HLSMixin, ABC):
             raise exc
 
     @final
-    def new_task_id(self, url: AbsoluteHttpURL):
+    def new_task_id(self, url: AbsoluteHttpURL) -> contextlib.AbstractContextManager[None]:
         """Creates a new task_id (shows the URL in the UI and logs)"""
         self.log.info(f"Scraping {url}")
         context.ORIGIN.set(url.origin())
@@ -998,6 +1001,14 @@ class Crawler(HTTPMixin, HLSMixin, ABC):
                 yield cls.parse_url(url, origin)
 
     @final
+    @classmethod
+    @aio.to_thread
+    def extr_urls(
+        cls, tag: Tag, selector: str, attribute: str = "href", origin: AbsoluteHttpURL | None = None
+    ) -> list[AbsoluteHttpURL]:
+        return list(cls.iter_urls(tag, selector, attribute, origin=origin))
+
+    @final
     async def make_album_checker(self, album_id: str) -> Callable[[AbsoluteHttpURL], bool]:
         results = await self.get_album_results(album_id)
 
@@ -1046,7 +1057,7 @@ class Crawler(HTTPMixin, HLSMixin, ABC):
         while True:
             soup = await self.request_soup(page_url, impersonate=impersonate)
             yield soup
-            page_url_str = get_next_page(soup)
+            page_url_str = await asyncio.to_thread(get_next_page, soup)
             if not page_url_str:
                 break
             page_url = self.parse_url(page_url_str, relative_to=relative_to, trim=trim)

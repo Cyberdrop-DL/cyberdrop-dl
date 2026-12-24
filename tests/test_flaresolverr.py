@@ -1,5 +1,6 @@
 import os
 from collections.abc import AsyncGenerator
+from typing import Any
 
 import aiohttp
 import pytest
@@ -216,7 +217,7 @@ _CF_BLOCKED = (
 async def test_request_error_response(
     monkeypatch: pytest.MonkeyPatch, message: str, expected_error: type[Exception], *, disabled: bool
 ) -> None:
-    async def fake_request(*_, **__) -> Response:
+    async def fake_request(*_: Any, **__: Any) -> Response:
         return Response.parse(1, {"status": "error", "message": message})
 
     async with aiohttp.ClientSession() as session:

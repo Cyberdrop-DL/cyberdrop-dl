@@ -1,13 +1,12 @@
 from __future__ import annotations
 
-import base64
 import json
 from typing import TYPE_CHECKING, Any, ClassVar, Final
 
 from cyberdrop_dl.crawlers.crawler import Crawler, SupportedPaths
 from cyberdrop_dl.mediaprops import Resolution
 from cyberdrop_dl.url_objects import AbsoluteHttpURL
-from cyberdrop_dl.utils import extr_text, xor_decrypt
+from cyberdrop_dl.utils import b64, extr_text, xor_decrypt
 from cyberdrop_dl.utils.errors import error_handling_wrapper
 
 if TYPE_CHECKING:
@@ -19,7 +18,7 @@ _KEY: Final = b"G7#kP!2qZxV9mRwL"
 
 def _decode_config(config_text: str) -> dict[str, Any]:
     _, payload = config_text.split("~", 1)
-    config_bytes = base64.b64decode(payload)
+    config_bytes = b64.decode(payload)
     return json.loads(xor_decrypt(config_bytes, _KEY))
 
 

@@ -37,7 +37,7 @@ known_bad_hosts: set[str] = set()
 
 @final
 class Selector:
-    ALBUM_FILES = "script:-soup-contains('window.albumFiles = ')"
+    ALBUM_FILES = "script:-soup-contains('window.albumFiles ='), script:-soup-contains('window.albumFiles=')"
     DOWNLOAD_BTN = "a.btn.ic-download-01"
     SERVER_UNDER_MAINTENANCE = "h2:-soup-contains('Server under maintenance')"
     JS_VARS = "script:-soup-contains-own('var jsCDN')"
@@ -136,8 +136,9 @@ class BunkrCrawler(Crawler):
         sleep = aio.periodic_sleep(10)
 
         downloaded = await self.get_completed_by_album(album_id)
+        files = await css.aselect_text(soup, Selector.ALBUM_FILES)
         async with aio.non_cancelling_taskgroup() as tg:
-            for file in self._parse_files(css.select_text(soup, Selector.ALBUM_FILES)):
+            for file in self._parse_files(files):
                 # This is not the real src but our custom __db_path__ will resolve it to the same db entry
                 if self.parse_url(file.cdnEndpoint) in downloaded:
                     continue
@@ -352,6 +353,7 @@ def _make_album_parser() -> Callable[[str], Generator[File]]:
     def decode(content: str) -> Generator[File]:
         file: dict[str, Any]
         for file in json.loads(content):
+            file.setdefault("cdnEndpoint", "/" + file["name"])
             yield File(**file)
 
     def parse(album_js: str) -> Generator[File]:

@@ -50,6 +50,7 @@ TERMUX = {
     for k, v in os.environ.items()
     if k.startswith("TERMUX_")
 }
+VIRTUAL_MOUNT_RESOLVE_TIMEOUT = float(_env("VIRTUAL_MOUNT_RESOLVE_TIMEOUT") or 0.5)
 
 
 # CRAWLERS

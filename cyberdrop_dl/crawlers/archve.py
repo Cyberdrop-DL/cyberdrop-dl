@@ -1,20 +1,25 @@
 from __future__ import annotations
 
 import asyncio
-import base64
-import dataclasses
 import hashlib
 import time
-from typing import ClassVar, override
+from typing import ClassVar, final, override
 
 from cyberdrop_dl import aio
 from cyberdrop_dl.crawlers.crawler import API, Crawler, SupportedPaths, auto_task_id
 from cyberdrop_dl.exceptions import NoExtensionError, ScrapeError
 from cyberdrop_dl.network.http import HTTPConfig
 from cyberdrop_dl.url_objects import AbsoluteHttpURL, ScrapeItem
-from cyberdrop_dl.utils import b64_pad, css, extr_text
+from cyberdrop_dl.utils import b64, css, extr_text
 from cyberdrop_dl.utils.crypto import aes_cbc_decrypt, aes_unpad
+from cyberdrop_dl.utils.dataclass import struct
 from cyberdrop_dl.utils.errors import error_handling_wrapper
+
+
+@final
+class Selector:
+    VIDEOS = ".media-section[aria-labelledby='profile-videos-heading'] .media-grid .media-card"
+    ALBUMS = ".media-section[aria-labelledby='profile-albums-heading'] .album-row .media-card"
 
 
 @HTTPConfig(probe_method="GET")
@@ -36,6 +41,7 @@ class ArchveCrawler(Crawler):
     def __post_init__(self) -> None:
         self.api: ArchveAPI = ArchveAPI.from_crawler(self)
 
+    @override
     async def fetch(self, scrape_item: ScrapeItem) -> None:
         match scrape_item.url.parts[1:]:
             case ["watch", video_id]:
@@ -112,13 +118,11 @@ class ArchveCrawler(Crawler):
         scrape_item.setup_as_profile(self.create_title(f"{name} [user]", user_id))
 
         sleep = aio.periodic_sleep(10)
+
         async with aio.non_cancelling_taskgroup() as tg:
             async for soup in pages:
-                for child in self.iter_children(
-                    scrape_item,
-                    soup,
-                    ".media-section[aria-labelledby='profile-videos-heading'] .media-grid .media-card",
-                ):
+                urls = await self.extr_urls(soup, Selector.VIDEOS)
+                for child in scrape_item.create_children(urls):
                     tg.create_task(self._video_task(child, child.url.name))
                     await sleep()
 
@@ -127,28 +131,26 @@ class ArchveCrawler(Crawler):
         soup = await self.request_soup(self.PRIMARY_URL / "u" / user_id)
         name = css.select_text(soup, "h1")
         scrape_item.setup_as_profile(self.create_title(f"{name} [user]", user_id))
-
-        for child in self.iter_children(
-            scrape_item, soup, ".media-section[aria-labelledby='profile-albums-heading'] .album-row .media-card"
-        ):
+        urls = await self.extr_urls(soup, Selector.ALBUMS)
+        for child in scrape_item.create_children(urls):
             self.create_task(self.run(child))
 
 
-@dataclasses.dataclass(slots=True, frozen=True)
+@struct
 class User:
     name: str
     id: str
     url: AbsoluteHttpURL
 
 
-@dataclasses.dataclass(slots=True, frozen=True)
+@struct
 class Album:
     name: str
     id: str
     videos: tuple[AbsoluteHttpURL, ...]
 
 
-@dataclasses.dataclass(slots=True, frozen=True)
+@struct
 class Video:
     id: str
     title: str
@@ -178,7 +180,7 @@ class ArchveAPI(API):
 
         for retry in range(1, 11):
             html = await self.request_text(embed_url.with_query(t=time.time_ns()))
-            player = base64.b64decode(b64_pad(extr_text(html, 'playerB64 = "', '";'))).decode("utf8")
+            player = b64.decode(extr_text(html, 'playerB64 = "', '";')).decode("utf8")
             url = extr_text(player, "const videoURL=", ",").strip("'")
             passphase = extr_text(player, "decryptLink(videoURL,", "),").strip("'")
             cred = url, passphase
@@ -229,7 +231,7 @@ def _parse_album(html: str) -> Album:
     )
 
 
-def _evp_bytes_to_key(data: bytes, salt: bytes, key_len: int, iv_len: int):
+def _evp_bytes_to_key(data: bytes, salt: bytes, key_len: int, iv_len: int) -> tuple[bytes, bytes]:
     out = b""
     previous = b""
 
@@ -241,7 +243,7 @@ def _evp_bytes_to_key(data: bytes, salt: bytes, key_len: int, iv_len: int):
 
 
 def _decrypt_cjs(ciphertext: str, password: str) -> str:
-    raw = base64.b64decode(b64_pad(ciphertext))
+    raw = b64.decode(ciphertext)
     if not raw.startswith(b"Salted__"):
         raise ValueError("Unsupported ciphertext: missing Salted__ header")
 

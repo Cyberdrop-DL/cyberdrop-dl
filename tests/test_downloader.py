@@ -50,7 +50,7 @@ async def test_probe_duration_is_skipped_on_default_config(manager: Manager) -> 
         original_filename="filename.mp4",
         uploaded_at=None,
     )
-    with mock.patch("cyberdrop_dl.ffmpeg.probe") as fn:
+    with mock.patch("cyberdrop_dl.ffprobe.probe") as fn:
         result = await filter_by_duration(item, manager.config)
         assert not result
 

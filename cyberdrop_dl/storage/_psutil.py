@@ -6,17 +6,22 @@ import asyncio
 import dataclasses
 import functools
 import logging
+import multiprocessing
+import os.path
 from collections import defaultdict
 from pathlib import Path
 from typing import TYPE_CHECKING, Final
 
 import psutil
 
+from cyberdrop_dl import env
 from cyberdrop_dl.models.validators import bytesize_to_str
 from cyberdrop_dl.utils.dataclass import DictDataclass
 
 if TYPE_CHECKING:
-    from collections.abc import Generator
+    from collections.abc import Generator, Iterable
+
+    from psutil._ntuples import sdiskpart
 
 
 logger = logging.getLogger(__name__)
@@ -31,7 +36,7 @@ _free_space: dict[Path, int] = {}
 @dataclasses.dataclass(frozen=True, slots=True, order=True)
 class DiskPartition:
     mountpoint: Path
-    device: Path = dataclasses.field(compare=False)
+    device: str = dataclasses.field(compare=False)
     fstype: str = dataclasses.field(compare=False)
     opts: str = dataclasses.field(compare=False)
 
@@ -113,7 +118,9 @@ def _is_fuse_fs(path: Path) -> bool:
 
 def _partitions() -> tuple[DiskPartition, ...]:
     if not _PARTITIONS:
-        _PARTITIONS.extend(_get_disk_partitions())
+        _PARTITIONS.extend(sorted(_get_disk_partitions(), key=lambda s: str(s.mountpoint).casefold()))
+        if env.DEBUG_MODE:
+            logger.debug("%s", {"SYSTEM PARTITIONS": (p.__json__() for p in _PARTITIONS)})
     return tuple(_PARTITIONS)
 
 
@@ -178,20 +185,47 @@ def _drive_as_path(drive: str) -> Path:
     return Path(f"{drive}/" if is_mapped_drive else drive)
 
 
+SYSTEM_MOUNTS = tuple(map(Path, ("/sys", "/dev", "/proc", "/boot", "/var")))
+
+
+def _get_mounts(*, physical_devices_only: bool) -> Iterable[tuple[Path, sdiskpart]]:
+    for diskpart in psutil.disk_partitions(all=not physical_devices_only):
+        mount = Path(os.path.normpath(diskpart.mountpoint))
+        if not psutil.WINDOWS and any(mount.is_relative_to(m) for m in SYSTEM_MOUNTS):
+            continue
+        yield mount, diskpart
+
+
 def _get_disk_partitions() -> Generator[DiskPartition]:
-    for diskpart in psutil.disk_partitions(all=True):
-        try:
-            # Resolve converts any mapped drive to UNC paths (windows)
-            yield DiskPartition(
-                Path(diskpart.mountpoint).resolve(),
-                Path(diskpart.device).resolve(),
-                diskpart.fstype,
-                diskpart.opts,
-            )
-        except OSError as e:
-            logger.error(
-                f"Unable to get information about {diskpart.mountpoint}. All files with that mountpoint as target will be skipped: {e!r}"
-            )
+    mounts = dict(_get_mounts(physical_devices_only=True))
+    virtual_mounts = {mount: m for mount, m in _get_mounts(physical_devices_only=False) if mount not in mounts}
+    skip_msg = "All downloads with that mountpoint as target will be skipped"
+    # Resolve converts any mapped drive to UNC paths (windows), but it can hand indefinently on unix with non physical devices
+    for options, virtual in [(mounts, False), (virtual_mounts, True)]:
+        for mount, diskpart in options.items():
+            try:
+                real_mount = _resolve_with_process(mount) if virtual else mount.resolve()
+            except TimeoutError:
+                logger.error(
+                    "Unable to get information about virtual mount '%s' after %s seconds. %s",
+                    mount,
+                    env.VIRTUAL_MOUNT_RESOLVE_TIMEOUT,
+                    skip_msg,
+                )
+            except OSError as e:
+                logger.error(
+                    "Unable to get information about '%s'. %s: %r",
+                    mount,
+                    skip_msg,
+                    e,
+                )
+            else:
+                yield DiskPartition(
+                    real_mount,
+                    diskpart.device,
+                    diskpart.fstype,
+                    diskpart.opts,
+                )
 
 
 async def _check_nt_network_drive(folder: Path) -> None:
@@ -231,8 +265,34 @@ async def _check_nt_network_drive(folder: Path) -> None:
             is_dir = False
 
         if is_dir:
-            _PARTITIONS.append(DiskPartition(folder_drive, folder_drive, "network_drive", ""))
+            _PARTITIONS.append(DiskPartition(folder_drive, str(folder_drive), "network_drive", ""))
             _get_mount_point.cache_clear()
 
         else:
             _UNAVAILABLE.add(folder_drive)
+
+
+def _resolve_worker(path: Path, queue: multiprocessing.Queue[Path | Exception]) -> None:
+    try:
+        queue.put(path.resolve())
+    except Exception as e:  # noqa: BLE001
+        queue.put(e)
+
+
+def _resolve_with_process(path: Path, timeout: float = env.VIRTUAL_MOUNT_RESOLVE_TIMEOUT) -> Path:
+    queue: multiprocessing.Queue[Path | Exception] = multiprocessing.Queue()
+    process = multiprocessing.Process(target=_resolve_worker, args=(path, queue))
+    process.start()
+    process.join(timeout)
+    try:
+        if process.is_alive():
+            process.terminate()
+            process.join()
+            raise TimeoutError
+        result = queue.get_nowait()
+        if isinstance(result, Exception):
+            raise result
+        return result
+
+    finally:
+        queue.close()

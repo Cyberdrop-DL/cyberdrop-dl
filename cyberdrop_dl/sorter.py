@@ -12,7 +12,7 @@ from typing import TYPE_CHECKING, Self
 
 import imagesize
 
-from cyberdrop_dl import aio, ffmpeg
+from cyberdrop_dl import aio, ffprobe
 from cyberdrop_dl.constants import FileExt, TempExt
 from cyberdrop_dl.models.validators import strings
 from cyberdrop_dl.progress.sorting import SortingUI, SortStats
@@ -296,8 +296,8 @@ def _move_file(
         return None
 
 
-async def _try_probe(kind: str, file: Path) -> ffmpeg.FFprobeResult | None:
+async def _try_probe(kind: str, file: Path) -> ffprobe.FFprobeResult | None:
     try:
-        return await ffmpeg.probe(file)
+        return await ffprobe.probe(file)
     except (RuntimeError, CalledProcessError, OSError):
         logger.exception("Unable to get %s properties of '%s'", kind, file)

@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import dataclasses
 import json
 from typing import TYPE_CHECKING, Any, ClassVar
 
@@ -8,6 +7,7 @@ from cyberdrop_dl import aio
 from cyberdrop_dl.crawlers.crawler import Crawler, SupportedDomains, SupportedPaths, auto_task_id
 from cyberdrop_dl.url_objects import AbsoluteHttpURL
 from cyberdrop_dl.utils import css
+from cyberdrop_dl.utils.dataclass import struct
 from cyberdrop_dl.utils.errors import error_handling_wrapper
 
 if TYPE_CHECKING:
@@ -18,7 +18,7 @@ if TYPE_CHECKING:
     from cyberdrop_dl.url_objects import ScrapeItem
 
 
-@dataclasses.dataclass(slots=True, frozen=True)
+@struct
 class Image:
     base_url: str
     width: int
@@ -30,7 +30,9 @@ class Image:
     @staticmethod
     def parse(protobuf: list[Any]) -> Image:
         return Image(
-            *protobuf[1][0:3],
+            base_url=protobuf[1][0],
+            width=protobuf[1][1],
+            height=protobuf[1][2],
             display_id=protobuf[0],
             date=protobuf[2] // 1000,
             id=protobuf[3],
