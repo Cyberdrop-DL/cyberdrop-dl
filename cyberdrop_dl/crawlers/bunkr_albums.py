@@ -18,7 +18,7 @@ if TYPE_CHECKING:
 @final
 class Selector:
     CAPTCHA = "h1:-soup-contains.own('Checkpoint | Sentinel')"
-    NEXT_PAGE = "a.btn-ghost:-soup-contains(Next)[href*='search=']"
+    NEXT_PAGE = "a.btn-ghost:-soup-contains('Next')[href*='search=']"
     ALBUMS = "main .grid a.group.card-hover"
 
 

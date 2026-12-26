@@ -24,7 +24,7 @@ if TYPE_CHECKING:
 class Selector:
     FILES = ".file-item[onclick]"
     SUBFOLDER = ".subfolder-item[href]"
-    NEXT_PAGE = "a.page-link:-soup-contains(→)"
+    NEXT_PAGE = "a.page-link:-soup-contains('→')"
     FILE_DETAILS = "#detailsContent"
 
 
@@ -194,7 +194,7 @@ def _parse_file(soup: BeautifulSoup) -> File:
     file_details = css.select(soup, Selector.FILE_DETAILS)
 
     def file_attr(name: str) -> str:
-        return css.select_text(file_details, f"span:-soup-contains({name}) + span")
+        return css.select_text(file_details, f"span:-soup-contains('{name}') + span")
 
     def file_hash() -> Hash | None:
         for name, attr in (("sha256", "SHA-256"), ("md5", "MD5")):

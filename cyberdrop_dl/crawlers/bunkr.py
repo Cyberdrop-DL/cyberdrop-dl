@@ -298,7 +298,7 @@ class BunkrAPI(API):
         soup = await self.request_soup(url)
         name = css.select(soup, "script[data-v]", "data-v")
         try:
-            script = css.select_text(soup, "script:-soup-contains-own(ogname)")
+            script = css.select_text(soup, "script:-soup-contains-own('ogname')")
         except css.SelectorError:
             original = None
         else:

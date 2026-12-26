@@ -63,7 +63,7 @@ class WebmShareCrawler(Crawler):
 
         soup = await self.request_soup_w_form(scrape_item.url)
         title = css.select_text(soup, "h1") or video_id
-        added = css.select_text(soup, "span > small:-soup-contains-own(Added)").partition(" ")[-1]
+        added = css.select_text(soup, "span > small:-soup-contains-own('Added')").partition(" ")[-1]
         scrape_item.uploaded_at = self.parse_date(added, "%B %d, %Y")
         src = self.parse_url(open_graph.video(soup))
         _, ext = self.get_filename_and_ext(src.name)

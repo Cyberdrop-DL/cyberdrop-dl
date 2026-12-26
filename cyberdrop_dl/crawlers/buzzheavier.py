@@ -32,7 +32,7 @@ class BuzzHeavierCrawler(Crawler):
 
         soup = await self.request_soup(scrape_item.url, impersonate=True)
         name = css.select_text(soup, ".file-name")
-        date = css.select_text(soup, "p:-soup-contains-own(Uploaded)").rpartition("Uploaded")[-1].strip()
+        date = css.select_text(soup, "p:-soup-contains-own('Uploaded')").rpartition("Uploaded")[-1].strip()
         scrape_item.uploaded_at = self.parse_date(date, "%B %d, %Y")
         hx_url = self.parse_url(css.select(soup, ".download-btn", "hx-get"))
         async with self.request(

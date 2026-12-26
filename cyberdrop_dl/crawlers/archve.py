@@ -36,7 +36,7 @@ class ArchveCrawler(Crawler):
     }
     PRIMARY_URL: ClassVar[AbsoluteHttpURL] = AbsoluteHttpURL("https://archve.xyz")
     DOMAIN: ClassVar[str] = "archve"
-    NEXT_PAGE_SELECTOR: ClassVar[str] = ".profile-pager a.btn:-soup-contains-own(Next)"
+    NEXT_PAGE_SELECTOR: ClassVar[str] = ".profile-pager a.btn:-soup-contains-own('Next')"
 
     def __post_init__(self) -> None:
         self.api: ArchveAPI = ArchveAPI.from_crawler(self)

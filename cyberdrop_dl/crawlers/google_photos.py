@@ -108,7 +108,7 @@ class GooglePhotosCrawler(Crawler):
 
 
 def _parse_album(soup: BeautifulSoup) -> tuple[str | None, Generator[Image]]:
-    data = css.select_text(soup, "script[class='ds:1']:-soup-contains(AF_initDataCallback)")
+    data = css.select_text(soup, "script[class='ds:1']:-soup-contains('AF_initDataCallback')")
     start, end = data.find("["), data.rfind("]") + 1
     protobuf: list[Any] = json.loads(data[start:end])
     name: str | None = protobuf[3][1] or None

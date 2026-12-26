@@ -18,7 +18,7 @@ if TYPE_CHECKING:
 @final
 class Selector:
     ALBUM_TITLE = "#title"
-    ALBUM_DATE = ".level-item p:-soup-contains(Uploaded) + p"
+    ALBUM_DATE = ".level-item p:-soup-contains('Uploaded') + p"
     ALBUM_ITEM = "a#file"
 
 

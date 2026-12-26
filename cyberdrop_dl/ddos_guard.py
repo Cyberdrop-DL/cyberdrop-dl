@@ -159,11 +159,11 @@ class Gandalf(DDosGuard):
 
 class Anubis(DDosGuard):
     TITLES = ("Making sure you're not a bot!",)
-    CHALLENGE = "script#anubis_challenge:-soup-contains(algorithm)"
+    CHALLENGE = "script#anubis_challenge:-soup-contains('algorithm')"
     SELECTOR = ", ".join(
         (
             CHALLENGE,
-            "p:-soup-contains-own(the administrator of this website has set up Anubis to protect the server against the scourge of AI)",
+            "p:-soup-contains-own('the administrator of this website has set up Anubis to protect the server against the scourge of AI')",
         ),
     )
 

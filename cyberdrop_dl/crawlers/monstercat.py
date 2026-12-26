@@ -70,6 +70,6 @@ def _extract_tracks(soup: BeautifulSoup) -> Generator[Track]:
 
 def _extract_info(soup: BeautifulSoup) -> tuple[str, str]:
     name = css.select_text(soup, "h1")
-    released = css.select_text(soup, "#content p.font-italic.mb-medium:-soup-contains-own(Released)")
+    released = css.select_text(soup, "#content p.font-italic.mb-medium:-soup-contains-own('Released')")
     release_date = released.partition("Released ")[-1].strip()
     return name, release_date

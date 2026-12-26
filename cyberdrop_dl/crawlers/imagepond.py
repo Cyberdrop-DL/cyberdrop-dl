@@ -24,7 +24,7 @@ class Selector:
     USER_FILES = "a.group.relative[href]"
     NEXT_PAGE = "a[rel=next]"
     ARCHIVE = "[x-data='archiveViewer()']"
-    DOWNLOAD_BTN = ".ip-block-media-info a:-soup-contains(Download)"
+    DOWNLOAD_BTN = ".ip-block-media-info a:-soup-contains('Download')"
     EMBED = ".embed-link a[href]"
     EXPIRED = "h1:-soup-contains-own('Content Expired')"
 
