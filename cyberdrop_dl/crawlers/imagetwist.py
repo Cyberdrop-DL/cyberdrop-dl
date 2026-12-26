@@ -20,6 +20,7 @@ class ImageTwistCrawler(Crawler):
         "imagenimage.com",
         "imagenpic.com",
         "imageshimage.com",
+        "imagetwist.com",
         "imagexport.com",
         "picshick.com",
         "picturelol.com",
@@ -62,5 +63,5 @@ class ImageTwistCrawler(Crawler):
 
         soup = await self.request_soup(scrape_item.url)
         scrape_item.url = referer
-        src = self.parse_url(css.select(soup, ".it-image-zoom-link img", "src"))
-        await self.direct_file(scrape_item, src)
+        src = await css.aselect(soup, ".it-image-zoom-link img", "src")
+        await self.direct_file(scrape_item, self.parse_url(src))
