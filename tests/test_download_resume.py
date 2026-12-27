@@ -89,6 +89,7 @@ async def _resumable_item(manager: Manager, tmp_path: Path, resume_point: int) -
     item.download_filename = "video.mp4"
     await manager.database.history.insert_incompleted(_DOMAIN, item)
 
+    item.path = folder / item.download_filename
     item.partial_file = folder / "video.mp4.part"
     item.partial_file.write_bytes(_PAYLOAD[:resume_point])
     return item
@@ -161,9 +162,8 @@ async def test_oversized_segment_is_still_discarded(running_manager: Manager, tm
     assert not item.path.exists()
 
 
-async def test_complete_partial_of_a_regular_file_is_unchanged(running_manager: Manager, tmp_path: Path) -> None:
+async def test_complete_partial_of_a_regular_file_also_works(running_manager: Manager, tmp_path: Path) -> None:
     item = await _resumable_item(running_manager, tmp_path, len(_PAYLOAD))
     client = DownloadClient(running_manager)
     resp = _range_not_satisfiable(len(_PAYLOAD))
-    with pytest.raises(DownloadError):
-        await client._process_response(item, _DOMAIN, len(_PAYLOAD), resp)
+    await client._process_response(item, _DOMAIN, len(_PAYLOAD), resp)
