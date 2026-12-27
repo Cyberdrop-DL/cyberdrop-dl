@@ -127,7 +127,10 @@ async def _try_delete(file: Path) -> None:
 
 
 async def raw_concat(files: Sequence[Path], output: Path) -> None:
-    await asyncio.to_thread(_concat_bytes, files, output)
+    async with aio.temp_file(dir=output.parent) as tmp_file:
+        await asyncio.to_thread(_concat_bytes, files, tmp_file)
+        await aio.replace(tmp_file, output)
+
     await aio.gather(*(_try_delete(f) for f in files))
 
 

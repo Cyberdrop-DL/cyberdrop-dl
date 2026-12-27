@@ -15,7 +15,7 @@ from weakref import WeakValueDictionary
 from aiolimiter.leakybucket import AsyncLimiter
 
 from cyberdrop_dl import context, env
-from cyberdrop_dl.constants import MISSING
+from cyberdrop_dl.constants import MISSING, TempExt
 
 if TYPE_CHECKING:
     from collections.abc import (
@@ -722,6 +722,7 @@ mkdir = to_thread(Path.mkdir)
 read_bytes = to_thread(Path.read_bytes)
 read_text = to_thread(Path.read_text)
 resolve = to_thread(Path.resolve)
+replace = to_thread(Path.replace)
 stat = to_thread(Path.stat)
 touch = to_thread(Path.touch)
 unlink = remove = to_thread(Path.unlink)
@@ -819,6 +820,19 @@ async def temp_dir() -> AsyncGenerator[Path]:
         yield Path(temp_dir.name)
     finally:
         await asyncio.to_thread(temp_dir.cleanup)
+
+
+@contextlib.asynccontextmanager
+async def temp_file(dir: Path | None = None) -> AsyncGenerator[Path]:  # noqa: A002
+    import tempfile
+
+    _, tmp_file = await asyncio.to_thread(tempfile.mkstemp, dir=dir, suffix=TempExt.PART, text=False)
+    temp_path = Path(tmp_file)
+
+    try:
+        yield temp_path
+    finally:
+        await unlink(temp_path, missing_ok=True)
 
 
 def periodic_sleep(period: int, /) -> Callable[[], Awaitable[None]]:

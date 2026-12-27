@@ -3,7 +3,6 @@ from __future__ import annotations
 import asyncio
 import dataclasses
 import hashlib
-import itertools
 import logging
 from contextvars import ContextVar
 from http import HTTPStatus
@@ -130,14 +129,14 @@ def _create_media_segment(media_item: MediaItem, segment: HLSSegment, download_f
 def _create_media_segments(m3u8: M3U8, temp_dir: Path, item: MediaItem) -> Generator[MediaItem]:
     assert m3u8.media_type
     out_folder = temp_dir / m3u8.media_type
-    for segment in _create_segments(itertools.chain(m3u8.segment_map, m3u8.segments), count=m3u8.total_segments):
+    for segment in _create_segments(m3u8.all_segments(), count=m3u8.total_segments):
         yield _create_media_segment(item, segment, out_folder)
 
 
 def _playlist_id(m3u8: M3U8) -> str:
     """Identifies the files a playlist points to. The query is ignored: it usually holds a short-lived token"""
     hasher = hashlib.sha256()
-    for segment in itertools.chain(m3u8.segment_map, m3u8.segments):
+    for segment in m3u8.all_segments():
         hasher.update(segment.absolute_uri.partition("?")[0].encode() + b"\n")
     return hasher.hexdigest()
 
@@ -212,8 +211,12 @@ async def _decrypt_segments(items: Iterable[MediaItem], sem: asyncio.BoundedSema
     async def decrypt(item: MediaItem) -> None:
         if key := HLSKey.get(item.extra_info):
             logger.debug("Decrypting '%s' with %s", item.path, key)
+            encrypted_seg = item.path
+            item.path = encrypted_seg.with_suffix(f"{encrypted_seg.stem}_decrypted{encrypted_seg.suffix}")
+            item.download_filename = item.path.name
             content = await decrypter(await aio.read_bytes(item.path), key, item.headers)
             await aio.write_bytes(item.path, content)
+            await aio.unlink(encrypted_seg)
 
     await aio.map(decrypt, items, task_limit=sem)
 
