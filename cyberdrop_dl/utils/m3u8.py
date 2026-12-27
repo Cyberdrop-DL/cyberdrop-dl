@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import dataclasses
 import datetime as dt
 import logging
 from collections.abc import Generator
@@ -103,7 +102,7 @@ class MediaURLs:
         return {k: url_or_none(v) for k, v in DictDataclass.__iter__(self)}
 
 
-@dataclasses.dataclass(slots=True)
+@struct(kw_only=False)
 class Rendition:
     video: M3U8
     audio: M3U8 | None
@@ -114,7 +113,7 @@ class Rendition:
 
 
 @final
-@dataclasses.dataclass(frozen=True, slots=True, order=True)
+@struct
 class StreamInfo:
     """Exactly the same as m3u8.model.StreamInfo but as a dataclass, to support sorting rendition groups with the same resolution but different bitrates (bandwidth)"""
 
@@ -137,8 +136,11 @@ class StreamInfo:
     __str__ = m3u8.model.StreamInfo.__str__
     __iter__ = DictDataclass.__iter__
 
+    def sort_key(self) -> tuple[float, float]:
+        return (self.bandwidth or self.average_bandwidth or 0), self.frame_rate or 0
 
-@struct(order=True)
+
+@struct
 class RenditionDetails:
     resolution: Resolution
     stream_info: StreamInfo
@@ -146,11 +148,14 @@ class RenditionDetails:
     media: MediaList
     urls: MediaURLs
 
+    def sort_key(self) -> tuple[Resolution, float, float]:
+        return self.resolution, *self.stream_info.sort_key()
+
     def __json__(self) -> dict[str, Any]:
         return {"stream": dict(self.stream_info), "urls": self.urls.__json__()}
 
     @staticmethod
-    def new(playlist: Playlist) -> RenditionDetails:
+    def from_playlist(playlist: Playlist) -> RenditionDetails:
         assert playlist.uri
 
         def get_url(m3u8_obj: Playlist | Media) -> AbsoluteHttpURL:
@@ -200,7 +205,7 @@ class Encryption(StrEnum):
     AES_128 = "AES-128"
 
 
-@dataclasses.dataclass(slots=True, frozen=True)
+@struct
 class HLSKey:
     method: Encryption
     uri: AbsoluteHttpURL
@@ -299,8 +304,8 @@ class M3U8(_M3U8):
 
 
 class _LazyRenditionLog:
-    def __init__(self, groups: list[RenditionDetails]) -> None:
-        self.groups: list[RenditionDetails] = groups
+    def __init__(self, groups: tuple[RenditionDetails, ...]) -> None:
+        self.groups: tuple[RenditionDetails, ...] = groups
 
     def __json__(self) -> tuple[dict[str, Any], ...]:
         return tuple(rendition.__json__() for rendition in self.groups)
@@ -324,16 +329,26 @@ def segments_by_sections(playlist: M3U8) -> SegmentSections:
     return sections
 
 
-@dataclasses.dataclass(slots=True)
+@struct(kw_only=False)
 class VariantM3U8Parser:
     """Parses groups inside a variant M3U8"""
 
     _m3u8: M3U8
-    groups: list[RenditionDetails] = dataclasses.field(init=False)
+    groups: tuple[RenditionDetails, ...] = ()
 
     def __post_init__(self) -> None:
         assert self._m3u8.is_variant
-        self.groups = sorted((RenditionDetails.new(playlist) for playlist in self._m3u8.playlists), reverse=True)
+        object.__setattr__(
+            self,
+            "groups",
+            tuple(
+                sorted(
+                    map(RenditionDetails.from_playlist, self._m3u8.playlists),
+                    key=RenditionDetails.sort_key,
+                    reverse=True,
+                )
+            ),
+        )
 
     def get_rendition_groups(
         self, only: Iterable[str] = (), *, exclude: Iterable[str] = ()

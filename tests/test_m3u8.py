@@ -233,3 +233,38 @@ def test_segments_by_sections() -> None:
         ("init2.mp4", None): [init2, seg3],
         None: [seg4],
     }
+
+
+def test_m3u8_selection_of_streams_with_mixed_attributes() -> None:
+    content = """
+    #EXTM3U
+    #EXT-X-VERSION:5
+    #EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="audio",LANGUAGE="es",NAME="English [Original]",AUTOSELECT=YES,DEFAULT=YES,CHANNELS="2",URI="audio/audio/English/audio.m3u8?sid=78b48d12-79ec-11f1-a9b4-761d7327812"
+
+    # Bandwidth only
+    #EXT-X-STREAM-INF:PROGRAM-ID=1,BANDWIDTH=1042180,AUDIO="audio"
+    1042180/playlist.m3u8
+
+    # Bandwidth and resolution
+    #EXT-X-STREAM-INF:PROGRAM-ID=1,BANDWIDTH=1577180,RESOLUTION=1280x720,AUDIO="audio"
+    1577180/playlist.m3u8
+
+    # Bandwidth, average bandwidth and resolution
+    #EXT-X-STREAM-INF:PROGRAM-ID=1,BANDWIDTH=2294080,AVERAGE-BANDWIDTH=2000000,RESOLUTION=1920x1080,AUDIO="audio"
+    2294080/playlist.m3u8
+
+    # Bandwidth and resolution, without average bandwidth
+    #EXT-X-STREAM-INF:PROGRAM-ID=1,BANDWIDTH=3321280,RESOLUTION=1920x1080,AUDIO="audio"
+    3321280/playlist.m3u8
+
+    # Bandwidth and average bandwidth, without resolution
+    #EXT-X-STREAM-INF:PROGRAM-ID=1,BANDWIDTH=640930,AVERAGE-BANDWIDTH=600000,AUDIO="audio"
+    640930/playlist.m3u8
+    """
+
+    variant = _variant_parser(content)
+    best = variant.get_best_group()
+
+    assert best.stream_info.bandwidth == 3321280
+    assert best.resolution == Resolution(1920, 1080)
+    assert best.media.filter(group_id="audio")
