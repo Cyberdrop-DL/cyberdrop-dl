@@ -183,12 +183,13 @@ class Hasher:
         """Generates hash of a file."""
         hash_match = await self.database.hash.get(file, hash_algo)
         if hash_match:
-            # TODO: should we invalidate by modtime?
-            if hash_match.size == size:
+            if hash_match.size == size and hash_match.modtime == modtime:
                 self.tui.stats.prev_hashed += 1
                 return hash_match.hash
 
-            logger.warning("Found existing hash for download '%s' but sizes do not match. Recomputing...", file)
+            logger.warning(
+                "Found existing hash for download '%s' but the file itself has changed. Recomputing...", file
+            )
 
         hash_value = await self.hash_file(file, hash_algo)
         await self.database.hash.upsert_file(
