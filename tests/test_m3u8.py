@@ -1,6 +1,7 @@
 import datetime as dt
 
 import pytest
+from m3u8.model import InitializationSection, Segment
 
 from cyberdrop_dl.mediaprops import Codecs, Resolution
 from cyberdrop_dl.url_objects import AbsoluteHttpURL
@@ -210,3 +211,25 @@ def test_m3u8_selection_of_streams_w_no_resolution() -> None:
     assert best.stream_info.bandwidth == 3321280
     assert best.media.filter(group_id="audio")
     assert best.urls.video.path == "/4b4ef277/3321280/playlist.m3u8"
+
+
+def test_segments_by_sections() -> None:
+    init1 = InitializationSection(base_uri="https://example.com", uri="init1.mp4", byterange=None)
+    init2 = InitializationSection(base_uri="https://example.com", uri="init2.mp4", byterange=None)
+
+    seg1 = Segment(uri="segment1.m4s")
+    seg1.init_section = init1
+    seg2 = Segment(uri="segment2.m4s")
+    seg2.init_section = init1
+    seg3 = Segment(uri="segment3.m4s")
+    seg3.init_section = init2
+    seg4 = Segment(uri="segment4.ts")
+
+    playlist = object.__new__(m3u8.M3U8)
+    playlist.segments = [seg1, seg2, seg3, seg4]  # pyright: ignore[reportAttributeAccessIssue]
+
+    assert m3u8.segments_by_sections(playlist) == {
+        ("init1.mp4", None): [init1, seg1, seg2],
+        ("init2.mp4", None): [init2, seg3],
+        None: [seg4],
+    }

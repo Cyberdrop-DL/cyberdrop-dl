@@ -36,6 +36,9 @@ BasePathMixin.__repr__ = GroupedBasePathMixin.__repr__ = vars_repr
 __tracebackhide__ = True
 
 
+type SegmentSections = dict[tuple[str | None, str | None] | None, list[InitializationSection | Segment]]
+
+
 class MediaType(StrEnum):
     audio = "AUDIO"
     video = "VIDEO"
@@ -256,6 +259,7 @@ class M3U8(_M3U8):
         media_type: Literal["video", "audio", "subtitle"] | None = None,
         source: AbsoluteHttpURL | Path | None = None,
     ) -> None:
+        # TODO: move all this logic to a custom constructor and keep __init__ as similiar as possible to base cls
         if base_uri:
             query = base_uri.query
             if base_uri.suffix.casefold() == ".m3u8":
@@ -264,6 +268,7 @@ class M3U8(_M3U8):
 
         self.media_type: Literal["video", "audio", "subtitle"] | None = media_type
         self.source: AbsoluteHttpURL | Path | None = source
+        self._seg_sections: SegmentSections | None = None
         super().__init__(content, base_uri=str(base_uri) if base_uri else None)
         _validate_keys(self)
         if is_live_stream(self):
@@ -274,13 +279,18 @@ class M3U8(_M3U8):
                 url = parse_http_url(seg.absolute_uri)
                 seg.uri = str(url.update_query(base_uri.query))
 
+    def _sections(self) -> SegmentSections:
+        if self._seg_sections is None:
+            self._seg_sections = segments_by_sections(self)
+        return self._seg_sections
+
     def all_segments(self) -> Iterable[InitializationSection | Segment]:
-        yield from self.segment_map
-        yield from self.segments
+        for section in self._sections().values():
+            yield from section
 
     @property
     def total_segments(self) -> int:
-        return len(self.segment_map) + len(self.segments)
+        return sum(1 for _ in self.all_segments())
 
     @property
     def total_duration(self) -> dt.timedelta:
@@ -297,6 +307,21 @@ class _LazyRenditionLog:
 
     def __str__(self) -> str:
         return str(self.__json__())
+
+
+def segments_by_sections(playlist: M3U8) -> SegmentSections:
+    sections: SegmentSections = {}
+    for seg in playlist.segments:
+        init = seg.init_section
+        if init is None:
+            section = sections.setdefault(None, [])
+        else:
+            key = (init.uri, init.byterange)
+            section = sections.setdefault(key, [init])
+
+        section.append(seg)
+
+    return sections
 
 
 @dataclasses.dataclass(slots=True)

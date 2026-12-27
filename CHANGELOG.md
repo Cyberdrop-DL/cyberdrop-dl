@@ -44,6 +44,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Downloads never starting if any mountpoint takes too long to resolve (ex: unavailable CIFS mounts)
 - Custom `--ca-certs` not being used for requests with impersonation
 - `--logs.expire-after` not deleting old `.jsonl` files
+- Do not assume manifests contain at most one initialization section. Split segments by sections and concatenate them in order (HLS)
 - Do not assume all downloads all raw uncompressed bytes (progress)
 - Extract video from astro component (pimpbunny)
 - Handle albums with nullable profile URLs (thirstpics)
