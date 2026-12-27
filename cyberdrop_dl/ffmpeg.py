@@ -145,3 +145,4 @@ def _concat_bytes(files: Iterable[Path], output: Path) -> None:
     except OSError as e:
         if e.errno == errno.ENOSPC:
             raise InsufficientFreeSpaceError(f"No space to create file '{output}") from None
+        raise
