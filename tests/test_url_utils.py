@@ -54,3 +54,21 @@ def test_suffix_from_url(url: str, expected: str) -> None:
     if urlo.absolute:
         yarl_suffix = urlo.suffix if urlo.name else urlo.parent.suffix
         assert yarl_suffix == expected
+
+
+@pytest.mark.parametrize(
+    ("url", "keep", "remove", "expected"),
+    [
+        ("https://example.com/p?a=1&b=2&c=3", ("a", "b"), (), "https://example.com/p?a=1&b=2"),
+        ("https://example.com/p?a=1&b=2&c=3", (), ("a", "b"), "https://example.com/p?c=3"),
+        ("https://example.com/p?a=1&b=2&c=3", ("a"), (), "https://example.com/p?a=1"),
+    ],
+)
+def test_filter_query(
+    url: str,
+    keep: tuple[str, ...],
+    remove: tuple[str, ...],
+    expected: str,
+) -> None:
+    result = urls.filter_query(AbsoluteHttpURL(url), keep=keep, remove=remove)
+    assert str(result) == expected

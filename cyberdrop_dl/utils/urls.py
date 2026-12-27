@@ -168,7 +168,7 @@ def filter_query[T: yarl.URL](
     if `keep` is supplied, remove any key not with a matching name
     """
     if is_url(item):
-        return item.with_query(filter_query(item.query, keep))
+        return item.with_query(filter_query(item.query, keep, remove=remove))
 
     assert keep or remove, "You should provide keep or remove options"
     assert not (keep and remove), "You should provide keep or remove, but not both"
