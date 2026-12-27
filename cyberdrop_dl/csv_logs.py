@@ -8,7 +8,7 @@ from collections import defaultdict
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Self
 
-from cyberdrop_dl import constants
+from cyberdrop_dl import constants, filepath
 from cyberdrop_dl.filepath import sanitize_filename
 from cyberdrop_dl.utils import json
 from cyberdrop_dl.utils.dataclass import DictDataclass
@@ -181,8 +181,11 @@ def _write_resp_to_disk(
 
 
 def _prepare_resp_file(folder: Path, url: AbsoluteHttpURL, created_at: dt.datetime, ext: str = ".html") -> Path:
-    max_stem_len = 245 - len(str(folder)) + len(constants.STARTUP_TIME_STR) + 10
     log_date = created_at.strftime(constants.LOGS_DATETIME_FORMAT)
+    max_stem_len = max(
+        15,
+        filepath._SYSTEM_LIMIT - len(str(folder).encode()) - len(log_date.encode()) - len(ext.encode()) - 10,
+    )
     path_safe_url = sanitize_filename(Path(str(url)).as_posix().replace("/", "-"))
     filename = f"{path_safe_url[:max_stem_len]}_{log_date}{ext}"
     return folder / filename

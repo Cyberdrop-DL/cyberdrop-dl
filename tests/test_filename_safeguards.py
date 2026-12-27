@@ -2,8 +2,10 @@ from pathlib import Path
 
 import pytest
 
+from cyberdrop_dl import filepath
 from cyberdrop_dl.exceptions import FileNameError, PathTraversalError
-from cyberdrop_dl.filepath import check_dangerous_filename, check_path_traversal
+from cyberdrop_dl.filepath import check_dangerous_filename, check_path_traversal, sanitize_folder
+from cyberdrop_dl.url_objects import AbsoluteHttpURL
 
 
 def test_path_inside_dl_folder_are_ok(tmp_path: Path) -> None:
@@ -109,3 +111,24 @@ def test_dangerous_extensions_are_rejected(filename: str) -> None:
 def test_filenames_w_separators_are_rejected(filename: str) -> None:
     with pytest.raises(FileNameError):
         check_dangerous_filename(filename)
+
+
+def test_domains_are_also_truncated_in_folders() -> None:
+    size = 5000
+    limit = filepath._MAX_FOLDER_LEN.get()
+    assert limit < size
+    title = "test (" + "_" * size + ")"
+    assert len(sanitize_folder(title)) <= limit
+
+
+def test_dump_response_filename_truncation(tmp_path: Path) -> None:
+    from cyberdrop_dl.csv_logs import _prepare_resp_file
+    from cyberdrop_dl.utils import dates
+
+    size = 5000
+    limit = filepath._MAX_FILE_LEN.get()
+    url = AbsoluteHttpURL("https://example.com/" + "a" * size)
+    assert len(str(url)) > limit
+
+    file = _prepare_resp_file(tmp_path, url, dates.now())
+    assert len(file.name) <= filepath._SYSTEM_LIMIT

@@ -23,6 +23,7 @@ _RAR_MULTIPART_PATTERN = r"^part\d+"
 _MAX_FILE_LEN: ContextVar[int] = ContextVar("_MAX_FILE_LEN", default=95)
 _MAX_FOLDER_LEN: ContextVar[int] = ContextVar("_MAX_FOLDER_LEN", default=60)
 _PATH_SANITIZER: ContextVar[PathSanitizer] = ContextVar("_PATH_SANITIZER")
+_SYSTEM_LIMIT = 255
 
 
 class RestrictPath(StrEnum):
@@ -110,7 +111,7 @@ def sanitize_folder(title: str, max_len: int | None = None) -> str:
     if all(char in title for char in ("(", ")")):
         new_title, domain_part = title.rsplit("(", 1)
         new_title = _truncate_text(new_title, max_len)
-        return f"{new_title} ({domain_part.strip()}"
+        title = f"{new_title} ({domain_part.strip()}"
 
     return _truncate_text(title, max_len)
 
