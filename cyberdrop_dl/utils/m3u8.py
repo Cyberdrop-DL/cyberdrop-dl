@@ -162,24 +162,23 @@ class RenditionDetails:
             return parse_http_url(m3u8_obj.absolute_uri, trim=False)
 
         video_url = get_url(playlist)
-        subtitle_url = audio_url = None
-
         stream_info = StreamInfo(**vars(playlist.stream_info))
         resolution = _parse_stream_resolution(stream_info, video_url)
         codecs = Codecs.parse(playlist.stream_info.codecs or "")
         media = MediaList(playlist.media)
 
-        if audio_group_id := playlist.stream_info.audio:
-            audio = next_or_error(media.filter_by(type=MediaType.audio, group_id=audio_group_id), "M3U8 audio group")
-            audio_url = get_url(audio)
+        def get_optional_stream(group_id: str | None, mtype: MediaType) -> AbsoluteHttpURL | None:
+            if group_id:
+                group = media.filter(type=mtype, group_id=group_id)
+                stream = group.get_default() or next_or_error(group, f"M3U8 {mtype} group")
+                if stream.uri:
+                    return get_url(stream)
 
-        if subtitle_group_id := playlist.stream_info.subtitles:
-            subtitle = next_or_error(
-                media.filter_by(type=MediaType.subtitles, group_id=subtitle_group_id), "M3U8 subtitle group"
-            )
-            subtitle_url = get_url(subtitle)
-
-        media_urls = MediaURLs(video=video_url, audio=audio_url, subtitle=subtitle_url)
+        media_urls = MediaURLs(
+            video=video_url,
+            audio=get_optional_stream(playlist.stream_info.audio, MediaType.audio),
+            subtitle=get_optional_stream(playlist.stream_info.subtitles, MediaType.subtitles),
+        )
 
         return RenditionDetails(
             resolution=resolution,

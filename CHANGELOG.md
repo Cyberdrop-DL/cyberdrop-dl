@@ -45,6 +45,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Custom `--ca-certs` not being used for requests with impersonation
 - `--logs.expire-after` not deleting old `.jsonl` files
 - Do not assume manifests contain at most one initialization section. Split segments by sections and concatenate them in order (HLS)
+- Do not assume explicit but optional streams (audio/subtitles) always have to be downloaded. They may already be part of the primary (video) stream (HLS)
 - Do not assume all downloads all raw uncompressed bytes (progress)
 - Extract video from astro component (pimpbunny)
 - Handle albums with nullable profile URLs (thirstpics)

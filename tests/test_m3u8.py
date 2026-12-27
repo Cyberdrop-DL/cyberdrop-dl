@@ -268,3 +268,16 @@ def test_m3u8_selection_of_streams_with_mixed_attributes() -> None:
     assert best.stream_info.bandwidth == 3321280
     assert best.resolution == Resolution(1920, 1080)
     assert best.media.filter(group_id="audio")
+
+
+def test_m3u8_audio_with_no_uri_is_still_valid() -> None:
+    content = """#EXTM3U
+    #EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="languages",NAME="French",DEFAULT=NO,AUTOSELECT=YES,URI="fr_audio.m3u8"
+    #EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="languages",NAME="English",DEFAULT=YES,AUTOSELECT=YES,URI="en_audio.m3u8"
+    #EXT-X-STREAM-INF:BANDWIDTH=2560000,RESOLUTION=1920x1080,AUDIO="languages",CODECS="avc1.640028,mp4a.40.2"
+    fullhd_stream.m3u8
+    """
+    group = _variant_parser(content).get_best_group()
+    audio = group.urls.audio
+    assert audio
+    assert audio.name == "en_audio.m3u8"
