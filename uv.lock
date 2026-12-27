@@ -663,7 +663,7 @@ wheels = [
 
 [[package]]
 name = "cyberdrop-dl"
-version = "10.19.0.dev2"
+version = "10.19.0.dev3"
 source = { editable = "." }
 default-groups = "all"
 dependencies = [
