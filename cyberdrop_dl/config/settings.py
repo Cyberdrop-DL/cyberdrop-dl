@@ -156,7 +156,7 @@ class Logs(ConfigGroup, name=None):  # noqa: PLW1641
             return
 
         for file in (self.effective_log_folder).rglob("*"):
-            if file.suffix.lower() not in {".log", ".csv"}:
+            if file.suffix.lower() not in {".log", ".csv", ".jsonl"}:
                 continue
 
             if (self._created_at - dt.datetime.fromtimestamp(file.stat().st_ctime)) > self.expire_after:  # noqa: DTZ006

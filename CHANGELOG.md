@@ -43,6 +43,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Downloads never starting if any mountpoint takes too long to resolve (ex: unavailable CIFS mounts)
 - Custom `--ca-certs` not being used for requests with impersonation
+- `--logs.expire-after` not deleting old `.jsonl` files
 - Extract video from astro component (pimpbunny)
 - Handle albums with nullable profile URLs (thirstpics)
 
