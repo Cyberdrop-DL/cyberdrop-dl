@@ -1054,8 +1054,9 @@ class Crawler(HTTPMixin, HLSMixin, ABC):
             def get_next_page(soup: BeautifulSoup, /) -> yarl.URL | str | None:
                 return css.select_or_none(soup, selector, "href")
 
+        request_soup = URLDeduper().wrap_paginated(self.request_soup)
         while True:
-            soup = await self.request_soup(page_url, impersonate=impersonate)
+            soup = await request_soup(page_url, impersonate=impersonate)
             yield soup
             page_url_str = await asyncio.to_thread(get_next_page, soup)
             if not page_url_str:

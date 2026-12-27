@@ -1,10 +1,11 @@
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, overload
+from typing import TYPE_CHECKING, Concatenate, overload
 
 import yarl
 from typing_extensions import TypeIs, deprecated
 
+from cyberdrop_dl.exceptions import ScrapeError
 from cyberdrop_dl.utils import Deduper, b64, is_blob_or_svg
 
 if TYPE_CHECKING:
@@ -253,3 +254,16 @@ class URLDeduper(Deduper[str]):
             return url_id(sort_query(url))
 
         super().__init__(get_key)
+
+    def wrap_paginated[**P, T](
+        self,
+        fn: Callable[Concatenate[AbsoluteHttpURL, P], T],
+    ) -> Callable[Concatenate[AbsoluteHttpURL, P], T]:
+
+        def wrapper(url: AbsoluteHttpURL, *args: P.args, **kwargs: P.kwargs) -> T:
+            if url in self:
+                raise ScrapeError("Infinite pages", f"{url} was already scraped during pagination")
+
+            return fn(url, *args, **kwargs)
+
+        return wrapper
