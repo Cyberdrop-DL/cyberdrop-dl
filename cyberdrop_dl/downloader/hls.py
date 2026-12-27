@@ -3,6 +3,7 @@ from __future__ import annotations
 import asyncio
 import dataclasses
 import hashlib
+import itertools
 import logging
 from contextvars import ContextVar
 from http import HTTPStatus
@@ -14,7 +15,7 @@ from cyberdrop_dl.url_objects import ByteRange, ExtraInfo
 from cyberdrop_dl.utils.cleanup import rm_partial_files
 from cyberdrop_dl.utils.crypto import aes_cbc_decrypt, aes_unpad
 from cyberdrop_dl.utils.dataclass import struct
-from cyberdrop_dl.utils.m3u8 import HLSKey
+from cyberdrop_dl.utils.m3u8 import HLSKey, SegmentSections
 from cyberdrop_dl.utils.urls import parse_http_url
 
 if TYPE_CHECKING:
@@ -200,7 +201,8 @@ async def _download_m3u8(
         sem,
     )
     await _decrypt_segments(m_segments, sem)
-    await _merge_segments(m_segments, output)
+    files = [i.path for i in m_segments]
+    await _merge_segments(files, output, m3u8._sections())
     await aio.unlink(folder / _PLAYLIST_FILE, missing_ok=True)
     return output
 
@@ -246,16 +248,47 @@ async def _download_segments(
     return results
 
 
-async def _merge_segments(results: Sequence[MediaItem], output: Path) -> None:
-    if len(results) == 1:
-        await aio.move(results[0].path, output)
+def _prepate_sections_fragments[T](
+    items: Iterable[Path], sections: SegmentSections
+) -> Iterable[tuple[str, list[Path]]]:
+    it = iter(items)
+    sizes = [len(s) for s in sections.values()]
+    for index, size in enumerate(sizes, 1):
+        chunk = list(itertools.islice(it, size))
+        if not chunk:
+            break
+        name = f"section_{index:04d}{constants.TempExt.HLS}"
+        yield name, chunk
+
+
+async def _merge_segments(files: Sequence[Path], output: Path, sections: SegmentSections) -> None:
+    if len(files) == 1:
+        await aio.move(files[0], output)
+
+    elif len(sections) <= 1:
+        await ffmpeg.raw_concat(files, output)
+
     else:
-        await ffmpeg.raw_concat([item.path for item in results], output)
+        temp_output_dir = files[0].parent
+
+        async def concat(name: str, parts: Sequence[Path]) -> Path:
+            fmp4 = temp_output_dir / name
+            await ffmpeg.raw_concat(parts, temp_output_dir / fmp4)
+            return fmp4
+
+        fragments = await aio.map_tuples(
+            concat,
+            _prepate_sections_fragments(files, sections),
+            task_limit=None,
+        )
+        result = await ffmpeg.concat(fragments, output)
+        if not result.success:
+            raise DownloadError("FFmpeg Concat Error", result.stderr)
 
 
 def _prepare_output_path(m3u8: M3U8, output: Path) -> Path:
     real_ext = parse_http_url(m3u8.segments[0].absolute_uri).suffix
-    if len(m3u8.segments) > 1:
+    if m3u8.total_segments > 1:
         suffix = f".{m3u8.media_type}{real_ext}" if m3u8.media_type == "subtitle" else f".{m3u8.media_type}.ts"
     else:
         suffix = output.suffix + real_ext
