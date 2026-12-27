@@ -173,19 +173,21 @@ class HTTPClient:
         """
         now = time.time()
         for cookie in self.curl_session.cookies.jar:
-            simple_cookie = make_simple_cookie(cookie, now)
-            self.cookies.update_cookies(simple_cookie, url)
+            if cookie.domain:
+                simple_cookie = make_simple_cookie(cookie, now)
+                self.cookies.update_cookies(simple_cookie, url)
 
     def __sync_wreq_cookies(self, url: AbsoluteHttpURL) -> None:
         now = time.time()
         jar = self.wreq_session.cookie_jar
         assert jar is not None
         for cookie in jar.get_all():
-            try:
-                simple_cookie = wreq.make_simple_cookie(cookie, now)
-            except (http.cookies.CookieError, ValueError):
-                continue
-            self.cookies.update_cookies(simple_cookie, url)
+            if cookie.domain:
+                try:
+                    simple_cookie = wreq.make_simple_cookie(cookie, now)
+                except (http.cookies.CookieError, ValueError):
+                    continue
+                self.cookies.update_cookies(simple_cookie, url)
 
     async def __aenter__(self) -> Self:
         await self.stack.__aenter__()
@@ -217,13 +219,14 @@ class HTTPClient:
         )
         session.cookies = {cookie.key: cookie.value for cookie in self.cookies}
         for (domain, path), cookie in self.cookies.cookies.items():
-            for morsel in cookie.values():
-                session.cookies.set(
-                    morsel.key,
-                    morsel.value,
-                    domain=morsel["domain"] or domain,
-                    path=morsel["path"] or path or "/",
-                )
+            if domain:
+                for morsel in cookie.values():
+                    session.cookies.set(
+                        morsel.key,
+                        morsel.value,
+                        domain=morsel["domain"] or domain,
+                        path=morsel["path"] or path or "/",
+                    )
         return session
 
     def create_aiohttp_session(self) -> aiohttp.ClientSession:
