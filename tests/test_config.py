@@ -18,6 +18,7 @@ from cyberdrop_dl.appdata import AppData
 from cyberdrop_dl.config import Config, Files, _resolve_paths, settings
 from cyberdrop_dl.config.auth import Authentication, Notifications
 from cyberdrop_dl.config.filters import Filters, _FileFilter
+from cyberdrop_dl.config.settings import Logs
 from cyberdrop_dl.exceptions import CDLConfigRuntimeErrorsGroup
 from cyberdrop_dl.models import AppriseURL, merge_additive_args, merge_dicts
 
@@ -458,3 +459,14 @@ def test_deprecated_options_are_ignored_while_serializing(
         assert config.network.ssl_context == "certifi"
         assert Config.load(config.model_dump(mode="json")).network.ssl_context == default
         assert (config | Config.parse_args([])).network.ssl_context == default
+
+
+def test_delete_old_logs_and_folders(tmp_path: Path) -> None:
+    mlogs = Logs(folder=tmp_path, expire_after=dt.timedelta(seconds=1))
+    mlogs._created_at = dt.datetime.now() + dt.timedelta(days=9)  # noqa: DTZ005
+    for n in ("a.log", "a.csv", "a.results.JsOnl", "anoher_file.txt"):
+        (tmp_path / n).write_text("x")
+    mlogs.delete_old_logs_and_folders()
+    files = list(tmp_path.iterdir())
+    assert len(files) == 1
+    assert files[0].name == "anoher_file.txt"
