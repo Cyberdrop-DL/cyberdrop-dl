@@ -102,6 +102,7 @@ class DownloadClient:
 
         await asyncio.sleep(delay)
 
+        media_item.headers.setdefault(hdrs.ACCEPT_ENCODING, "identity")
         download_url = await media_item.resolve()
         with self.http_client.json_ctx(media_item.json_check):
             async with self.http_client.raw_request(
@@ -135,13 +136,24 @@ class DownloadClient:
     ) -> bool:
         if await _check_response(media_item, resp, resume_point):
             media_item.size = resume_point
+            await self._post_download_check(media_item)
             return True
 
-        media_item.size = content_length(resp.headers)
-        if resp.status == HTTPStatus.PARTIAL_CONTENT:
+        if resp.status != HTTPStatus.PARTIAL_CONTENT:
+            resume_point = 0
+
+        is_compressed = resp.headers.get(hdrs.CONTENT_ENCODING, "identity").casefold() != "identity"
+        if is_compressed:
+            logger.warning(
+                "Server sent a compressed response for %s. Speed and progress calculations will be inaccurate",
+                media_item.real_url,
+            )
+            media_item.size = 0
+        else:
             # Content-Length of a ranged response only counts the bytes after resume_point.
             # Every check below (partial size, final size, filesize limits) needs the size of the whole file
-            media_item.size += resume_point
+            media_item.size = content_length(resp.headers) + resume_point
+
         _set_upload_date(media_item, resp.headers)
         if not media_item.path:
             downloaded = await self._predownload_skip(media_item, domain)
@@ -471,14 +483,14 @@ def _set_upload_date(media_item: MediaItem, headers: Mapping[str, str]) -> None:
 async def _check_response(media_item: MediaItem, resp: AbstractResponse[Any], resume_point: int) -> bool:
     """Returns `True` if the partial file is already complete"""
     if resp.status == HTTPStatus.REQUESTED_RANGE_NOT_SATISFIABLE:
-        if media_item.is_segment and resume_point and resp.headers.get(hdrs.CONTENT_RANGE) == f"bytes */{resume_point}":
+        if resume_point and resp.headers.get(hdrs.CONTENT_RANGE) == f"bytes */{resume_point}":
             return True
 
         logger.warning(
             "Deleting partial file '%s'. Download is corrupted. Partial file is bigger that expected size",
             media_item.partial_file,
         )
-        await aio.unlink(media_item.partial_file)
+        await aio.unlink(media_item.partial_file, missing_ok=True)
 
     etag.check(resp.headers)
     await check_http_status(resp)
@@ -502,7 +514,7 @@ async def _check_response(media_item: MediaItem, resp: AbstractResponse[Any], re
             "Deleting partial file '%s'. Server did not acknowledge byte-range request",
             media_item.partial_file,
         )
-        await aio.unlink(media_item.partial_file)
+        await aio.unlink(media_item.partial_file, missing_ok=True)
 
     return False
 
