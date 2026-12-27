@@ -1,10 +1,12 @@
 from __future__ import annotations
 
 import asyncio
+import errno
 import logging
 from typing import TYPE_CHECKING
 
 from cyberdrop_dl import aio, aio_subprocess, ffprobe
+from cyberdrop_dl.exceptions import InsufficientFreeSpaceError
 
 if TYPE_CHECKING:
     from collections.abc import Generator, Iterable, Sequence
@@ -135,7 +137,11 @@ async def raw_concat(files: Sequence[Path], output: Path) -> None:
 
 
 def _concat_bytes(files: Iterable[Path], output: Path) -> None:
-    with output.open("wb") as out:
-        for file in files:
-            with file.open("rb") as fp_in:
-                out.write(fp_in.read())
+    try:
+        with output.open("wb") as out:
+            for file in files:
+                with file.open("rb") as fp_in:
+                    out.write(fp_in.read())
+    except OSError as e:
+        if e.errno == errno.ENOSPC:
+            raise InsufficientFreeSpaceError(f"No space to create file '{output}") from None

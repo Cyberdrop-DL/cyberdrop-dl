@@ -3,6 +3,7 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import dataclasses
+import errno
 import logging
 import os
 from pathlib import Path
@@ -209,7 +210,15 @@ class Downloader:
             self._processed_items.add(media_item.db_path)
             self.capacity.waiting -= 1
             await self.capacity.notify()
-            yield
+            try:
+                yield
+            except OSError as e:
+                if e.errno == errno.ENOSPC:
+                    raise InsufficientFreeSpaceError(
+                        f"No space to download '{media_item.real_url}",
+                        origin=media_item,
+                    ) from None
+                raise DownloadError("OS Error", str(e)) from e
 
     async def _download_file(self, media_item: MediaItem) -> bool | None:  # noqa: C901
         _check_url(media_item)
