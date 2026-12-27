@@ -36,6 +36,7 @@ logger = logging.getLogger(__name__)
 
 _PLAYLIST_FILE = f"playlist{constants.TempExt.HLS}"
 _DECRYPTER: ContextVar[AESHLSDecrypter] = ContextVar("_DECRYPTER")
+_MIN_AUTO_IDX_NAME_PADDING = 5
 
 
 @struct(kw_only=False)
@@ -90,7 +91,7 @@ class AESHLSDecrypter(HLSDecrypter):
 
 
 def _create_segments(segments: Iterable[Segment | InitializationSection], count: int) -> Generator[HLSSegment]:
-    padding = max(5, len(str(count)))
+    padding = max(_MIN_AUTO_IDX_NAME_PADDING, len(str(count)))
     byte_range_offset = 0
     for index, segment in enumerate(segments, 1):
         assert segment.uri
@@ -253,11 +254,12 @@ def _prepate_sections_fragments[T](
 ) -> Iterable[tuple[str, list[Path]]]:
     it = iter(items)
     sizes = [len(s) for s in sections.values()]
+    padding = max(_MIN_AUTO_IDX_NAME_PADDING, len(str(sizes)))
     for index, size in enumerate(sizes, 1):
         chunk = list(itertools.islice(it, size))
         if not chunk:
             break
-        name = f"section_{index:04d}{constants.TempExt.HLS}"
+        name = f"section_{index:0{padding}d}{constants.TempExt.HLS}"
         yield name, chunk
 
 
