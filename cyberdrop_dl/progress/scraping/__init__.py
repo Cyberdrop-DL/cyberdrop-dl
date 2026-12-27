@@ -132,7 +132,7 @@ class ScrapingUI(LiveUI):
         return Screen(horizontal, vertical)
 
     def hide_scrape_panel(self) -> None:
-        free_rows = self.scrape.max_rows + _PANEL_PADDING
+        free_rows = min(self.scrape.max_rows + _PANEL_PADDING - 2, 0)
 
         for layout in self._screen:
             layout["scrape"].visible = False
