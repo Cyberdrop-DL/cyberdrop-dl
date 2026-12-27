@@ -127,7 +127,7 @@ class ByteRange:
 
     def __add__(self, offset: int) -> Self:
         start = self.start + offset
-        if self.end is not None and self.end >= start:
+        if self.end is not None and start >= self.end:
             raise ValueError(f"Unsatisfiable BYTE RANGE {offset = } current_range = {self}")
 
         return type(self)(start, self.end)

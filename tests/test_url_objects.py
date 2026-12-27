@@ -4,6 +4,7 @@ import pytest
 
 from cyberdrop_dl.url_objects import (
     AbsoluteHttpURL,
+    ByteRange,
     MediaItem,
     _extract_last_domain,
     _has_domain,
@@ -60,3 +61,16 @@ def test_media_item_serialization() -> None:
     )
     result = item.serialize()
     assert type(result) is dict
+
+
+def test_byterange() -> None:
+    br = ByteRange(10)
+    assert str(br) == "bytes=10-"
+    br = ByteRange(0, 100)
+    assert str(br) == "bytes=0-99"
+    br2 = br + 5
+    assert br2 == ByteRange(5, 100)
+    assert str(br2) == "bytes=5-99"
+
+    with pytest.raises(ValueError, match="Unsatisfiable BYTE RANGE"):
+        br2 + 2000
