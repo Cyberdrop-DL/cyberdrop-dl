@@ -7,7 +7,7 @@ import sys
 from pathlib import Path
 from typing import TYPE_CHECKING, final
 
-from cyberdrop_dl import env, xdg
+from cyberdrop_dl import __app_name__, env, xdg
 from cyberdrop_dl.constants import MODE_755
 from cyberdrop_dl.utils import cache_first_call
 
@@ -15,7 +15,6 @@ if TYPE_CHECKING:
     from collections.abc import Iterator
 
 logger = logging.getLogger(__name__)
-_appname = "cyberdrop-dl"
 
 
 @cache_first_call
@@ -24,7 +23,7 @@ def _windows_appdata() -> Path:
     # https://github.com/Cyberdrop-DL/cyberdrop-dl/issues/1700#issuecomment-4317561031
     # https://learn.microsoft.com/en-us/windows/msix/desktop/flexible-virtualization#default-msix-behavior
 
-    appdata = Path(os.environ["APPDATA"]) / _appname
+    appdata = Path(os.environ["APPDATA"]) / __app_name__
     appdata.mkdir(mode=MODE_755, parents=True, exist_ok=True)
     anchor = appdata / "cdl.anchor"
     anchor.touch()
@@ -104,10 +103,10 @@ def _default_app_dir() -> AppDirs:
         return AppDirs.from_path(_windows_appdata())
 
     return AppDirs(
-        cache=_resolve(xdg.CACHE_HOME) / _appname,
-        config=_resolve(xdg.CONFIG_HOME) / _appname,
-        data=_resolve(xdg.DATA_HOME) / _appname,
-        logs=_resolve(xdg.STATE_HOME) / _appname,
+        cache=_resolve(xdg.CACHE_HOME) / __app_name__,
+        config=_resolve(xdg.CONFIG_HOME) / __app_name__,
+        data=_resolve(xdg.DATA_HOME) / __app_name__,
+        logs=_resolve(xdg.STATE_HOME) / __app_name__,
     )
 
 

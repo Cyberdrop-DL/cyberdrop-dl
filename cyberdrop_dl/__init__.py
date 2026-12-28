@@ -31,8 +31,9 @@ def dependencies() -> Iterable[tuple[str, str | None]]:
         yield pkg, version
 
 
-__dist_name__ = "cyberdrop-dl"
+__dist_name__ = __app_name__ = "cyberdrop-dl"
 _distribution = importlib.metadata.distribution(__dist_name__)
-__repo_url__ = "https://github.com/Cyberdrop-DL/cyberdrop-dl"
 __version__ = _distribution.version
 __version_patched__ = _version_or_none("cyberdrop-dl-patched")
+__repo_url__ = "https://github.com/Cyberdrop-DL/cyberdrop-dl"
+__changelog_url__ = "https://raw.githubusercontent.com/Cyberdrop-DL/cyberdrop-dl/refs/heads/main/CHANGELOG.md"

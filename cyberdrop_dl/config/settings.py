@@ -10,6 +10,7 @@ from pydantic import BaseModel, Field, NonNegativeInt, PrivateAttr
 from pydantic.functional_validators import BeforeValidator
 from pydantic.types import ByteSize, NonNegativeFloat, PositiveFloat, PositiveInt
 
+from cyberdrop_dl import __app_name__
 from cyberdrop_dl.constants import LOGS_DATE_FORMAT, LOGS_DATETIME_FORMAT, CIStrEnum, HashMode, ImpersonateTarget
 from cyberdrop_dl.models import ConfigGroup, ConfigModel
 from cyberdrop_dl.models.types import (
@@ -255,7 +256,7 @@ class Sort(ConfigGroup, name=None):
     input_folder: FalsyAsNone[Path] = None
     "Base folder to scan for files. Default to the same value as `--download-folder`"
 
-    output_folder: Path = Path("downloads/cyberdrop-dl sorted")
+    output_folder: Path = Path(f"downloads/{__app_name__} sorted")
     "Output path to place sorted files in"
 
     formats: SortFormats = Field(default_factory=SortFormats)

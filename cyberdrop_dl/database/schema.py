@@ -6,6 +6,7 @@ import logging
 import sqlite3
 from typing import TYPE_CHECKING, NamedTuple, final, override
 
+from cyberdrop_dl import __app_name__
 from cyberdrop_dl.database import make_conn_aware, user_version
 from cyberdrop_dl.database.conn import stdlib_connect
 from cyberdrop_dl.exceptions import DatabaseError
@@ -80,7 +81,7 @@ class SchemaTable(Table, name="schema_version"):
         try:
             check(self.info)
         except DatabaseError as exc:
-            exc.add_note(f"Full command: 'cyberdrop-dl database transfer '{self.db.path}'")
+            exc.add_note(f"Full command: {__app_name__} database transfer '{self.db.path}'")
             raise
 
     async def update(self, version: Version = CURRENT_VERSION) -> None:
@@ -107,7 +108,7 @@ def check(schema: Schema) -> None:
         return
 
     exc = DatabaseError(error)
-    exc.add_note("Run 'cyberdrop-dl database transfer' to upgrade the database to a new version")
+    exc.add_note(f"Run '{__app_name__} database transfer' to upgrade the database to a new version")
     raise exc
 
 

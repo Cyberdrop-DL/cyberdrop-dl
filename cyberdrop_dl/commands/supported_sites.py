@@ -3,6 +3,7 @@ from __future__ import annotations
 from textwrap import dedent
 from typing import TYPE_CHECKING, Any
 
+from cyberdrop_dl import __app_name__
 from cyberdrop_dl.utils import strict_variadic
 
 if TYPE_CHECKING:
@@ -38,7 +39,7 @@ def as_rich_table() -> Table:
     from rich.text import Text
 
     table = Table(
-        title=Text("cyberdrop-dl supported sites", style="green"),
+        title=Text(f"{__app_name__} supported sites", style="green"),
         show_lines=True,
         highlight=True,
     )

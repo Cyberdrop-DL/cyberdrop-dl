@@ -13,7 +13,7 @@ from rich.progress import SpinnerColumn
 from rich.spinner import Spinner
 from rich.text import Text
 
-from cyberdrop_dl import __version__
+from cyberdrop_dl import system
 from cyberdrop_dl.progress import create_test_live, strip_markup, truncate_float
 from cyberdrop_dl.progress.overflow import OverFlowPanel
 
@@ -27,7 +27,7 @@ _generate_unique_id = itertools.count(1).__next__
 @final
 @dataclasses.dataclass(slots=True, frozen=True)
 class StatusMessage:
-    description: str = f" cyberdrop-dl [blue]v{__version__}[/blue]"
+    description: str = " " + system.app_version_header()
     _messages: dict[int, tuple[Spinner, Text]] = dataclasses.field(init=False, default_factory=dict)
     _cols: Columns = dataclasses.field(init=False, default_factory=Columns)
 

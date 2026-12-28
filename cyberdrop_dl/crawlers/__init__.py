@@ -7,7 +7,7 @@ import weakref
 from collections.abc import Awaitable, Callable
 from typing import TYPE_CHECKING, ClassVar
 
-from cyberdrop_dl import aiosqlite
+from cyberdrop_dl import __app_name__, aiosqlite
 from cyberdrop_dl.url_objects import AbsoluteHttpURL, is_absolute_http_url
 
 if TYPE_CHECKING:
@@ -77,7 +77,7 @@ class Registry:
         module = importlib.import_module(__package__)
         errors = tuple(cls._import_from(module))
         if errors:
-            error = RuntimeError("cyberdrop-dl installation is corrupted")
+            error = RuntimeError(f"{__app_name__} installation is corrupted")
             error.add_note("A complete uninstall and reinstall should fix crawler import errors")
             raise BaseExceptionGroup("", (*errors, error))
 

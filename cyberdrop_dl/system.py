@@ -4,13 +4,16 @@ import logging
 import os
 import platform
 import sys
+from pathlib import Path
 
-from cyberdrop_dl import env
+from cyberdrop_dl import __app_name__, __version__, env
+from cyberdrop_dl.utils import cache_first_call
 
 __tracebackhide__ = True
 
 
 logger = logging.getLogger(__name__)
+REPO_ROOT = Path(__file__).parent.parent
 
 
 if sys.version_info < (3, 13):
@@ -72,7 +75,7 @@ def pretty_name() -> str:
     return default
 
 
-def get_info() -> dict[str, str | bool]:
+def get_info() -> dict[str, str | bool | None]:
     import sqlite3
     import ssl
 
@@ -83,8 +86,9 @@ def get_info() -> dict[str, str | bool]:
         {
             "prefix": sys.prefix,
             "executable": sys.executable,
-            "GIL enabled": is_gil_enabled(),
             "running as": ADMIN_NAME if is_running_as_admin() else "user",
+            "GIL enabled": is_gil_enabled(),
+            "GIT HEAD": git_head(),
         }
         | platform.uname()._asdict()
         | {
@@ -99,3 +103,44 @@ def get_info() -> dict[str, str | bool]:
     )
     _ = system_info.pop("node", None)
     return system_info
+
+
+def app_version_header() -> str:
+    version = f"{__app_name__} [blue]v{__version__}[/blue]"
+    if head := git_head(short=True):
+        version += f" ([blue]{head}[/blue])"
+    return version
+
+
+def git_head(*, short: bool = False) -> str | None:
+    head = _git_head()
+    if head and short:
+        return head[:8]
+    return head
+
+
+@cache_first_call
+def _git_head() -> str | None:
+    if not (REPO_ROOT / ".git").is_dir():
+        return None
+
+    import subprocess
+
+    try:
+        return subprocess.run(
+            ("git", "rev-parse", "HEAD"),
+            capture_output=True,
+            cwd=REPO_ROOT,
+            timeout=0.5,
+            text=True,
+            check=True,
+        ).stdout.strip()
+
+    except (OSError, subprocess.SubprocessError, TimeoutError):
+        pass
+    return None
+
+
+if __name__ == "__main__":
+    print(git_head())  # noqa: T201
+    print(get_info())  # noqa: T201

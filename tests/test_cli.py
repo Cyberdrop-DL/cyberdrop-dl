@@ -4,7 +4,7 @@ import pytest
 from cyclopts import App
 from cyclopts.exceptions import RepeatArgumentError, ValidationError
 
-from cyberdrop_dl import __version__, env
+from cyberdrop_dl import __app_name__, __version__, env
 from cyberdrop_dl.__main__ import run_cdl
 from cyberdrop_dl.cli import make_app, register_lazy_modules, should_load_lazy_module
 from cyberdrop_dl.commands import CLIarguments
@@ -23,7 +23,7 @@ def parse_cli_args(*, cli: CLIarguments | None = None) -> CLIarguments | None:
     ("command", "text"),
     [
         ("--help", "Bulk asynchronous downloader for multiple file hosts"),
-        ("show", "cyberdrop-dl supported sites"),
+        ("show", f"{__app_name__} supported sites"),
     ],
 )
 def test_command_by_console_output(capsys: pytest.CaptureFixture[str], command: str, text: str) -> None:
@@ -38,7 +38,7 @@ def test_command_by_console_output(capsys: pytest.CaptureFixture[str], command: 
 def test_report() -> None:
     report = generate_report()
 
-    for value in "cyberdrop-dl", __version__, "aiohttp", "GIL enabled":
+    for value in __app_name__, __version__, "aiohttp", "GIL enabled":
         assert value in report
 
 

@@ -13,7 +13,7 @@ from typing import TYPE_CHECKING, Any, ClassVar, Literal, Never, Self, TypedDict
 import aiohttp
 from multidict import CIMultiDict, CIMultiDictProxy
 
-from cyberdrop_dl import ddos_guard
+from cyberdrop_dl import __app_name__, ddos_guard
 from cyberdrop_dl.exceptions import CloudflareBlockedError, DDOSGuardError, FlaresolverrError
 from cyberdrop_dl.network import HttpMethod, get_logger
 from cyberdrop_dl.progress.scraping import show_msg
@@ -333,7 +333,7 @@ def _default_session_name() -> str:
     import os
     import socket
 
-    return f"cyberdrop-dl @{socket.gethostname()} (PID{os.getpid()})"
+    return f"{__app_name__} @{socket.gethostname()} (PID{os.getpid()})"
 
 
 def _cmd_from_http_method(method: HttpMethod) -> RequestCommand:
@@ -376,7 +376,7 @@ def _parse_cookies(cookies: Iterable[Mapping[str, Any]]) -> SimpleCookie:
 async def verify_solution(cdl_user_agent: str, solution: Solution) -> None:
     mismatch_ua_msg = (
         "Config user_agent and Flaresolverr user_agent do not match:"
-        f"\n  Cyberdrop-DL: '{cdl_user_agent}'"
+        f"\n  {__app_name__}: '{cdl_user_agent}'"
         f"\n  Flaresolverr: '{solution.user_agent}'"
     )
 

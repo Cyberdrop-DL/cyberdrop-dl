@@ -13,6 +13,7 @@ from aiohttp import ClientResponse, hdrs
 from multidict import CIMultiDict, CIMultiDictProxy
 from typing_extensions import TypeVar
 
+from cyberdrop_dl import __app_name__
 from cyberdrop_dl.exceptions import InvalidContentTypeError, ScrapeError
 from cyberdrop_dl.network import get_logger, wreq
 from cyberdrop_dl.network.curl_cffi import CurlResponse
@@ -223,7 +224,7 @@ class AbstractResponse(ABC, Generic[_ResponseT]):
 
         body: str = me.pop("content")
         resp_info = json.dumps(me, indent=2, ensure_ascii=False)
-        return f"<!-- cyberdrop-dl request response \n{resp_info}\n-->\n{body}"
+        return f"<!-- {__app_name__} request response \n{resp_info}\n-->\n{body}"
 
     def __check_content_type(self, content_type: str, *additional_content_types: str, expecting: str) -> None:
         if not any(type_ in self.content_type for type_ in (content_type, *additional_content_types)):

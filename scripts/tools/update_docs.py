@@ -1,10 +1,10 @@
 from pathlib import Path
 
-from cyberdrop_dl import __version__
+from cyberdrop_dl import __app_name__, __version__
 from cyberdrop_dl.commands import supported_sites
 from cyberdrop_dl.constants import CDL_USER_AGENT
+from cyberdrop_dl.system import REPO_ROOT
 
-REPO_ROOT = Path(__file__).parents[2]
 CLI_ARGUMENTS_MD = REPO_ROOT / "docs/reference/cli-arguments.md"
 SUPPORTED_SITES_MD = REPO_ROOT / "docs/reference/supported-websites.md"
 NETWORK_MD = REPO_ROOT / "docs/reference/config/network.md"
@@ -26,7 +26,7 @@ def _make_supported_sites_markdown_table() -> str:
             "\n",
             "## Supported sites",
             "\n\n",
-            f"List of sites supported by cyberdrop-dl as of version {__version__}",
+            f"List of sites supported by {__app_name__} as of version {__version__}",
             "\n\n",
             supported_sites.as_markdown(),
             "\n",

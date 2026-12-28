@@ -72,7 +72,7 @@ class DatabaseError(RuntimeError): ...
 
 
 class CDLBaseError(Exception):
-    """Base exception for cyberdrop-dl errors."""
+    """Base exception for all custom errors."""
 
     UI_MSG: str = "Something went wrong"
     DEFAULT_MSG: str | None = None

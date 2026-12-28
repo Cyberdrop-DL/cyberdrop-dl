@@ -93,10 +93,10 @@ def test_scraping_json_dump() -> None:
             },
         )
 
-        assert dump["status"] == {
-            "description": f"cyberdrop-dl v{__version__}",
-            "messages": (),
-        }
+        status = dump["status"]
+        assert status.keys() == {"description", "messages"}
+        assert status["description"].startswith(f"cyberdrop-dl v{__version__}")
+        assert status["messages"] == ()
 
 
 @pytest.mark.parametrize(

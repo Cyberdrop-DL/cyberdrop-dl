@@ -6,7 +6,7 @@ import dataclasses
 from collections import deque
 from typing import TYPE_CHECKING, Any, ClassVar, Literal, Unpack, final, override
 
-from cyberdrop_dl import aio
+from cyberdrop_dl import __app_name__, aio
 from cyberdrop_dl.crawlers.crawler import (
     API,
     Crawler,
@@ -328,10 +328,13 @@ class PixelDrainCrawler(Crawler):
 
 
 class PixelDrainAPI(API):
+    def _config_api_key(self) -> str | None:
+        return self.config.auth.pixeldrain.api_key
+
     def __post_init__(self) -> None:
         self.headers: dict[str, str] = {}
-        if api_key := self.config.auth.pixeldrain.api_key:
-            self.headers["Authorization"] = basic_auth("Cyberdrop-DL", api_key)
+        if api_key := self._config_api_key():
+            self.headers["Authorization"] = basic_auth(__app_name__, api_key)
 
     def check_is_available(self, file: File) -> None:
         if file.availability == "unavailable_for_legal_reasons":

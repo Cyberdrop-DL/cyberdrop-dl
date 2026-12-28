@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING, Any, Literal, final
 from cyclopts import Parameter
 from typing_extensions import Sentinel
 
-from cyberdrop_dl import __version__
+from cyberdrop_dl import __app_name__, __version__
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -19,7 +19,7 @@ LOGS_DATETIME_FORMAT = "%Y%m%d_%H%M%S"
 LOGS_DATE_FORMAT = "%Y_%m_%d"
 START_TIME = time.monotonic()
 STARTUP_TIME_STR = dt.datetime.now().strftime(LOGS_DATETIME_FORMAT)  # noqa: DTZ005
-CDL_USER_AGENT = f"cyberdrop-dl/{__version__}"
+CDL_USER_AGENT = f"{__app_name__}/{__version__}"
 MODE_755 = 0o755
 
 

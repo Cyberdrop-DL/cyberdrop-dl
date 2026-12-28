@@ -6,7 +6,7 @@ import dataclasses
 import logging
 from typing import TYPE_CHECKING
 
-from cyberdrop_dl import aio, context, env
+from cyberdrop_dl import __app_name__, aio, context, env
 from cyberdrop_dl.logs import MAX_ATTACHMENT_SIZE, borrow_logger, export_logs, log_spacer
 
 if TYPE_CHECKING:
@@ -24,7 +24,7 @@ logger = logging.getLogger(__name__)
 class _AppriseMessage:
     tag: str
     body: str = "Finished downloading. Enjoy :)"
-    title: str = "Cyberdrop-DL"
+    title: str = __app_name__
     body_format: str = "text"
     attachment: str | None = None
 

@@ -3,7 +3,7 @@ from __future__ import annotations
 import logging
 from typing import TYPE_CHECKING
 
-from cyberdrop_dl import __version_patched__
+from cyberdrop_dl import __app_name__, __version_patched__
 
 if TYPE_CHECKING:
     import contextlib
@@ -76,7 +76,9 @@ def _warn_if_patched() -> None:
     import warnings
 
     warnings.warn(
-        "The 'cyberdrop-dl-patched' package is deprecated. Please switch to 'cyberdrop-dl'", FutureWarning, stacklevel=3
+        f"The 'cyberdrop-dl-patched' package is deprecated. Please switch to '{__app_name__}'",
+        FutureWarning,
+        stacklevel=3,
     )
     time.sleep(5)
 

@@ -10,7 +10,7 @@ from cyclopts.core import App
 from cyclopts.exceptions import CommandCollisionError
 from cyclopts.help import DefaultFormatter
 
-from cyberdrop_dl import __version__, env
+from cyberdrop_dl import __app_name__, __version__, env
 from cyberdrop_dl.commands import CLIarguments
 from cyberdrop_dl.commands.cache import app as cache_app
 from cyberdrop_dl.commands.cleanup import app as cleanup_app
@@ -27,11 +27,11 @@ NO_CONFIG_COMMANDS = []
 
 def make_app() -> App:
     return App(
-        name="cyberdrop-dl",
+        name=__app_name__,
         version=__version__,
         backend="asyncio",
         default_parameter=DEFAULT_PARAMETER,
-        help_prologue=f"cyberdrop-dl [blue]v{__version__}[/blue]\nBulk [cyan]asynchronous[/cyan] downloader for multiple file hosts",
+        help_prologue=f"{__app_name__} [blue]v{__version__}[/blue]\nBulk [cyan]asynchronous[/cyan] downloader for multiple file hosts",
         help_format="rich",
         help_epilogue="\n".join(
             (
@@ -131,7 +131,7 @@ def _parse_tokens(tokens: Iterable[str] | str | None) -> list[str]:
     logger.warning(
         "URL provided as first argument. Assuming '%s' command. Run the proper command ('%s') to suppress this warning",
         cmd,
-        "cyberdrop-dl download <URLS> [<OPTIONS>]",
+        f"{__app_name__} download <URLS> [<OPTIONS>]",
     )
     return [cmd, *tokens]
 

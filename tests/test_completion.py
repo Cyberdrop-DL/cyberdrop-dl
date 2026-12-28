@@ -4,6 +4,7 @@ from typing import TYPE_CHECKING
 
 import pytest
 
+from cyberdrop_dl import __app_name__
 from cyberdrop_dl.cli import make_app, register_lazy_modules
 from cyberdrop_dl.commands import completion
 
@@ -33,14 +34,14 @@ def test_completion_cmd_is_registered() -> None:
 
 
 def test_zsh_does_not_include_cyclopts_prefix() -> None:
-    content = completion.generate_script(app, completion.CYBERDROP_DL, "zsh")
+    content = completion.generate_script(app, __app_name__, "zsh")
     assert "_cyclopts_" not in content
 
 
 def test_no_output_creates_2_completion_files() -> None:
     out = {f.prog_name: f for f in completion._prepare_targets(app, "bash", None)}
     assert len(out) == 2
-    assert set(out) == {"cyberdrop", "cyberdrop-dl"}
+    assert set(out) == {"cyberdrop", __app_name__}
     content = None
     for file in out.values():
         new_content = file.script
@@ -53,7 +54,7 @@ def test_output_creates_1_completion_file(tmp_path: Path) -> None:
     file = tmp_path / "here.sh"
     out = tuple(completion._prepare_targets(app, "bash", file))
     assert len(out) == 1
-    assert out[0].prog_name == "cyberdrop-dl"
+    assert out[0].prog_name == __app_name__
     assert out[0].script
 
 
@@ -78,5 +79,5 @@ def test_outputs_zsh_have_underscore_prefix() -> None:
 )
 def test_custom_script_name(shell: completion.SupportedShell, suffix: str, expected: tuple[str, ...]) -> None:
     out = dict(completion._custom_script_names(shell, suffix))
-    assert tuple(out) == ("cyberdrop", "cyberdrop-dl")
+    assert tuple(out) == ("cyberdrop", __app_name__)
     assert tuple(out.values()) == expected

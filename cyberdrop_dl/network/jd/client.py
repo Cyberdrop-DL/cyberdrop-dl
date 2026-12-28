@@ -5,6 +5,7 @@ import logging
 from pathlib import Path
 from typing import TYPE_CHECKING, Protocol, Self
 
+from cyberdrop_dl import __app_name__
 from cyberdrop_dl.exceptions import JDownloaderError
 from cyberdrop_dl.network.jd.direct import DirectConnection
 from cyberdrop_dl.network.jd.myjd import MyJDAPI, MyJDConnection
@@ -148,7 +149,7 @@ class JDownloader:
             AddLinksQuery(
                 autostart=self.config.autostart,
                 links=str(url),
-                packageName=title or "Cyberdrop-DL",
+                packageName=title or __app_name__,
                 destinationFolder=str(download_folder),
                 overwritePackagizerRules=True,
             )

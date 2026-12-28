@@ -11,6 +11,7 @@ from pydantic.functional_validators import AfterValidator
 from pydantic.main import BaseModel
 from pydantic.types import NonNegativeInt, PositiveInt  # noqa: TC002
 
+from cyberdrop_dl import __app_name__
 from cyberdrop_dl.appdata import AppData
 from cyberdrop_dl.constants import DEFAULT_PARAMETER
 from cyberdrop_dl.exceptions import CDLConfigRuntimeErrorsGroup, InvalidYamlError
@@ -49,7 +50,7 @@ _ADDITIVE_ARGS: tuple[tuple[str, ...], ...] | None = None
 
 
 @Parameter(name="*")
-class Config(ConfigModel, title="cyberdrop-dl config"):
+class Config(ConfigModel, title=f"{__app_name__} config"):
     __final__: Literal[True] = True
 
     auth: Authentication = Field(default_factory=Authentication)
@@ -66,7 +67,7 @@ class Config(ConfigModel, title="cyberdrop-dl config"):
     delete_partial_files: bool = False
     "Delete partial files after a run"
 
-    download_folder: Annotated[Path, Parameter(alias=("--output", "-o", "-d"))] = Path("downloads/cyberdrop-dl")
+    download_folder: Annotated[Path, Parameter(alias=("--output", "-o", "-d"))] = Path(f"downloads/{__app_name__}")
     "Base output path for all downloads"
 
     downloads: Downloads = Field(default_factory=Downloads)

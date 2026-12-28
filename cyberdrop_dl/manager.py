@@ -8,7 +8,19 @@ import sys
 import time
 from typing import TYPE_CHECKING, Any, Self, final
 
-from cyberdrop_dl import __version__, aio, constants, context, dependencies, env, ffmpeg, ffprobe, stats, system
+from cyberdrop_dl import (
+    __app_name__,
+    __version__,
+    aio,
+    constants,
+    context,
+    dependencies,
+    env,
+    ffmpeg,
+    ffprobe,
+    stats,
+    system,
+)
 from cyberdrop_dl.appdata import AppData
 from cyberdrop_dl.cache import cache_context
 from cyberdrop_dl.config import Config
@@ -120,7 +132,7 @@ class Manager:
         return self._completed
 
     def log_config_settings(self) -> None:
-        logger.info(f"Running cyberdrop-dl v{__version__}")
+        logger.info(f"Running {__app_name__} v{__version__}")
         _log_enviroment()
         logger.debug({"CLI options": self.cli_args.__json__()})
         _log_config(self.config)

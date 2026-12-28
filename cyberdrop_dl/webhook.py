@@ -6,7 +6,7 @@ from typing import TYPE_CHECKING, Any
 
 import aiohttp
 
-from cyberdrop_dl import context
+from cyberdrop_dl import __app_name__, context
 from cyberdrop_dl.logs import MAX_ATTACHMENT_SIZE, export_logs, log_spacer
 
 if TYPE_CHECKING:
@@ -33,7 +33,7 @@ def _prepare_form(body: str, *, attach_logs: bool) -> aiohttp.FormData:
     form = aiohttp.FormData()
     if attach_logs:
         _attach_logs(form, size_limit=MAX_ATTACHMENT_SIZE - len(body.encode()))
-    form.add_field("username", "cyberdrop-dl")
+    form.add_field("username", __app_name__)
     form.add_field("content", body)
     return form
 

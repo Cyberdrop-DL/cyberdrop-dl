@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING
 import aiohttp
 from rich.markdown import Markdown
 
-from cyberdrop_dl import __version__, aio, context, stats
+from cyberdrop_dl import __app_name__, __changelog_url__, aio, context, stats, system
 from cyberdrop_dl.hasher import Hasher, hash_directory
 from cyberdrop_dl.progress import hyperlink
 from cyberdrop_dl.prompts import (
@@ -32,7 +32,6 @@ if TYPE_CHECKING:
     from cyberdrop_dl.manager import Manager
 
 _INPUT_FILE: ContextVar[Path] = ContextVar("_INPUT_FILE")
-_CHANGELOG_URL = "https://raw.githubusercontent.com/Cyberdrop-DL/cyberdrop-dl/refs/heads/main/CHANGELOG.md"
 
 
 @cache_first_call
@@ -40,7 +39,7 @@ def _changelog() -> str:
     async def fetch_changelog() -> str:
         async with aiohttp.request(
             "GET",
-            _CHANGELOG_URL,
+            __changelog_url__,
             raise_for_status=True,
         ) as response:
             return await response.text()
@@ -120,7 +119,7 @@ def _edit_config(manager: Manager) -> None:
     except ValueError as e:
         console.error(str(e))
     else:
-        console.warning("You must restart cyberdrop-dl for config changes to take effect")
+        console.warning(f"You must restart {__app_name__} for config changes to take effect")
 
     enter_to_continue()
 
@@ -153,7 +152,7 @@ def _view_changelog() -> None:
 
 def _app_header(manager: Manager) -> None:
     console.clear()
-    console.info(f"[bold]cyberdrop-dl ([blue]v{__version__!s}[/blue])[/bold]")
+    console.info(f"[bold]{system.app_version_header()}[/bold]")
     console.rule()
     paths = {
         "Config file": manager.config.source,

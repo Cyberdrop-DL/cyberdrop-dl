@@ -23,7 +23,7 @@ def _table(title: str | None, headers: Sequence[str], rows: Iterable[Row]) -> st
 
 
 def generate_report() -> str:
-    from cyberdrop_dl import __version__, dependencies, ffmpeg, system
+    from cyberdrop_dl import __app_name__, __version__, dependencies, ffmpeg, system
     from cyberdrop_dl.__main__ import __file__ as entrypoint
     from cyberdrop_dl.appdata import AppData
 
@@ -34,7 +34,7 @@ def generate_report() -> str:
                 "",
                 ["Program", "Version", "Location"],
                 [
-                    ("cyberdrop-dl", __version__, str(entrypoint)),
+                    (__app_name__, __version__, str(entrypoint)),
                     ("ffmpeg", str(ffmpeg.version()), str(ffmpeg.which())),
                     ("ffprobe", str(ffprobe.version()), str(ffprobe.which())),
                 ],

@@ -5,7 +5,7 @@ from typing import Any
 from cyclopts import App
 from cyclopts.help import DefaultFormatter
 
-from cyberdrop_dl import __version__
+from cyberdrop_dl import __app_name__, __version__
 from cyberdrop_dl.constants import DEFAULT_PARAMETER
 from cyberdrop_dl.crawlers.crawler import Crawler
 from cyberdrop_dl.logs import setup_console_logging
@@ -13,7 +13,7 @@ from cyberdrop_dl.logs import setup_console_logging
 logger = logging.getLogger("cyberdrop_dl")
 
 app = App(
-    name="cyberdrop-dl crawler tester",
+    name=f"{__app_name__} crawler tester",
     version=__version__,
     default_parameter=DEFAULT_PARAMETER,
     help_format="rich",

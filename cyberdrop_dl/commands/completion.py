@@ -1,6 +1,6 @@
 # Difference from cyclopts's default completion:
 # - Respects XDG env vars
-# - Create multiple completions files (cyberdrop, cyberdrop-dl)
+# - Create multiple completions files for each valid command (cyberdrop, cyberdrop-dl)
 # - Completion options are registered as subcommands
 # - Log modifications
 # - Do not include '_cyclopts_' prefix for zsh completions
@@ -19,15 +19,15 @@ from cyclopts import App
 from cyclopts.exceptions import CommandCollisionError
 from cyclopts.parameter import Parameter
 
-from cyberdrop_dl import __version_patched__, xdg
+from cyberdrop_dl import __app_name__, __version_patched__, xdg
 
 if TYPE_CHECKING:
     from collections.abc import Iterable
 
 logger = logging.getLogger(__name__)
 
-CYBERDROP_DL = "cyberdrop-dl"
-_POSSIBLE_APP_NAMES = {"cyberdrop", CYBERDROP_DL}
+
+_POSSIBLE_APP_NAMES = {"cyberdrop", __app_name__}
 if __version_patched__:
     _POSSIBLE_APP_NAMES.add("cyberdrop-dl-patched")
 
@@ -43,7 +43,7 @@ def _cli_app_name() -> str:
     name = Path(sys.argv[0]).stem
     if name in _POSSIBLE_APP_NAMES:
         return name
-    return CYBERDROP_DL
+    return __app_name__
 
 
 def _help(text: str) -> Parameter:
@@ -218,10 +218,10 @@ class _CompletionTarget:
 
 def _prepare_targets(app: App, shell: SupportedShell, output: Path | None) -> Iterable[_CompletionTarget]:
     if output is None:
-        output = _default_completion_path(CYBERDROP_DL, shell)
+        output = _default_completion_path(__app_name__, shell)
         names = tuple(_custom_script_names(shell, output.suffix))
     else:
-        names = [(CYBERDROP_DL, output.name)]
+        names = [(__app_name__, output.name)]
 
     output = output.resolve().absolute()
     output.parent.mkdir(parents=True, exist_ok=True)
@@ -259,10 +259,10 @@ def install(
         Path | None,
         _help(f"""
         Output path for the completion script. If not specified, uses shell's default:
-        - zsh: ~/.zsh/completions/_{CYBERDROP_DL}
-        - bash: $XDG_DATA_HOME/bash-completion/completions/{CYBERDROP_DL}
-        - fish: $XDG_CONFIG_HOME/fish/completions/{CYBERDROP_DL}.fish
-        - powershell: Completions/{CYBERDROP_DL}.ps1 inside profile.ps1's folder
+        - zsh: ~/.zsh/completions/_{__app_name__}
+        - bash: $XDG_DATA_HOME/bash-completion/completions/{__app_name__}
+        - fish: $XDG_CONFIG_HOME/fish/completions/{__app_name__}.fish
+        - powershell: Completions/{__app_name__}.ps1 inside profile.ps1's folder
         """),
     ] = None,
     *,
@@ -279,7 +279,7 @@ def install(
 
     rc_targets: list[_RCFileTarget] = []
     for completion in _prepare_targets(app, shell, output):
-        completion.file.write_text(completion.script)
+        completion.file.write_text(completion.script, encoding="utf-8")
 
         logger.info("Installed '%s' completion at '%s'", shell, completion.file)
         if not (add_to_rc_file and shell in ("bash", "zsh", "powershell")):
@@ -299,7 +299,7 @@ def install(
 
 
 def register(app: App) -> None:
-    compl = App(name="completion", help=f"Generate/install shell completion scripts for {CYBERDROP_DL}")
+    compl = App(name="completion", help=f"Generate/install shell completion scripts for {__app_name__}")
     try:
         app.command(compl)
     except CommandCollisionError:

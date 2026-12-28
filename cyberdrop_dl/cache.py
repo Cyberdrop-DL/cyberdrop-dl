@@ -10,7 +10,7 @@ import time
 from types import CoroutineType
 from typing import TYPE_CHECKING, Any, Protocol, Self, TypedDict, cast, overload
 
-from cyberdrop_dl import __version__, aio
+from cyberdrop_dl import __app_name__, __version__, aio
 from cyberdrop_dl.constants import MISSING
 
 if TYPE_CHECKING:
@@ -74,7 +74,7 @@ def cache_context(cache_file: Path, cache: dict[str, Any]) -> Generator[None]:
             cache.update(_load_cache(content))
         except (json.JSONDecodeError, TypeError) as e:
             error = RuntimeError(f"Unable to read cache file at '{cache_file}'")
-            error.add_note("Cache is corrupted. Run `cyberdrop-dl cache clear` to delete the file")
+            error.add_note(f"Cache is corrupted. Run `{__app_name__} cache clear` to delete the file")
             raise error from e
     try:
         yield
