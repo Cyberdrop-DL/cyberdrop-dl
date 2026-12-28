@@ -18,10 +18,11 @@ def extract(
     cli_args: CLIarguments | None = None,
     cli_overrides: _BaseConfig | None = None,
 ) -> None:
-    """Extract download URLs
+    """Extract file URLs instead of downloading them
 
-    Output extracted file info in the same format as `--dump-json`, to download those files with external tools
-    UI and console logging will be disabled
+    Each URL + its metadata (filename, source, required headers, etc..) will go to 'stdout' as JSON,
+    in the same format as '--dump-json', to be used by external downloders.
+    Console logging, UI and the internal downloader will be disabled.
     """
 
     source = inputs.choose_source() if inputs else None
