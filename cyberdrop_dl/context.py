@@ -30,6 +30,7 @@ REFRESH_RATE: ContextVar[float] = ContextVar("REFRESH_RATE", default=10.0)
 SKIP_DOWNLOAD: ContextVar[bool] = ContextVar("SKIP_DOWNLOAD", default=False)
 TUI_DISABLED: ContextVar[bool] = ContextVar("TUI_DISABLED", default=False)
 USE_RETRY_PATH: ContextVar[bool] = ContextVar("USE_RETRY_PATH", default=False)
+EXTRACT_ONLY: ContextVar[bool] = ContextVar("EXTRACT_ONLY", default=False)
 
 
 @contextlib.contextmanager

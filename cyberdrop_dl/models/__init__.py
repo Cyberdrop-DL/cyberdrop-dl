@@ -184,7 +184,7 @@ def _merge_dicts(dict1: dict[str, Any], dict2: dict[str, Any]) -> dict[str, Any]
 
 def merge_models[M: BaseModel](
     default: M,
-    new: M,
+    new: BaseModel,
     additive_keys: Iterable[tuple[str, ...]] = (),
 ) -> M:
     current_data = default.model_dump()

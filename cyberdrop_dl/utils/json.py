@@ -24,7 +24,7 @@ if TYPE_CHECKING:
 _scanstring: Callable[..., tuple[str, int]] = json.decoder.scanstring  # pyright: ignore[reportUnknownMemberType, reportAttributeAccessIssue]
 _py_make_scanner: Callable[..., tuple[Any, int]] = json.scanner.py_make_scanner  # pyright: ignore[reportUnknownMemberType, reportAttributeAccessIssue]
 
-_encoders: dict[tuple[bool, int | None], LenientJSONEncoder] = {}
+_encoders: dict[tuple[bool, int | None, tuple[str, str] | None], LenientJSONEncoder] = {}
 _REPLACE_QUOTES_PAIRS = (
     ("{'", '{"'),
     ("'}", '"}'),
@@ -62,8 +62,17 @@ def default(obj: object, /) -> Any:  # noqa: PLR0911
 
 
 class LenientJSONEncoder(json.JSONEncoder):
-    def __init__(self, *, sort_keys: bool = False, indent: int | None = None) -> None:
-        super().__init__(check_circular=False, ensure_ascii=False, sort_keys=sort_keys, indent=indent, default=default)
+    def __init__(
+        self, *, sort_keys: bool = False, indent: int | None = None, separators: tuple[str, str] | None = None
+    ) -> None:
+        super().__init__(
+            check_circular=False,
+            ensure_ascii=False,
+            sort_keys=sort_keys,
+            indent=indent,
+            default=default,
+            separators=separators,
+        )
 
 
 class JSDecoder(json.JSONDecoder):
@@ -101,11 +110,13 @@ def _verbose[**P, R](func: Callable[P, R]) -> Callable[P, R]:
     return wrapper
 
 
-def _get_encoder(*, sort_keys: bool = False, indent: int | None = None) -> LenientJSONEncoder:
-    key = sort_keys, indent
+def _get_encoder(
+    *, sort_keys: bool = False, indent: int | None = None, separators: tuple[str, str] | None = None
+) -> LenientJSONEncoder:
+    key = sort_keys, indent, separators
     encoder = _encoders.get(key)
     if encoder is None:
-        encoder = _encoders[key] = LenientJSONEncoder(sort_keys=sort_keys, indent=indent)
+        encoder = _encoders[key] = LenientJSONEncoder(sort_keys=sort_keys, indent=indent, separators=separators)
     return encoder
 
 
