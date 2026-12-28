@@ -115,11 +115,16 @@ omit = [
 ]
 
 [tool.hatch.build.targets.sdist]
+exclude = ["/tests/crawlers", "/vendor/**/.*"]
 include = [
-    "/vendor",
-    "CHANGELOG.md",
-    "cyberdrop_dl/",
-    "README.md"
+    "/CHANGELOG.md",
+    "/CONTRIBUTING.md",
+    "/cyberdrop_dl",
+    "/docs",
+    "/README.md",
+    "/scripts",
+    "/tests",
+    "/vendor"
 ]
 
 [tool.hatch.build.targets.wheel]
