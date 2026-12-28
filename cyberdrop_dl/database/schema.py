@@ -4,9 +4,10 @@ import contextlib
 import dataclasses
 import logging
 import sqlite3
-from typing import TYPE_CHECKING, NamedTuple, final, override
+from typing import TYPE_CHECKING, override
 
 from cyberdrop_dl import __app_name__
+from cyberdrop_dl._version import SemVer
 from cyberdrop_dl.database import make_conn_aware, user_version
 from cyberdrop_dl.database.conn import stdlib_connect
 from cyberdrop_dl.exceptions import DatabaseError
@@ -18,32 +19,15 @@ if TYPE_CHECKING:
     from pathlib import Path
 
 
-@final
-class Version(NamedTuple):
-    major: int
-    minor: int = 0
-    patch: int = 0
-
-    @staticmethod
-    def parse(string: str) -> Version:
-        parts = string.split(".")
-        if not parts or len(parts) > 3:
-            raise ValueError(f"Invalid version string {string}")
-        return Version(*map(int, parts))
-
-    def __str__(self) -> str:
-        return ".".join(map(str, self))
-
-
-CURRENT_VERSION = Version(10, 17, 1)
-REQUIRED_VERSION = Version(9, 15, 0)
+CURRENT_VERSION = SemVer(10, 17, 1)
+REQUIRED_VERSION = SemVer(9, 15, 0)
 
 logger = logging.getLogger(__name__)
 
 
 @dataclasses.dataclass(slots=True)
 class Schema:
-    version: Version | None = None
+    version: SemVer | None = None
     user_ver: user_version.Marker = user_version.Marker.BRAND_NEW
 
     @property
@@ -84,7 +68,7 @@ class SchemaTable(Table, name="schema_version"):
             exc.add_note(f"Full command: {__app_name__} database transfer '{self.db.path}'")
             raise
 
-    async def update(self, version: Version = CURRENT_VERSION) -> None:
+    async def update(self, version: SemVer = CURRENT_VERSION) -> None:
         if self.info.version == version:
             return
 
@@ -184,24 +168,24 @@ def _get_applied_versions(conn: sqlite3.Connection) -> list[str]:
 
 
 @make_conn_aware
-def detect_version(conn: sqlite3.Connection) -> Version | None:
+def detect_version(conn: sqlite3.Connection) -> SemVer | None:
     tables = get_table_names(conn)
 
     if "schema_version" in tables:
         versions = _get_applied_versions(conn)
         if versions:
-            return max(map(Version.parse, versions))
+            return max(map(SemVer.parse, versions))
 
     if tables == {"media", "downloads_temp", "coomeno"}:
-        return Version(4, 2, 231)
+        return SemVer(4, 2, 231)
 
     if tables == {"media", "temp"}:
-        return Version(5, 3, 31)
+        return SemVer(5, 3, 31)
 
     if tables == {"media", "files", "hash"}:
         media_cols = get_column_names(conn, "media")
         if "duration" in media_cols:
-            return Version(6, 10, 1)  # v6.10.1 - v7.5.0
-        return Version(6, 5, 0)
+            return SemVer(6, 10, 1)  # v6.10.1 - v7.5.0
+        return SemVer(6, 5, 0)
 
     return None

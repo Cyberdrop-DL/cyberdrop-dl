@@ -7,6 +7,7 @@ import sys
 from pathlib import Path
 
 from cyberdrop_dl import _GIT_COMMIT_AT_BUILD_TIME, __app_name__, __version__, env
+from cyberdrop_dl._version import is_dev_release
 from cyberdrop_dl.utils import cache_first_call
 
 __tracebackhide__ = True
@@ -108,7 +109,7 @@ def get_info() -> dict[str, str | bool | None]:
 
 def app_version_header() -> str:
     version = f"{__app_name__} [blue]v{__version__}[/blue]"
-    if head := git_head(short=True):
+    if (is_dev_release(__version__) or env.DEBUG_MODE) and (head := git_head(short=True)):
         version += f" ([blue]{head}[/blue])"
     return version
 

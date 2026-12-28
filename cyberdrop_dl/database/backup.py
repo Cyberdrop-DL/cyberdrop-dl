@@ -12,12 +12,14 @@ from rich.progress import BarColumn, Progress, TaskProgressColumn, TextColumn, T
 
 from cyberdrop_dl.constants import MODE_755
 from cyberdrop_dl.database.conn import stdlib_connect
-from cyberdrop_dl.database.schema import Version, detect_version
+from cyberdrop_dl.database.schema import detect_version
 from cyberdrop_dl.filepath import sanitize_filename
 from cyberdrop_dl.utils import dates
 
 if TYPE_CHECKING:
     import datetime as dt
+
+    from cyberdrop_dl._version import SemVer
 
 logger = logging.getLogger(__name__)
 
@@ -46,7 +48,7 @@ def _progress_tracker() -> Generator[_ProgressHook]:
         yield hook
 
 
-def create_db_path_w_timestamp(source: Path, db_version: Version | None = None, now: dt.datetime | None = None) -> Path:
+def create_db_path_w_timestamp(source: Path, db_version: SemVer | None = None, now: dt.datetime | None = None) -> Path:
     version = "UNKNOWN_VERSION" if db_version is None else db_version
     now_str = sanitize_filename(str(now or dates.now()))
     return source.with_name(f"{source.stem}_{version}_{now_str}{source.suffix or '.db'}")
@@ -89,7 +91,7 @@ def backup_database(source: Path, /, destination: Path | None = None, *, exclusi
     return destination
 
 
-def live_backup(source: Path, db_version: Version | None) -> Path:
+def live_backup(source: Path, db_version: SemVer | None) -> Path:
     destination = create_db_path_w_timestamp(source, db_version).with_suffix(f".backup{source.suffix}")
     logger.info("Backing up '%s'", source)
     _backup(source, destination, show_progress=True)

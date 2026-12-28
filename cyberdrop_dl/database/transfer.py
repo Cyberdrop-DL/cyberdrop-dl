@@ -18,12 +18,14 @@ from cyberdrop_dl.database.common import get_column_names, get_table_names
 from cyberdrop_dl.database.conn import connect, stdlib_connect
 from cyberdrop_dl.database.db import Database
 from cyberdrop_dl.database.history import apply_fixes
-from cyberdrop_dl.database.schema import CURRENT_VERSION, Version, get_schema
+from cyberdrop_dl.database.schema import CURRENT_VERSION, get_schema
 from cyberdrop_dl.logs import setup_console_logging
 from cyberdrop_dl.utils import dates
 
 if TYPE_CHECKING:
     import sqlite3
+
+    from cyberdrop_dl._version import SemVer
 
 logger = logging.getLogger(__name__)
 
@@ -127,14 +129,14 @@ def run(db_path: Path, *, force: bool = False) -> bool:
     return False
 
 
-def live_transfer(db_path: Path, version: Version | None) -> bool:
+def live_transfer(db_path: Path, version: SemVer | None) -> bool:
     if _needs_update(db_path):
         _run(db_path, version)
         return True
     return False
 
 
-def _run(db_path: Path, old_version: Version | None) -> None:
+def _run(db_path: Path, old_version: SemVer | None) -> None:
     now = dates.now()
     db_backup_path = create_db_path_w_timestamp(db_path, old_version, now).with_suffix(f".backup{db_path.suffix}")
     new_temp_db = create_db_path_w_timestamp(db_path, CURRENT_VERSION, now)

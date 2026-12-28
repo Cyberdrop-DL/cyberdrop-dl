@@ -11,13 +11,13 @@ from unittest.mock import patch
 import pytest
 
 from cyberdrop_dl import aio, aiosqlite, context, scrape_mapper
+from cyberdrop_dl._version import SemVer
 from cyberdrop_dl.config import Config
 from cyberdrop_dl.crawlers.crawler import _prepare_download_path
 from cyberdrop_dl.database import common, make_conn_aware, schema
 from cyberdrop_dl.database.backup import _delete_journal_if_empty, create_db_path_w_timestamp, merge_journal_files
 from cyberdrop_dl.database.conn import connect
 from cyberdrop_dl.database.db import Database
-from cyberdrop_dl.database.schema import Version
 from cyberdrop_dl.exceptions import DatabaseError
 from cyberdrop_dl.scrape_source import _create_item_from_row
 from cyberdrop_dl.url_objects import AbsoluteHttpURL, RetryInfo, ScrapeItem
@@ -218,7 +218,7 @@ async def test_database_version_check(tmp_cwd: Path) -> None:
         await db.schema.create()
         assert db.schema.info.version is None
         assert (await asyncio.to_thread(schema.get_schema, db.path)).version is None
-        version = schema.Version(8, 8, 8)
+        version = SemVer(8, 8, 8)
         await db.schema.update(version)
         assert not db.schema.info.up_to_date
         assert (await asyncio.to_thread(schema.get_schema, db.path)).version == version
@@ -479,7 +479,7 @@ class TestCreateDbPathWithTimestamp:
     source: Final = Path("/tmp/cyberdrop.db")
 
     def test_create_path_with_version(self) -> None:
-        result = create_db_path_w_timestamp(self.source, Version(1, 2, 3), self.NOW)
+        result = create_db_path_w_timestamp(self.source, SemVer(1, 2, 3), self.NOW)
         assert result == Path("/tmp/cyberdrop_1.2.3_2025-05-10 123000.db")
 
     def test_create_path_without_version(self) -> None:
@@ -488,23 +488,23 @@ class TestCreateDbPathWithTimestamp:
 
     def test_create_path_without_timestamp(self) -> None:
         with patch("cyberdrop_dl.utils.dates.now", return_value=self.NOW):
-            result = create_db_path_w_timestamp(self.source, Version(1, 2, 3))
+            result = create_db_path_w_timestamp(self.source, SemVer(1, 2, 3))
 
         assert result == Path("/tmp/cyberdrop_1.2.3_2025-05-10 123000.db")
 
     def test_create_path_without_extension(self) -> None:
         source = Path("/tmp/cyberdrop")
-        result = create_db_path_w_timestamp(source, Version(1, 2, 3), self.NOW)
+        result = create_db_path_w_timestamp(source, SemVer(1, 2, 3), self.NOW)
         assert result.suffix == ".db"
         assert result == Path("/tmp/cyberdrop_1.2.3_2025-05-10 123000.db")
 
     def test_preserves_original_extension(self) -> None:
         source = Path("/tmp/cyberdrop.sqlite")
-        result = create_db_path_w_timestamp(source, Version(1, 2, 3), self.NOW)
+        result = create_db_path_w_timestamp(source, SemVer(1, 2, 3), self.NOW)
         assert result.suffix == source.suffix
         assert result == Path("/tmp/cyberdrop_1.2.3_2025-05-10 123000.sqlite")
 
     def test_preserves_parent_directory(self) -> None:
         source = Path("/some/directory/cyberdrop.db")
-        result = create_db_path_w_timestamp(source, Version(1, 2, 3), self.NOW)
+        result = create_db_path_w_timestamp(source, SemVer(1, 2, 3), self.NOW)
         assert result.parent == source.parent

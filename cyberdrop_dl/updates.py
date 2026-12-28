@@ -6,6 +6,7 @@ from typing import TYPE_CHECKING, Any
 import aiohttp
 
 from cyberdrop_dl import __dist_name__, __version__
+from cyberdrop_dl._version import is_dev_release
 from cyberdrop_dl.constants import CDL_USER_AGENT
 
 if TYPE_CHECKING:
@@ -46,13 +47,9 @@ def _compare_and_log_version(releases: Iterable[str], *, current: str, latest: s
     releases = set(releases)
     if current not in releases:
         logger.warning(f"You are using an unreleased version of CDL: {current}. Latest stable release {latest}")
-    elif _is_dev_release(current):
+    elif is_dev_release(current):
         logger.warning(f"You are using a development version of CDL: {current}. Latest stable release {latest}")
     elif current == latest:
         logger.info(f"You are using the latest version of CDL: {current}")
     else:
         logger.warning(f"A new version is available: {latest}")
-
-
-def _is_dev_release(version: str) -> bool:
-    return not version.replace("post", "").replace(".", "").isdecimal()
