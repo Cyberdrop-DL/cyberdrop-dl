@@ -81,13 +81,13 @@ class DownloadClient:
         byte_range: ByteRange | None = media_item.extra_info.get(ExtraInfo.BYTE_RANGE)
 
         if self.SUPPORTS_RANGES:
-            if media_item.partial_file and (size := await aio.get_size(media_item.partial_file)):
+            if media_item.partial_file and (size := await aio.path.get_size(media_item.partial_file)):
                 bytes_downloaded = size
                 try:
                     byte_range = (byte_range or ByteRange(0)) + size
                 except ValueError:
                     logger.warning("Deleting partial file '%s'. BYTE-RANGE is unsatisfiable", media_item.partial_file)
-                    await aio.unlink(media_item.partial_file)
+                    await aio.path.unlink(media_item.partial_file)
                     bytes_downloaded = 0
 
         elif byte_range:
@@ -194,7 +194,7 @@ class DownloadClient:
         await check_free_space(content_length(resp.headers))
         await self._pre_download_check(media_item)
 
-        async with self._track_speed(hook), aio.open(media_item.partial_file, mode="ab") as f:
+        async with self._track_speed(hook), aio.path.open(media_item.partial_file, mode="ab") as f:
             async for chunk in resp.iter_chunked(self.chunk_size):
                 n_bytes = len(chunk)
                 await asyncio.gather(check_free_space(), self.speed_limiter.acquire(n_bytes))  # noqa: TID251
@@ -211,14 +211,14 @@ class DownloadClient:
             media_item.partial_file.touch()
 
     async def _post_download_check(self, media_item: MediaItem, *_: Any) -> None:
-        size = await aio.get_size(media_item.partial_file)
+        size = await aio.path.get_size(media_item.partial_file)
         if not size:
-            await aio.unlink(media_item.partial_file, missing_ok=True)
+            await aio.path.unlink(media_item.partial_file, missing_ok=True)
             raise DownloadError(HTTPStatus.INTERNAL_SERVER_ERROR, "File is empty")
 
         assert media_item.size is not None
         if size < media_item.size:
-            await aio.unlink(media_item.partial_file, missing_ok=True)
+            await aio.path.unlink(media_item.partial_file, missing_ok=True)
             msg = f"Expected at least {media_item.size:,} bytes but only got {size:,} bytes"
             raise DownloadError("Corrupted File", msg)
 
@@ -240,7 +240,7 @@ class DownloadClient:
 
         downloaded = await self._download(domain, media_item)
         if downloaded:
-            await aio.move(media_item.partial_file, media_item.path)
+            await aio.path.move(media_item.partial_file, media_item.path)
         return downloaded
 
     async def mark_incomplete(self, media_item: MediaItem, domain: str) -> None:
@@ -253,7 +253,7 @@ class DownloadClient:
         if not media_item.path:
             media_item.path = media_item.download_folder / media_item.filename
 
-        if size := await aio.get_size(media_item.path):
+        if size := await aio.path.get_size(media_item.path):
             media_item.size = size
             await self.manager.database.history.add_filesize(media_item)
 
@@ -278,11 +278,13 @@ class DownloadClient:
                     skip = True
                     return proceed, skip
 
-            path_exists, partial_exists = await aio.gather(*map(aio.exists, (media_item.path, media_item.partial_file)))
+            path_exists, partial_exists = await aio.gather(
+                *map(aio.path.exists, (media_item.path, media_item.partial_file))
+            )
             if not path_exists and not partial_exists:
                 break
 
-            if path_exists and await aio.get_size(media_item.path) == media_item.size:
+            if path_exists and await aio.path.get_size(media_item.path) == media_item.size:
                 logger.info(f"Found {media_item.path.name} locally, skipping download")
                 proceed = False
                 break
@@ -302,10 +304,10 @@ class DownloadClient:
                 if partial_exists:
                     logger.info(f"Found {downloaded_filename} locally, trying to resume")
                     assert media_item.size
-                    size = await aio.get_size(media_item.partial_file)
+                    size = await aio.path.get_size(media_item.partial_file)
                     if size is not None and size > media_item.size:
                         logger.info(f"Deleting partial file {media_item.partial_file}. Size is out of bound")
-                        await aio.unlink(media_item.partial_file)
+                        await aio.path.unlink(media_item.partial_file)
 
                     elif size == media_item.size:
                         if path_exists:
@@ -316,19 +318,19 @@ class DownloadClient:
                                 media_item.path,
                                 media_item,
                             )
-                            await aio.move(media_item.partial_file, new_complete_filename)
+                            await aio.path.move(media_item.partial_file, new_complete_filename)
                             proceed = False
 
                             media_item.path = new_complete_filename
                             media_item.partial_file = new_partial_file
                         else:
                             proceed = False
-                            await aio.move(media_item.partial_file, media_item.path)
+                            await aio.path.move(media_item.partial_file, media_item.path)
                         logger.info(
                             f"Renaming found partial file '{media_item.partial_file}' to complete file {media_item.path}"
                         )
                 elif path_exists:
-                    if await aio.get_size(media_item.path) == media_item.size:
+                    if await aio.path.get_size(media_item.path) == media_item.size:
                         logger.info(f"Found complete file '{media_item.path}' locally, skipping download")
                         proceed = False
                     else:
@@ -358,7 +360,9 @@ class DownloadClient:
             filename = f"{file.stem} ({iteration}){file.suffix}"
             temp_file = media_item.download_folder / filename
             if not any(
-                await aio.gather(aio.exists(temp_file), self.manager.database.history.check_filename_exists(filename))
+                await aio.gather(
+                    aio.path.exists(temp_file), self.manager.database.history.check_filename_exists(filename)
+                )
             ):
                 media_item.filename = filename
                 file = media_item.download_folder / media_item.filename
@@ -490,7 +494,7 @@ async def _check_response(media_item: MediaItem, resp: AbstractResponse[Any], re
             "Deleting partial file '%s'. Download is corrupted. Partial file is bigger that expected size",
             media_item.partial_file,
         )
-        await aio.unlink(media_item.partial_file, missing_ok=True)
+        await aio.path.unlink(media_item.partial_file, missing_ok=True)
 
     etag.check(resp.headers)
     await check_http_status(resp)
@@ -514,7 +518,7 @@ async def _check_response(media_item: MediaItem, resp: AbstractResponse[Any], re
             "Deleting partial file '%s'. Server did not acknowledge byte-range request",
             media_item.partial_file,
         )
-        await aio.unlink(media_item.partial_file, missing_ok=True)
+        await aio.path.unlink(media_item.partial_file, missing_ok=True)
 
     return False
 

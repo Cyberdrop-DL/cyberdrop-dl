@@ -589,7 +589,9 @@ class Crawler(HTTPMixin, HLSMixin, ABC):
                 url=url,
                 filename=filename,
                 ext=ext,
-                download_folder=await aio.resolve(_prepare_download_path(scrape_item, self.FOLDER_DOMAIN, self.config)),
+                download_folder=await aio.path.resolve(
+                    _prepare_download_path(scrape_item, self.FOLDER_DOMAIN, self.config)
+                ),
                 custom_filename=custom_filename,
                 temp_url=debrid_link,
                 m3u8=m3u8,

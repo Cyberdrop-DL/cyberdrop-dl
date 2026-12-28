@@ -66,13 +66,13 @@ def _compute_hash(file: Path, algorithm: HashAlgo | HashAlgoLiteral, shutdown: t
 
 
 async def hash_directory(hasher: Hasher) -> HashingStats:
-    if not await aio.is_dir(hasher.path):
+    if not await aio.path.is_dir(hasher.path):
         raise NotADirectoryError(None, hasher.path)
 
     async with hasher.database:
         with hasher.tui():
             async with asyncio.TaskGroup() as tg:
-                async for file in aio.rglob(hasher.path, "*"):
+                async for file in aio.path.rglob(hasher.path, "*"):
                     _ = tg.create_task(hasher.compute_hashes(file))
 
     return hasher.stats
@@ -134,7 +134,7 @@ class Hasher:
             return None
 
         try:
-            stat = await aio.stat(file)
+            stat = await aio.path.stat(file)
         except (OSError, ValueError):
             return None
 
@@ -204,8 +204,8 @@ class Hasher:
         return hash_value
 
     async def _save_hash_result(self, media_item: MediaItem | FinishedDownload, hash_value: str) -> None:
-        absolute_path = await aio.resolve(media_item.path)
-        size = await aio.get_size(media_item.path)
+        absolute_path = await aio.path.resolve(media_item.path)
+        size = await aio.path.get_size(media_item.path)
         assert size
         if hash_value and type(media_item) is not FinishedDownload:
             media_item.xxhash = hash_value
@@ -215,7 +215,7 @@ class Hasher:
 
     async def run(self, downloads: Iterable[MediaItem | FinishedDownload]) -> FileHashes:
         async def compute_hash(item: MediaItem | FinishedDownload) -> None:
-            if not await aio.is_file(item.path):
+            if not await aio.path.is_file(item.path):
                 return
 
             await self.hash_item(item)

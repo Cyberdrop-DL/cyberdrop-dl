@@ -248,7 +248,7 @@ class Downloader:
             ClientConnectorError,
         ) as e:
             ui_message = getattr(e, "status", type(e).__name__)
-            if media_item.partial_file and (size := await aio.get_size(media_item.partial_file)):
+            if media_item.partial_file and (size := await aio.path.get_size(media_item.partial_file)):
                 if self._current_attempt_filesize.get(media_item.filename, 0) >= size:
                     raise DownloadError(ui_message, message=f"{self.log_prefix} failed", retry=True) from None
 
@@ -258,7 +258,7 @@ class Downloader:
 
         else:
             if downloaded:
-                await aio.chmod(media_item.path, 0o666)
+                await aio.path.chmod(media_item.path, 0o666)
             return downloaded
 
     @contextlib.asynccontextmanager
@@ -285,7 +285,7 @@ class Downloader:
         await self.manager.database.history.add_duration(media_item.domain, media_item)
         if not proceed:
             logger.info(f"Download skipped {media_item.url} due to runtime restrictions")
-            await aio.unlink(media_item.path, missing_ok=True)
+            await aio.path.unlink(media_item.path, missing_ok=True)
             await self.client.mark_incomplete(media_item, media_item.domain)
             self.tui.files.stats.skipped += 1
         return not proceed
@@ -361,7 +361,7 @@ class Downloader:
         assert not media_item.is_segment
         media_item.downloaded = True
         if not media_item.size:  # HLS / MuxVideo
-            media_item.size = await aio.get_size(media_item.path)
+            media_item.size = await aio.path.get_size(media_item.path)
         if await self.__skip_by_duration(media_item):
             media_item.downloaded = False
             return
@@ -374,7 +374,7 @@ class Downloader:
 
 async def _merge_streams(media_item: MediaItem, streams: hls.Streams) -> None:
     if not streams.audio:
-        await aio.move(streams.video, media_item.path)
+        await aio.path.move(streams.video, media_item.path)
         return
 
     # TODO: add remux method to create an mkv file instead of mp4

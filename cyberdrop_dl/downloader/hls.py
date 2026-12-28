@@ -151,19 +151,19 @@ async def _discard_stale_segments(folder: Path, playlist_id: str) -> None:
     were part of this one"""
     marker = folder / _PLAYLIST_FILE
     try:
-        previous_id = await aio.read_text(marker, encoding="utf8")
+        previous_id = await aio.path.read_text(marker, encoding="utf8")
     except FileNotFoundError:
         previous_id = None
 
     if previous_id == playlist_id:
         return
 
-    if await aio.is_dir(folder):
+    if await aio.path.is_dir(folder):
         logger.info("Deleting segments in '%s' downloaded from a different playlist", folder)
         await asyncio.to_thread(rm_partial_files, folder)
 
-    await aio.mkdir(folder, parents=True, exist_ok=True)
-    await aio.write_text(marker, playlist_id, encoding="utf8")
+    await aio.path.mkdir(folder, parents=True, exist_ok=True)
+    await aio.path.write_text(marker, playlist_id, encoding="utf8")
 
 
 def _check_segments(m3u8: M3U8) -> None:
@@ -182,7 +182,7 @@ async def _download_m3u8(
     assert m3u8.media_type
     _check_segments(m3u8)
     output = _prepare_output_path(m3u8, item.path)
-    if await aio.is_file(output):
+    if await aio.path.is_file(output):
         return output
 
     logger.debug(
@@ -204,7 +204,7 @@ async def _download_m3u8(
     await _decrypt_segments(m_segments, sem)
     files = [i.path for i in m_segments]
     await _merge_segments(files, output, m3u8._sections())
-    await aio.unlink(folder / _PLAYLIST_FILE, missing_ok=True)
+    await aio.path.unlink(folder / _PLAYLIST_FILE, missing_ok=True)
     return output
 
 
@@ -217,9 +217,9 @@ async def _decrypt_segments(items: Iterable[MediaItem], sem: asyncio.BoundedSema
             encrypted_seg = item.path
             item.path = encrypted_seg.with_suffix(f"{encrypted_seg.stem}_decrypted{encrypted_seg.suffix}")
             item.download_filename = item.path.name
-            content = await decrypter(await aio.read_bytes(item.path), key, item.headers)
-            await aio.write_bytes(item.path, content)
-            await aio.unlink(encrypted_seg)
+            content = await decrypter(await aio.path.read_bytes(item.path), key, item.headers)
+            await aio.path.write_bytes(item.path, content)
+            await aio.path.unlink(encrypted_seg)
 
     await aio.map(decrypt, items, task_limit=sem)
 
@@ -265,7 +265,7 @@ def _prepate_sections_fragments[T](
 
 async def _merge_segments(files: Sequence[Path], output: Path, sections: SegmentSections) -> None:
     if len(files) == 1:
-        await aio.move(files[0], output)
+        await aio.path.move(files[0], output)
 
     elif len(sections) <= 1:
         await ffmpeg.raw_concat(files, output)
@@ -334,7 +334,7 @@ async def download(media_item: MediaItem, rendition: Rendition, download_fn: Dow
         video = tg.create_task(download(rendition.video))
 
     try:
-        await aio.rmdir(temp_dir)
+        await aio.path.rmdir(temp_dir)
     except OSError:
         pass
 

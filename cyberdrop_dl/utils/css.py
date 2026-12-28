@@ -16,6 +16,7 @@ if TYPE_CHECKING:
 
     from bs4.element import Tag
 
+    from cyberdrop_dl.aio._common import AsyncIteratorWrapper
     from cyberdrop_dl.constants import HttpMethod
 
 __tracebackhide__ = True
@@ -275,7 +276,7 @@ apage_title = aio.to_thread(page_title)
 
 
 @overload
-def aiselect(tag: Tag, selector: str) -> aio.AsyncIteratorWrapper[Tag]: ...
+def aiselect(tag: Tag, selector: str) -> AsyncIteratorWrapper[Tag]: ...
 
 
 @overload
@@ -288,7 +289,7 @@ def aiselect(tag: Tag, selector: str, attribute: str) -> Coroutine[None, None, l
 
 def aiselect(
     tag: Tag, selector: Selector | str, attribute: str | None = None
-) -> Coroutine[None, None, list[str]] | aio.AsyncIteratorWrapper[Tag]:
+) -> Coroutine[None, None, list[str]] | AsyncIteratorWrapper[Tag]:
     selector, attribute = _normalize_selector(selector, attribute)
     if attribute:
         return _aselect_all_w_attributes(tag, selector, attribute)

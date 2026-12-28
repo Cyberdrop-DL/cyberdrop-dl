@@ -102,7 +102,7 @@ async def _delete_file(path: Path, *, to_trash: bool) -> bool:
 
     Any other exception is propagated"""
 
-    coro = asyncio.to_thread(send2trash.send2trash, path) if to_trash else aio.unlink(path)
+    coro = asyncio.to_thread(send2trash.send2trash, path) if to_trash else aio.path.unlink(path)
 
     try:
         await coro

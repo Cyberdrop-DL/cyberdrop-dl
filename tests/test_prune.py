@@ -41,7 +41,7 @@ def _stat_raises(target: Path, error: OSError) -> Generator[None]:
 async def _add_file(database: Database, file: Path) -> None:
     file.parent.mkdir(parents=True, exist_ok=True)
     file.write_text(file.name, encoding="utf8")
-    stat = await aio.stat(file)
+    stat = await aio.path.stat(file)
     await database.hash.upsert_file(file.name, _REFERER, file, size=stat.st_size, modtime=int(stat.st_mtime))
     await database.hash.upsert(_HASH, "md5", file)
 

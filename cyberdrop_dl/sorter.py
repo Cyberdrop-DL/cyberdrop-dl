@@ -59,12 +59,12 @@ class Sorter:
         )
 
     async def run(self, *, disable_tui: bool = False) -> None:
-        if not await aio.is_dir(self.input_dir):
+        if not await aio.path.is_dir(self.input_dir):
             logger.error(f"Sort directory '{self.input_dir}' does not exist", extra={"color": "red"})
             return
 
         logger.info("Sorting downloads...", extra={"color": "cyan"})
-        await aio.mkdir(self.output_dir, parents=True, exist_ok=True)
+        await aio.path.mkdir(self.output_dir, parents=True, exist_ok=True)
 
         self._tui.disabled = disable_tui
         with self._tui():
@@ -74,11 +74,11 @@ class Sorter:
         async with asyncio.TaskGroup() as tg:
 
             async def sort_subfolder(folder: Path) -> None:
-                async for path in aio.rglob(folder, "*", filter_fn=Path.is_file):
+                async for path in aio.path.rglob(folder, "*", filter_fn=Path.is_file):
                     tg.create_task(self._sort_file(folder.name, path))
 
-            for path in await aio.list_dir(self.input_dir):
-                if await aio.is_file(path):
+            for path in await aio.path.list_dir(self.input_dir):
+                if await aio.path.is_file(path):
                     _ = tg.create_task(self._sort_file(self.input_dir.name, path))
                 else:
                     _ = tg.create_task(sort_subfolder(path))
@@ -197,7 +197,7 @@ class Sorter:
             file,
             base_name,
             format_str,
-            mtime=(await aio.stat(file)).st_mtime,
+            mtime=(await aio.path.stat(file)).st_mtime,
             sort_dir=self.output_dir,
             **kwargs,
         )

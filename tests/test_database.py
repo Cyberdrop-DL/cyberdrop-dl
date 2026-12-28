@@ -135,7 +135,7 @@ async def test_database_creation(tmp_cwd: Path) -> None:
         pass
 
     assert db.is_new
-    size = await aio.get_size(db_file)
+    size = await aio.path.get_size(db_file)
     assert size
     assert db.schema.info.up_to_date
 
@@ -185,20 +185,20 @@ async def test_automatic_database_transfer_creates_backup(tmp_cwd: Path) -> None
     assert files[0]["original_filename"] == "original.bin"
     assert temp is None
 
-    backups = await aio.list_glob(tmp_cwd, "test_db_5.3.31_*.backup.db")
+    backups = await aio.path.list_glob(tmp_cwd, "test_db_5.3.31_*.backup.db")
     assert len(backups) == 1
 
 
 async def test_pre_allocation(tmp_cwd: Path) -> None:
     db_file = tmp_cwd / "test_db.db"
     async with connect(db_file) as db:
-        size = await aio.get_size(db_file)
+        size = await aio.path.get_size(db_file)
         assert size == 0
 
     async with connect(db_file) as db:
         await common.pre_allocate_250mb(db)
 
-    size = await aio.get_size(db_file)
+    size = await aio.path.get_size(db_file)
     assert size
     assert size >= 250e6
 

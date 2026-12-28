@@ -57,7 +57,7 @@ class TestDeleteFile:
 
     async def test_aio_unlink_raises_other_oserror(self, txt_file: Path) -> None:
         with (
-            patch("cyberdrop_dl.aio.unlink", side_effect=OSError("Read-only fs")),
+            patch("cyberdrop_dl.aio.path.unlink", side_effect=OSError("Read-only fs")),
             pytest.raises(OSError, match="Read-only fs"),
         ):
             await _delete_file(txt_file, to_trash=False)
@@ -133,12 +133,16 @@ async def _seed_duplicates(manager: Manager, base_dir: Path, *names: str) -> tup
         file = base_dir / name
         file.parent.mkdir(parents=True, exist_ok=True)
         _ = file.write_text("same content", encoding="utf8")
-        stat = await aio.stat(file)
+        stat = await aio.path.stat(file)
         await manager.database.hash.upsert_file(None, None, file, size=stat.st_size, modtime=int(stat.st_mtime))
         await manager.database.hash.upsert(_HASH, "xxh128", file)
         files.append(file)
 
-    return files, {_HASH: {files[0].stat().st_size: set(files)}}
+    return files, {
+        _HASH: {
+            (await aio.path.stat(files[0])).st_size: set(files),
+        },
+    }
 
 
 def _deduper(manager: Manager, base_dir: Path, log_folder: Path) -> Czkawka:

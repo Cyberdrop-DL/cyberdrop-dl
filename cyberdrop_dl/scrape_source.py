@@ -57,14 +57,14 @@ class RetryScrapeSource:
 
 
 async def load_items_from_path(path: Path) -> AsyncGenerator[ScrapeItem]:
-    gen_fn = load_items_from_file if await aio.is_file(path) else load_items_from_folder
+    gen_fn = load_items_from_file if await aio.path.is_file(path) else load_items_from_folder
     async with contextlib.aclosing(gen_fn(path)) as items:
         async for item in items:
             yield item
 
 
 async def load_items_from_folder(path: Path) -> AsyncGenerator[ScrapeItem]:
-    files = sorted(await aio.list_glob(path, "*.txt", filter_fn=Path.is_file), key=lambda x: str(x).casefold())
+    files = sorted(await aio.path.list_glob(path, "*.txt", filter_fn=Path.is_file), key=lambda x: str(x).casefold())
     for file in files:
         if file.name.startswith("."):
             continue
@@ -92,14 +92,14 @@ async def load_items_from_file(file: Path) -> AsyncGenerator[ScrapeItem]:
 
 
 async def _parse_input_file_groups(input_file: Path) -> AsyncGenerator[tuple[str, list[AbsoluteHttpURL]]]:
-    if not await aio.is_file(input_file):
+    if not await aio.path.is_file(input_file):
         yield ("", [])
         return
 
     block_quote = False
     ignored_urls = 0
     current_group_name = ""
-    async with aio.open(input_file, encoding="utf8") as f:
+    async with aio.path.open(input_file, encoding="utf8") as f:
         async for line in f:
             if line.startswith(("---", "===")):  # New group begins here
                 current_group_name = line.replace("---", "").replace("===", "").strip()

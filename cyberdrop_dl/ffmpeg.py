@@ -83,13 +83,13 @@ async def concat(files: Sequence[Path], output: Path) -> aio_subprocess.Result:
     concat_in = output.with_suffix(output.suffix + ".ffconcat.txt")
     concat_out = output.with_suffix(".concat" + output.suffix)
     logger.debug("Writing ffmpeg concat file to '%s'", concat_in)
-    await aio.write_text(concat_in, create_concat_doc(files), encoding="utf8")
+    await aio.path.write_text(concat_in, create_concat_doc(files), encoding="utf8")
 
     args = "-f", "concat", "-safe", "0", "-i", concat_in, "-c", "copy", concat_out
     try:
         result = await _run(args)
         if result.success:
-            await aio.move(concat_out, output)
+            await aio.path.move(concat_out, output)
             await aio.gather(*(_try_delete(f) for f in files))
         else:
             await _try_delete(concat_out)
@@ -113,8 +113,8 @@ async def optimize(file: Path) -> aio_subprocess.Result:
     result = await _run(args)
 
     if result.success:
-        await aio.unlink(file)
-        await aio.move(fixup_out, file)
+        await aio.path.unlink(file)
+        await aio.path.move(fixup_out, file)
     else:
         await _try_delete(fixup_out)
 
@@ -123,15 +123,15 @@ async def optimize(file: Path) -> aio_subprocess.Result:
 
 async def _try_delete(file: Path) -> None:
     try:
-        await aio.unlink(file, missing_ok=True)
+        await aio.path.unlink(file, missing_ok=True)
     except OSError as e:
         logger.warning("Unable to delete '%s': %r", file, e)
 
 
 async def raw_concat(files: Sequence[Path], output: Path) -> None:
-    async with aio.temp_file(dir=output.parent) as tmp_file:
+    async with aio.path.temp_file(dir=output.parent) as tmp_file:
         await asyncio.to_thread(_concat_bytes, files, tmp_file)
-        await aio.replace(tmp_file, output)
+        await aio.path.replace(tmp_file, output)
 
     await aio.gather(*(_try_delete(f) for f in files))
 

@@ -44,8 +44,8 @@ class UpFileDownloader(Downloader):
                 media_item.real_url,
                 {"key": key, "media_key": media_key},
             )
-            content = await aio.read_bytes(media_item.path)
-            await aio.write_bytes(media_item.path, await _decrypt(media_key, content, key))
+            content = await aio.path.read_bytes(media_item.path)
+            await aio.path.write_bytes(media_item.path, await _decrypt(media_key, content, key))
         return downloaded
 
 

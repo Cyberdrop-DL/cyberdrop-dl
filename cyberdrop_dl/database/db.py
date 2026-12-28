@@ -70,7 +70,7 @@ class Database:
             await self.conn.aclose()
             if self.is_new:
                 try:
-                    await aio.unlink(self.path, missing_ok=True)
+                    await aio.path.unlink(self.path, missing_ok=True)
                 except OSError:
                     pass
             raise
@@ -114,7 +114,7 @@ class Database:
     async def connect_w_no_pool(cls, path: Path) -> AsyncGenerator[Self]:
         "Connect to db with a single connection for simple operations"
         self = cls(path)
-        self.is_new = not await aio.get_size(self.path)
+        self.is_new = not await aio.path.get_size(self.path)
         async with self._pool_mgr.connect_writer():
             try:
                 self._in_use = True
@@ -127,7 +127,7 @@ class Database:
             raise RuntimeError("Database context was already entered by another task")
 
         self._in_use = True
-        self.is_new = not await aio.get_size(self.path)
+        self.is_new = not await aio.path.get_size(self.path)
         await self._transfer()
         await self._pool_mgr.connect_writer().__aenter__()
         await self.create_tables()

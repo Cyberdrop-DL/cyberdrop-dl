@@ -197,11 +197,11 @@ class Manager:
         if not path:
             return []
 
-        if await aio.is_file(path):
+        if await aio.path.is_file(path):
             return [path]
 
-        if await aio.is_dir(path):
-            return await aio.list_glob(path, "*.txt")
+        if await aio.path.is_dir(path):
+            return await aio.path.list_glob(path, "*.txt")
 
         return []
 
