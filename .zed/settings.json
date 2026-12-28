@@ -12,18 +12,13 @@
           "name": "ruff",
         },
       },
-      "language_servers": ["ruff", "basedpyright"],
+      "language_servers": ["ruff", "ty"],
     },
   },
   "lsp": {
-    "basedpyright": {
+    "ty": {
       "settings": {
-        "python": {
-          "pythonPath": ".venv/bin/python",
-        },
-        "basedpyright.analysis": {
-          "diagnosticMode": "openFilesOnly",
-        },
+        "diagnosticMode": "workspace",
       },
     },
   },

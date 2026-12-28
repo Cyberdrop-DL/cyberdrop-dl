@@ -64,7 +64,7 @@ We recommend [setting up your IDE](https://docs.astral.sh/ruff/editors/) to form
 
 #### Type checking
 
-Not enforced but highly recommended. The project includes hardcoded config options for [`basedpyright`](https://docs.basedpyright.com/latest)
+Not enforced but highly recommended. The project includes hardcoded config options for [`ty`](https://docs.astral.sh/ty/)
 
 #### Line width
 

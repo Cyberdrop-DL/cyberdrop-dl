@@ -52,7 +52,7 @@ jobs:
         run: |
           uv sync --locked --no-build-package pydantic_core --no-build-package PyYAML --all-extras
 
-      - run: uvx basedpyright cyberdrop_dl --level error
+      - run: uv run ty check -v --output-format github
         timeout-minutes: 5
 
   test:

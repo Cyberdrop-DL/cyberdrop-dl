@@ -88,22 +88,9 @@ dev = [
     "prek>=0.6.2",
     "pytest-asyncio>=1.4.1",
     "pytest>=9.1.1",
-    "ruff>=0.17.8,<0.18.0"
+    "ruff>=0.17.8,<0.18.0",
+    "ty>=1.5.0"
 ]
-
-[tool.basedpyright]
-failOnWarnings = false
-include = ["cyberdrop_dl", "scripts"]
-reportAny = "information"
-reportExplicitAny = false
-reportImplicitAbstractClass = false
-reportImplicitOverride = "hint"
-reportImplicitStringConcatenation = false
-reportImportCycles = "warning"
-reportPrivateUsage = "none"
-reportUnreachable = "hint"
-reportUnusedCallResult = false
-typeCheckingMode = "recommended"
 
 [tool.coverage.report]
 exclude_also = [
@@ -244,6 +231,29 @@ in_place = true
 sort_first = ["name", "project", "select", "version"]
 spaces_before_inline_comment = 2
 spaces_indent_inline_array = 4
+
+[tool.ty.analysis]
+strict-equality-semantics = true
+strict-generic-narrowing = true
+
+[tool.ty.environment]
+root = ["./cyberdrop_dl"]
+
+[tool.ty.project-manager]
+script = "uv"
+
+[tool.ty.rules]
+blanket-ignore-comment = "error"
+dynamic-function-decorator-return = "error"
+missing-type-argument = "error"
+possibly-unresolved-reference = "warn"
+unsound-assignment = "error"
+unsound-return = "error"
+unsound-yield = "error"
+unsupported-dynamic-base = "warn"
+
+[tool.ty.src]
+exclude = ["vendor"]
 
 [tool.uv]
 default-groups = "all"
