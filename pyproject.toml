@@ -49,6 +49,7 @@ dependencies = [
     "xxhash >=4.0.2"
 ]
 description = "Bulk downloader for multiple file hosts"
+dynamic = ["urls"]
 keywords = ["asyncio", "bunkr", "cyberdrop", "downloader", "dropbox", "gofile", "google-drive", "mediafire", "mega.nz", "onedrive", "patreon", "pixeldrain", "twitch", "twitter"]
 license = "GPL-3.0-only"
 license-files = ["LICENSE"]
@@ -72,15 +73,9 @@ wreq = ["wreq>=0.13.1"]
 cyberdrop = "cyberdrop_dl.__main__:main"
 cyberdrop-dl = "cyberdrop_dl.__main__:main"
 
-[project.urls]
-Changelog = "https://github.com/Cyberdrop-DL/cyberdrop-dl/blob/main/CHANGELOG.md"
-Funding = 'https://github.com/sponsors/jbsparrow'
-Issues = "https://github.com/Cyberdrop-DL/cyberdrop-dl/issues"
-Repository = "https://github.com/Cyberdrop-DL/cyberdrop-dl"
-
 [build-system]
 build-backend = "hatchling.build"
-requires = ["hatchling>=1.33.0"]
+requires = ["hatch-vcs>=0.4.0", "hatchling>=1.33.0"]
 
 [dependency-groups]
 dev = [
@@ -132,6 +127,13 @@ include = ["cyberdrop_dl"]
 
 [tool.hatch.build.targets.wheel.force-include]
 "vendor/aiosqlite/aiosqlite" = "cyberdrop_dl/_aiosqlite"
+
+[tool.hatch.metadata.hooks.vcs.urls]
+Changelog = "https://github.com/Cyberdrop-DL/cyberdrop-dl/blob/main/CHANGELOG.md"
+Commit = "https://github.com/Cyberdrop-DL/cyberdrop-dl/commit/{commit_hash}"
+Funding = 'https://github.com/sponsors/jbsparrow'
+Issues = "https://github.com/Cyberdrop-DL/cyberdrop-dl/issues"
+Repository = "https://github.com/Cyberdrop-DL/cyberdrop-dl"
 
 [tool.pytest.ini_options]
 addopts = ["--tb=short", "-ra", "-s", "-v"]

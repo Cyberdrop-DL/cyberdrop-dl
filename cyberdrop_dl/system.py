@@ -6,7 +6,7 @@ import platform
 import sys
 from pathlib import Path
 
-from cyberdrop_dl import __app_name__, __version__, env
+from cyberdrop_dl import _GIT_COMMIT_AT_BUILD_TIME, __app_name__, __version__, env
 from cyberdrop_dl.utils import cache_first_call
 
 __tracebackhide__ = True
@@ -88,7 +88,8 @@ def get_info() -> dict[str, str | bool | None]:
             "executable": sys.executable,
             "running as": ADMIN_NAME if is_running_as_admin() else "user",
             "GIL enabled": is_gil_enabled(),
-            "GIT HEAD": git_head(),
+            "GIT HEAD": _git_head(),
+            "GIT HEAD (wheel)": _GIT_COMMIT_AT_BUILD_TIME,
         }
         | platform.uname()._asdict()
         | {
@@ -113,7 +114,7 @@ def app_version_header() -> str:
 
 
 def git_head(*, short: bool = False) -> str | None:
-    head = _git_head()
+    head = _git_head() or _GIT_COMMIT_AT_BUILD_TIME
     if head and short:
         return head[:8]
     return head
