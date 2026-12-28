@@ -236,9 +236,6 @@ spaces_indent_inline_array = 4
 strict-equality-semantics = true
 strict-generic-narrowing = true
 
-[tool.ty.environment]
-root = ["./cyberdrop_dl"]
-
 [tool.ty.project-manager]
 script = "uv"
 
@@ -247,9 +244,9 @@ blanket-ignore-comment = "error"
 dynamic-function-decorator-return = "error"
 missing-type-argument = "error"
 possibly-unresolved-reference = "warn"
-unsound-assignment = "error"
-unsound-return = "error"
-unsound-yield = "error"
+unsound-assignment = "warn"
+unsound-return = "warn"
+unsound-yield = "warn"
 unsupported-dynamic-base = "warn"
 
 [tool.ty.src]

@@ -7,15 +7,15 @@ from typing import TYPE_CHECKING, Any, Concatenate, Protocol, overload
 if TYPE_CHECKING:
     from collections.abc import Callable, Coroutine
 
-    from cyberdrop_dl import aiosqlite
+    import aiosqlite
 
 
 class ConnectionAwareCallable[**P, T](Protocol):
     @overload
-    def __call__(self, conn: sqlite3.Connection, *args: P.args, **kwargs: P.kwargs) -> T: ...
+    def __call__(self, conn: aiosqlite.Connection, *args: P.args, **kwargs: P.kwargs) -> Coroutine[Any, Any, T]: ...
 
     @overload
-    def __call__(self, conn: aiosqlite.Connection, *args: P.args, **kwargs: P.kwargs) -> Coroutine[Any, Any, T]: ...
+    def __call__(self, conn: sqlite3.Connection, *args: P.args, **kwargs: P.kwargs) -> T: ...
 
     def __call__(
         self, conn: sqlite3.Connection | aiosqlite.Connection, *args: P.args, **kwargs: P.kwargs
@@ -30,6 +30,12 @@ def make_conn_aware[**P, T](fn: Callable[Concatenate[sqlite3.Connection, P], T])
     NOTE: The wrapped function SHOULD NOT return any object that depends on the connection remaining open (ex: cursors)
     """
 
+    @overload
+    def wrapper(conn: sqlite3.Connection, *args: P.args, **kwargs: P.kwargs) -> T: ...
+
+    @overload
+    def wrapper(conn: aiosqlite.Connection, *args: P.args, **kwargs: P.kwargs) -> Coroutine[Any, Any, T]: ...
+
     @functools.wraps(fn)
     def wrapper(
         conn: sqlite3.Connection | aiosqlite.Connection, *args: P.args, **kwargs: P.kwargs
@@ -43,4 +49,4 @@ def make_conn_aware[**P, T](fn: Callable[Concatenate[sqlite3.Connection, P], T])
 
         return conn._execute(run)
 
-    return wrapper  # pyright: ignore[reportReturnType]
+    return wrapper

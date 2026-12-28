@@ -7,11 +7,12 @@ import functools
 import json
 import logging
 import time
-from types import CoroutineType
+from types import CoroutineType, FunctionType
 from typing import TYPE_CHECKING, Any, Protocol, Self, TypedDict, cast, overload
 
 from cyberdrop_dl import __version__, aio
 from cyberdrop_dl.constants import MISSING
+from cyberdrop_dl.typedefs import FunctionLikeCallable2
 
 if TYPE_CHECKING:
     from collections.abc import Awaitable, Callable, Coroutine, Generator
@@ -181,6 +182,7 @@ def _has_expired(self: _CachedValue[Any], ttl: float | Sentinel | None = MISSING
 
 
 def _ttl_from_callable[T](fn: Callable[..., Awaitable[T]]) -> TTLCacheAdapter[T]:
+    assert isinstance(fn, FunctionType)
     *parts, _ = ".".join([fn.__module__, fn.__qualname__]).split(".")
     return TTLCacheAdapter(_IN_MEMORY_CACHE, tuple(parts))
 
@@ -197,6 +199,7 @@ class _CachedMethod[T, R]:
     """Use as a class method decorator."""
 
     def __init__(self, fn: Callable[[Any], Awaitable[R]], key: tuple[str, ...] | str | None, ttl: float | None) -> None:
+        assert isinstance(fn, FunctionLikeCallable2)
         self.wrapped: Callable[[Any], Awaitable[R]] = fn
         self.__doc__ = fn.__doc__
         self.name: str = fn.__name__
@@ -238,7 +241,7 @@ def async_lru_cache[T, R](fn: Callable[[T], Awaitable[R]]) -> LRUCachedAsyncFunc
     def wrapper(val: T) -> CoroutineType[Any, Any, R]:
         return get(val)
 
-    wrapper.cache = cache  # pyright: ignore[reportAttributeAccessIssue]
+    wrapper.cache = cache  # pyright: ignore[reportAttributeAccessIssue]  # ty: ignore[missing-attribute]
     return cast("LRUCachedAsyncFunc[T, R]", wrapper)  # pyright: ignore[reportInvalidCast]
 
 
@@ -269,6 +272,7 @@ def cached_fn[T](
     ttl: float | None = None,
 ) -> CachedAsyncFunc[T]:
 
+    assert isinstance(fn, FunctionLikeCallable2)
     parent_keys, key = _normalize_key(key or fn.__name__)
     cache = cache or _ttl_from_callable(fn)
     cache = cache.create_child(*parent_keys)
@@ -287,9 +291,9 @@ def cached_fn[T](
             cache.save(key, value, ttl=ttl)
             return value
 
-    wrapper.clear = lambda: cache.discard(key)  # pyright: ignore[reportAttributeAccessIssue]
-    wrapper.get = lambda: cache.get(key, ttl)  # pyright: ignore[reportAttributeAccessIssue]
-    wrapper.save = lambda val: cache.save(key, val, ttl=ttl)  # pyright: ignore[reportAttributeAccessIssue]
+    wrapper.clear = lambda: cache.discard(key)  # pyright: ignore[reportAttributeAccessIssue]  # ty: ignore[missing-attribute]
+    wrapper.get = lambda: cache.get(key, ttl)  # pyright: ignore[reportAttributeAccessIssue]  # ty: ignore[missing-attribute]
+    wrapper.save = lambda val: cache.save(key, val, ttl=ttl)  # pyright: ignore[reportAttributeAccessIssue]  # ty: ignore[missing-attribute]
     return cast("CachedAsyncFunc[T]", cast("object", wrapper))
 
 

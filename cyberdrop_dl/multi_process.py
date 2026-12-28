@@ -27,7 +27,7 @@ class PoolExecutor(concurrent.futures.ProcessPoolExecutor):
 
     @property
     def max_workers(self) -> int:
-        return self._max_workers  # pyright: ignore[reportAttributeAccessIssue]
+        return self._max_workers  # pyright: ignore[reportAttributeAccessIssue]  # ty: ignore[missing-attribute, unsound-return]
 
     def __init__(self) -> None:
         cpu_limit = max(cpu_count() // 2, 1)

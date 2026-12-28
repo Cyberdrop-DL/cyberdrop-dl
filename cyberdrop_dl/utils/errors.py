@@ -14,6 +14,7 @@ import yarl
 from pydantic import ValidationError
 
 from cyberdrop_dl.exceptions import CDLAppError, CDLBaseError, ScrapeError, create_error_msg, get_origin
+from cyberdrop_dl.utils.urls import is_url
 
 if TYPE_CHECKING:
     from collections.abc import AsyncGenerator, Callable, Coroutine, Generator
@@ -227,7 +228,7 @@ def _rewrite_exc_ctx(item: ScrapeItem | MediaItem | yarl.URL) -> Generator[None]
             yield
         return
 
-    url: yarl.URL = item if type(item) is yarl.URL else item.url  # pyright: ignore[reportUnknownMemberType, reportAttributeAccessIssue]
+    url: yarl.URL = item if is_url(item) else item.url
     app_error = origin = exc = None
     real_url: yarl.URL | str = ""
     try:

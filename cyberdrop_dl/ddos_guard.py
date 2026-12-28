@@ -33,7 +33,7 @@ async def check_resp(resp: _Response, /) -> None:
     if "html" not in resp.content_type:
         return
 
-    mitigations: list[type[DDosGuard]] = []
+    mitigations: list[type[_DDosGuard]] = []
     for cls in _ALL_PROTECTIONS:
         if not cls.may_be_challenge(resp):
             continue
@@ -52,7 +52,7 @@ async def check_html(html: str) -> None:
     check_soup(await css.asoup(html))
 
 
-def check_soup(soup: BeautifulSoup, /, posibilities: Iterable[type[DDosGuard]] | None = None) -> None:
+def check_soup(soup: BeautifulSoup, /, posibilities: Iterable[type[_DDosGuard]] | None = None) -> None:
     if posibilities is None:
         posibilities = _ALL_PROTECTIONS
     for protection in posibilities:
@@ -60,7 +60,7 @@ def check_soup(soup: BeautifulSoup, /, posibilities: Iterable[type[DDosGuard]] |
             raise DDOSGuardError(f"{protection.__name__} anti-bot protection detected")
 
 
-class DDosGuard:
+class _DDosGuard:
     TITLES = "Just a moment...", "DDoS-Guard"
     SELECTOR = ", ".join(
         (
@@ -70,9 +70,6 @@ class DDosGuard:
             "#turnstile-wrapper",
         )
     )
-
-    def __init_subclass__(cls) -> None:
-        _ALL_PROTECTIONS.append(cls)
 
     @classmethod
     def may_be_challenge(cls, resp: _Response) -> bool:
@@ -101,7 +98,12 @@ class DDosGuard:
         return bool(soup.select_one(cls.SELECTOR))
 
 
-_ALL_PROTECTIONS = [DDosGuard]
+class DDosGuard(_DDosGuard):
+    def __init_subclass__(cls) -> None:
+        _ALL_PROTECTIONS.append(cls)
+
+
+_ALL_PROTECTIONS: list[type[DDosGuard]] = [DDosGuard]
 
 
 class CloudFlareTurnstile(DDosGuard):

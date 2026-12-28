@@ -21,8 +21,8 @@ if TYPE_CHECKING:
     from pydantic import BaseModel
 
 
-_scanstring: Callable[..., tuple[str, int]] = json.decoder.scanstring  # pyright: ignore[reportUnknownMemberType, reportAttributeAccessIssue]
-_py_make_scanner: Callable[..., tuple[Any, int]] = json.scanner.py_make_scanner  # pyright: ignore[reportUnknownMemberType, reportAttributeAccessIssue]
+_scanstring: Callable[..., tuple[str, int]] = json.decoder.scanstring  # pyright: ignore[reportUnknownMemberType, reportAttributeAccessIssue]  # ty: ignore[missing-attribute]
+_py_make_scanner: Callable[..., tuple[Any, int]] = json.scanner.py_make_scanner  # pyright: ignore[reportUnknownMemberType, reportAttributeAccessIssue]  # ty: ignore[missing-attribute]
 
 _encoders: dict[tuple[bool, int | None], LenientJSONEncoder] = {}
 _REPLACE_QUOTES_PAIRS = (
@@ -49,7 +49,7 @@ def default(obj: object, /) -> Any:  # noqa: PLR0911
     if isinstance(obj, enum.Enum):
         return obj.value
     if isinstance(obj, set):
-        return sorted(obj)
+        return sorted(obj)  # ty: ignore[invalid-argument-type]
     if callable(serialize := getattr(obj, "__json__", None)):
         return serialize()
     if _is_namedtuple_instance(obj):

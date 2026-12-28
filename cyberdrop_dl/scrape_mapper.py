@@ -71,7 +71,7 @@ class CrawlerFactory:
         return obj in self._instances
 
     def get[CrawlerT: Crawler](self, obj: type[CrawlerT]) -> CrawlerT | None:
-        return self._instances.get(obj)  # pyright: ignore[reportReturnType]
+        return self._instances.get(obj)  # pyright: ignore[reportReturnType]  # ty: ignore[invalid-explicit-return]
 
     def __iter__(self) -> Iterator[Crawler]:
         return iter(self._instances.values())
@@ -252,7 +252,7 @@ class ScrapeMapper:
 
             def override(*args: Any, **kwargs: Any) -> Any:
                 self.tui.status.shutdown()
-                return asyncio_runner_sig_handler(*args, **kwargs)
+                return asyncio_runner_sig_handler(*args, **kwargs)  # ty: ignore[call-to-function-with-unknown-signature]
 
             try:
                 signal.signal(signal.SIGINT, override)

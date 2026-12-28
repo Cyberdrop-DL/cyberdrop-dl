@@ -303,8 +303,8 @@ class Hashing(ConfigGroup, name=None):
         hashes = set(self.algorithms)
         if (xxhash := "xxh128") not in hashes:
             self.algorithms = xxhash, *hashes
-        hashes.discard(xxhash)
-        self._extra_hashes = tuple(sorted(hashes))  # pyright: ignore[reportAttributeAccessIssue]
+
+        self._extra_hashes = tuple(h for h in hashes if h != xxhash)
 
     @property
     def extra_hashes(self) -> tuple[Literal["md5", "sha256"], ...]:

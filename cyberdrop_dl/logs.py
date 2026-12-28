@@ -11,7 +11,7 @@ from enum import StrEnum
 from io import StringIO
 from logging.handlers import QueueHandler, QueueListener
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, ClassVar, Final, final, override
+from typing import TYPE_CHECKING, Any, ClassVar, Final, cast, final, override
 
 from rich._log_render import LogRender
 from rich.console import Console, Group
@@ -31,6 +31,7 @@ if TYPE_CHECKING:
     from pydantic.types import Secret
     from rich.console import ConsoleRenderable
     from rich.segment import Segment
+    from rich.table import Table
 
 
 logger = logging.getLogger("cyberdrop_dl")
@@ -268,7 +269,7 @@ class NoPaddingLogRender(LogRender):
     _cdl_padding: int = 0
 
     @override
-    def __call__(  # type: ignore[reportIncompatibleMethodOverride]  # pyright: ignore[reportIncompatibleMethodOverride]
+    def __call__(
         self,
         console: Console,
         renderables: Iterable[ConsoleRenderable],
@@ -278,16 +279,16 @@ class NoPaddingLogRender(LogRender):
         path: str | None = None,
         line_no: int | None = None,
         link_path: str | None = None,
-    ) -> Group:
+    ) -> Table:
         output = Text(no_wrap=True)
         if self.show_time:
             log_time = log_time or console.get_datetime()
             time_format = time_format or self.time_format
-            log_time_display = (
-                time_format(log_time)
-                if callable(time_format)
-                else Text(log_time.strftime(time_format), style="log.time")
-            )
+            if isinstance(time_format, str):
+                log_time_display = Text(log_time.strftime(time_format), style="log.time")
+            else:
+                log_time_display = time_format(log_time)
+
             if log_time_display == self._last_time and self.omit_repeated_times:
                 output.append(" " * len(log_time_display), style="log.time").pad_right(1)
             else:
@@ -322,7 +323,9 @@ class NoPaddingLogRender(LogRender):
 
             padded_lines.append(Padding(renderable, (0, 0, 0, self._cdl_padding), expand=False))
 
-        return Group(output, *padded_lines)
+        # Cast as table to keep the fn signature exactly the same as base cls without supressing invalid override
+        # This allows type_checker to error if rich changes some arguments
+        return cast("Table", Group(output, *padded_lines))
 
 
 def _indent_text(text: Text, console: Console, indent: int) -> Text:

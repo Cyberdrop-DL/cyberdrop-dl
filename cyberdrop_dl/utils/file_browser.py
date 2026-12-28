@@ -44,16 +44,18 @@ def _run_cmd(cmd: tuple[str, ...]) -> bool:
         return False
 
 
-class WindowsFileBrowser(FileBrowser):
-    name: str = "windows-default"
+if os.name == "nt":
 
-    def __call__(self, uri: str) -> bool:
-        try:
-            os.startfile(uri)  # noqa: S606
-        except OSError:
-            return False
-        else:
-            return True
+    class WindowsFileBrowser(FileBrowser):
+        name: str = "windows-default"
+
+        def __call__(self, uri: str) -> bool:
+            try:
+                os.startfile(uri)  # noqa: S606
+            except OSError:
+                return False
+            else:
+                return True
 
 
 class SimpleFileBrowser(FileBrowser):

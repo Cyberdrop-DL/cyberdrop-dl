@@ -29,7 +29,7 @@ class CensoredModel(ConfigModel):
 
     @override
     def __repr__(self) -> str:
-        return f"{{{self.__repr_str__(', ')}}}"
+        return f"{{{self.__repr_str__(', ')}}}"  # ty: ignore[invalid-argument-type]
 
     @override
     def __repr_args__(self) -> Iterable[tuple[str | None, Any]]:

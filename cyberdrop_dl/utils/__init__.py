@@ -86,13 +86,13 @@ def cache_first_call[R](fn: Callable[[], R]) -> _LazyGlobal[R]:
     @functools.wraps(fn)
     def wrapper() -> R:
         if not hasattr(wrapper, "value"):
-            wrapper.value = fn()  # pyright: ignore[reportAttributeAccessIssue]
-        return wrapper.value  # pyright: ignore[reportUnknownMemberType, reportUnknownVariableType, reportAttributeAccessIssue]
+            wrapper.value = fn()  # pyright: ignore[reportAttributeAccessIssue]  # ty: ignore[invalid-assignment]
+        return wrapper.value  # pyright: ignore[reportUnknownMemberType, reportUnknownVariableType, reportAttributeAccessIssue]  # ty: ignore[missing-attribute]
 
     def clear() -> None:
         vars(wrapper).pop("value", None)
 
-    wrapper.clear = clear  # pyright: ignore[reportAttributeAccessIssue]
+    wrapper.clear = clear  # pyright: ignore[reportAttributeAccessIssue]  # ty: ignore[missing-attribute]
 
     return cast("_LazyGlobal[R]", cast("Callable[[],R]", wrapper))
 

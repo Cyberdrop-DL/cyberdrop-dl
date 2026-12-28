@@ -580,7 +580,7 @@ async def map_tuples[*Ts, R](
     return _values_sorted_by_key(results)
 
 
-@contextlib.asynccontextmanager
+@contextlib.asynccontextmanager  # ty: ignore[no-matching-overload]
 async def as_completed[*Ts, R](
     coro_factory: Callable[[*Ts], Awaitable[R]],
     params_batched: Iterable[tuple[*Ts]],
@@ -816,6 +816,7 @@ async def temp_dir() -> AsyncGenerator[Path]:
     import tempfile
 
     temp_dir = await asyncio.to_thread(tempfile.TemporaryDirectory, prefix="cdl_", ignore_cleanup_errors=True)
+    assert type(temp_dir.name) is str
     try:
         yield Path(temp_dir.name)
     finally:
@@ -827,6 +828,7 @@ async def temp_file(dir: Path | None = None) -> AsyncGenerator[Path]:  # noqa: A
     import tempfile
 
     _, tmp_file = await asyncio.to_thread(tempfile.mkstemp, dir=dir, suffix=TempExt.PART, text=False)
+    assert type(tmp_file) is str
     temp_path = Path(tmp_file)
 
     try:

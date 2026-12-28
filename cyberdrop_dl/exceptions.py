@@ -299,11 +299,11 @@ def get_origin(origin: HasParents | Path | yarl.URL | None = None) -> Path | yar
 
     if origin is None:
         return None
-    if type(origin) is yarl.URL:
+    if isinstance(origin, yarl.URL):
         return origin
     if isinstance(origin, Path):
         return origin
-    return origin.parents[0] if origin.parents else None  # pyright: ignore[reportAttributeAccessIssue]
+    return origin.parents[0] if origin.parents else None
 
 
 @final

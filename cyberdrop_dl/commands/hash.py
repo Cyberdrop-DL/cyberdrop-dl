@@ -23,7 +23,7 @@ async def compute_hashes(
     db_file = cli.database_file if cli else None
     extra_hashes = _choose_hash_algos(hashes, cli)
     database = Database(db_file or AppData.default().db_file)
-    with Hasher(extra_hashes, database, folder) as hasher:  # pyright: ignore[reportArgumentType]
+    with Hasher(extra_hashes, database, folder) as hasher:
         hash_stats = await hash_directory(hasher)
         stats.print(hash_stats)
 
@@ -31,7 +31,7 @@ async def compute_hashes(
 def _choose_hash_algos(
     hashes: tuple[Literal["xxh128", "md5", "sha256"], ...] | None,
     cli: CLIarguments | None = None,
-) -> tuple[str, ...]:
+) -> tuple[Literal["xxh128", "md5", "sha256"], ...]:
     if hashes:
         return tuple(set(hashes) - {"xxh128"})
     if cli and cli.config_file:

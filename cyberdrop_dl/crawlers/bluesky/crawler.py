@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any, ClassVar, TypeGuard
+from typing import TYPE_CHECKING, Any, ClassVar, TypeGuard, cast
 
 from cyberdrop_dl.crawlers.bluesky.api import BlueSkyAPI
 from cyberdrop_dl.crawlers.bluesky.types import Media
@@ -155,12 +155,13 @@ def _normalize_blob(blob: Blob | LegacyBlob) -> Blob:
     # https://atproto.com/specs/data-model#blob-type
     # https://atproto.com/specs/data-model#usage-and-implementation-guidelines
     if "cid" in blob:
-        return {
-            "$type": "blob",
-            "ref": {
-                "$link": blob["cid"],
+        return cast(
+            "Blob",
+            {
+                "$type": "blob",
+                "ref": {"$link": blob["cid"]},
+                "mimeType": blob["mimeType"],
+                "size": -1,
             },
-            "mimeType": blob["mimeType"],
-            "size": -1,
-        }
+        )
     return blob

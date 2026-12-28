@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import dataclasses
 import reprlib
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
     import functools
@@ -15,7 +15,7 @@ if TYPE_CHECKING:
             def wrapper(*args: P.args, **kwargs: P.kwargs) -> T:
                 return func(*args, **kwargs)
 
-            wrapper.__signature__ = inspect.signature(target).replace(  # pyright: ignore[reportAttributeAccessIssue]
+            wrapper.__signature__ = inspect.signature(target).replace(  # pyright: ignore[reportAttributeAccessIssue]  # ty: ignore[missing-attribute]
                 return_annotation=inspect.signature(func).return_annotation
             )
             return wrapper
@@ -31,9 +31,9 @@ else:
         return decorator
 
 
-def _recursive_repr[T: Callable[[object], str]](fn: T) -> T:
+def _recursive_repr[T: Callable[[Any], str]](fn: T) -> T:
     # Prevent positional only signature guess by type checkers
-    return reprlib.recursive_repr()(fn)  # pyright: ignore[reportReturnType]
+    return reprlib.recursive_repr()(fn)  # pyright: ignore[reportReturnType]  # ty: ignore[invalid-explicit-return]
 
 
 @_recursive_repr
@@ -59,10 +59,10 @@ def dataclass_repr[T](*field_names: str) -> Callable[[type[T]], type[T]]:
 
     def apply(cls: type[T]) -> type[T]:
         if not field_names:
-            cls.__repr__ = vars_repr
+            cls.__repr__ = vars_repr  # ty: ignore[invalid-assignment]
             assert not dataclasses.is_dataclass(cls)
         else:
-            cls.__repr__ = _dataclass_repr(field_names)
+            cls.__repr__ = _dataclass_repr(field_names)  # ty: ignore[invalid-assignment]
             if dataclasses.is_dataclass(cls):
                 # This prevents rich from rendering all fields in tracebacks
                 for field in dataclasses.fields(cls):

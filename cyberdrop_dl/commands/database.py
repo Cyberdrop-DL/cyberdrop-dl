@@ -58,7 +58,7 @@ def hashes(
     from cyberdrop_dl import aio, stats
     from cyberdrop_dl.database.db import Database
 
-    db_file = (cli and cli.database_file) or AppData.default().db_file
+    db_file = (cli.database_file if cli else None) or AppData.default().db_file
     stats.print(aio.run(_prune_hashes(Database(db_file), dry_run=dry_run)))
 
 
@@ -77,7 +77,7 @@ def file(*, cli: CLIarguments | None = None) -> None:
 @app.command(name="dir", alias="folder")
 def folder(*, cli: CLIarguments | None = None) -> None:
     "Open folder with database in default file explorer"
-    file = (cli and cli.database_file) or AppData.default().db_file
+    file = (cli.database_file if cli else None) or AppData.default().db_file
 
     open_folder(file.parent)
 
@@ -90,5 +90,5 @@ def backup(*, cli: CLIarguments | None = None) -> None:
     """
     from cyberdrop_dl.database.backup import backup_database
 
-    file = (cli and cli.database_file) or AppData.default().db_file
+    file = (cli.database_file if cli else None) or AppData.default().db_file
     backup_database(file)

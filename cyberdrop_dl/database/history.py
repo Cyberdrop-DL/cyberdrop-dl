@@ -7,6 +7,7 @@ from sqlite3 import IntegrityError
 from typing import TYPE_CHECKING, Any, override
 
 from cyberdrop_dl.database import user_version
+from cyberdrop_dl.typedefs import FunctionLikeCallable2
 
 from .common import Table
 from .definitions import CREATE_HISTORY, CREATE_MEDIA_INDEX
@@ -244,12 +245,13 @@ async def _fix_domains(db_conn: aiosqlite.Connection) -> None:
         await user_version.update(db_conn, new_user_version)
 
 
-def try_wrap[T](fn: Callable[..., T]) -> Callable[..., T]:
+def try_wrap[**P, T](fn: Callable[P, T]) -> Callable[P, T]:
     def call(*args: Any, **kwargs: Any) -> T:
         try:
             return fn(*args, **kwargs)
         except Exception:
-            logger.exception(f"{fn.__name__} failed")
+            name = getattr(fn, "__name__", "database function")
+            logger.exception(f"{name} failed")
             raise
 
     return call
@@ -289,6 +291,7 @@ async def _custom_fixes(db_conn: aiosqlite.Connection) -> None:
 
     with _timed_update("custom database fixes"):
         for crawler, fix in custom_fixes:
+            assert isinstance(fix, FunctionLikeCallable2)
             logger.info("Applying '%s' fix (%s)", crawler.DOMAIN, fix.__name__)
             await fix(db_conn)
 

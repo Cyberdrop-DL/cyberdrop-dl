@@ -148,7 +148,7 @@ def filter_unknown_kwargs[**P, T: _DataClass](cls: type[T]) -> type[T]:
     def init(self: T, *args: P.args, **kwargs: P.kwargs) -> None:
         original_init(self, *args, **filter_data(type(self), kwargs))
 
-    cls.__init__ = init
+    cls.__init__ = init  # ty: ignore[invalid-assignment]
     return cls
 
 

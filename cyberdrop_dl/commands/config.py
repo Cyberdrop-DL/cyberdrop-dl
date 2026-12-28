@@ -24,7 +24,7 @@ def edit(*, cli: CLIarguments | None = None) -> None:
     from cyberdrop_dl.config import Config
     from cyberdrop_dl.utils import text_editor
 
-    file = cli and cli.config_file
+    file = cli.config_file if cli else None
     if not file:
         file = AppData.default().config_file
         if not file.exists():
@@ -42,7 +42,7 @@ def fill(*, cli: CLIarguments | None = None) -> None:
     Settings from config overrides will be merged into the main config file"""
     from cyberdrop_dl.config import Config
 
-    file = (cli and cli.config_file) or AppData.default().config_file
+    file = (cli.config_file if cli else None) or AppData.default().config_file
     if not file.exists():
         logger.info("Config file '%s' does not exists. Nothing to do", file)
         return
@@ -88,6 +88,6 @@ def new() -> None:
 @app.command(name="dir", alias="folder")
 def folder(*, cli: CLIarguments | None = None) -> None:
     "Open folder with config file in default file explorer"
-    file = (cli and cli.config_file) or AppData.default().config_file
+    file = (cli.config_file if cli else None) or AppData.default().config_file
 
     open_folder(file.parent)

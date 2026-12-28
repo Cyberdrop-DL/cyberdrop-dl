@@ -48,7 +48,7 @@ def patch() -> None:
 
         return traverse(obj, *args, **kwargs)
 
-    pretty.traverse, _original_traverse = new_traverse, traverse
+    pretty.traverse, _original_traverse = new_traverse, traverse  # ty: ignore[invalid-assignment]
 
 
 def install_exception_hook(*, show_locals: bool = False) -> None:
