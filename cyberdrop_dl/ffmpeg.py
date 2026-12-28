@@ -5,7 +5,8 @@ import errno
 import logging
 from typing import TYPE_CHECKING
 
-from cyberdrop_dl import aio, aio_subprocess, ffprobe
+from cyberdrop_dl import aio, ffprobe
+from cyberdrop_dl.aio import subprocess as aio_subprocess  # noqa: ICN003
 from cyberdrop_dl.exceptions import InsufficientFreeSpaceError
 
 if TYPE_CHECKING:

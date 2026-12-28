@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio.subprocess
 import json
 import logging
 import shutil
@@ -64,7 +65,6 @@ def _split_cmd(command: CMD) -> tuple[CMDArg, str, list[CMDArg]]:
 
 
 async def call(command: CMD) -> Result:
-    import asyncio.subprocess
 
     program, path, args = _split_cmd(command)
     process_id = str(uuid.uuid4())

@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING, Any, Literal, Self, TypedDict, override
 
 from multidict import CIMultiDict, CIMultiDictProxy
 
-from cyberdrop_dl import aio_subprocess
+from cyberdrop_dl.aio import subprocess as aio_subprocess  # noqa: ICN003
 from cyberdrop_dl.utils import extr_text, fast_cache
 from cyberdrop_dl.utils.dataclass import DictDataclass, deserialize, struct
 
