@@ -9,8 +9,6 @@ import time
 from typing import TYPE_CHECKING, Any, Self, final
 
 from cyberdrop_dl import (
-    __app_name__,
-    __version__,
     aio,
     constants,
     context,
@@ -132,7 +130,7 @@ class Manager:
         return self._completed
 
     def log_config_settings(self) -> None:
-        logger.info(f"Running {__app_name__} v{__version__}")
+        logger.info("Running %s", system.app_version_header(), extra={"markup": True})
         _log_enviroment()
         logger.debug({"CLI options": self.cli_args.__json__()})
         _log_config(self.config)
