@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import functools
 import json
 import logging
 import os
@@ -13,7 +14,7 @@ from pathlib import Path
 
 from cyberdrop_dl import _GIT_COMMIT_AT_BUILD_TIME, __app_name__, __version__, env
 from cyberdrop_dl._version import is_dev_release
-from cyberdrop_dl.utils import cache_first_call, fast_cache
+from cyberdrop_dl.utils import cache_first_call
 from cyberdrop_dl.utils.dataclass import struct
 
 __tracebackhide__ = True
@@ -139,7 +140,7 @@ def _git_head() -> str | None:
         return None
 
 
-@fast_cache
+@functools.cache
 def which(program: CMDArg) -> str | None:
     return shutil.which(program)  # noqa: TID251
 
