@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING, ClassVar, Unpack, final, override
 
 from cyberdrop_dl import aio
 from cyberdrop_dl.crawlers.crawler import Crawler, SupportedDomains, SupportedPaths
+from cyberdrop_dl.network.http import HTTPConfig
 from cyberdrop_dl.url_objects import AbsoluteHttpURL
 from cyberdrop_dl.utils import css, open_graph, unique
 from cyberdrop_dl.utils.dataclass import struct
@@ -30,39 +31,7 @@ class Selector:
     NEXT_PAGE = 'a[rel="next"]'
 
 
-class EromeCrawler(Crawler):
-    SUPPORTED_PATHS: ClassVar[SupportedPaths] = {
-        "Album": "/a/<album_id>",
-        "Profile": "/<name>",
-        "Search": "/search?q=<query>",
-    }
-    PRIMARY_URL: ClassVar[AbsoluteHttpURL] = AbsoluteHttpURL("https://www.erome.com")
-    NEXT_PAGE_SELECTOR: ClassVar[str] = Selector.NEXT_PAGE
-    DOMAIN: ClassVar[str] = "erome"
-    csrf_token: str = ""
-
-    async def __async_post_init__(self) -> None:
-        self.csrf_token_lock: asyncio.Lock = asyncio.Lock()
-
-    @classmethod
-    @override
-    def transform_url(cls, url: AbsoluteHttpURL) -> AbsoluteHttpURL:
-        url = super().transform_url(url)
-        if url.host == "erome.com":
-            return url.with_host("www.erome.com")
-        return url
-
-    async def fetch(self, scrape_item: ScrapeItem) -> None:
-        match scrape_item.url.parts[1:]:
-            case ["a", album_id, *_]:
-                await self.album(scrape_item, album_id)
-            case ["search", *_] if query := scrape_item.url.query.get("q"):
-                await self.search(scrape_item, query)
-            case [name]:
-                await self.profile(scrape_item, name)
-            case _:
-                raise ValueError
-
+class EromeBaseCrawler(Crawler, is_abc=True):
     @error_handling_wrapper
     async def profile(self, scrape_item: ScrapeItem, name: str) -> None:
         title = self.create_title(name)
@@ -81,34 +50,6 @@ class EromeCrawler(Crawler):
             urls = await self.extr_urls(soup, Selector.ALBUM)
             for new_item in scrape_item.create_children(urls):
                 self.create_task(self.run(new_item))
-
-    @override
-    @contextlib.asynccontextmanager
-    async def request(
-        self, url: AbsoluteHttpURL, /, method: HttpMethod = "GET", **kwargs: Unpack[RequestParams]
-    ) -> AsyncGenerator[AbstractResponse]:
-
-        async with super().request(url, method, **kwargs) as resp:
-            if self.csrf_token:
-                yield resp
-                return
-
-            async with self.csrf_token_lock:
-                if not self.csrf_token:
-                    token = css.select(await resp.soup(parse_only="meta"), "meta[name='csrf-token']", "content")
-                    async with super().request(
-                        url.origin() / "user/disclaimer",
-                        "POST",
-                        headers={
-                            "X-CSRF-TOKEN": token,
-                            "Referer": str(url),
-                            "X-Requested-With": "XMLHttpRequest",
-                        },
-                    ):
-                        ...
-                    self.csrf_token = token
-
-            yield resp
 
     @error_handling_wrapper
     async def album(self, scrape_item: ScrapeItem, album_id: str) -> None:
@@ -141,7 +82,73 @@ class EromeCrawler(Crawler):
             await self.handle_file(url, scrape_item, name, ext, thumbnail=thumb, custom_filename=filename)
 
 
-class EromeFanCrawler(EromeCrawler):
+@HTTPConfig(impersonate=True)
+class EromeCrawler(EromeBaseCrawler):
+    SUPPORTED_PATHS: ClassVar[SupportedPaths] = {
+        "Album": "/a/<album_id>",
+        "Profile": "/<name>",
+        "Search": "/search?q=<query>",
+    }
+    PRIMARY_URL: ClassVar[AbsoluteHttpURL] = AbsoluteHttpURL("https://www.erome.com")
+    NEXT_PAGE_SELECTOR: ClassVar[str] = Selector.NEXT_PAGE
+    DOMAIN: ClassVar[str] = "erome"
+    csrf_token: str = ""
+
+    @override
+    async def __async_post_init__(self) -> None:
+        self.csrf_token_lock: asyncio.Lock = asyncio.Lock()
+
+    @classmethod
+    @override
+    def transform_url(cls, url: AbsoluteHttpURL) -> AbsoluteHttpURL:
+        url = super().transform_url(url)
+        if url.host == "erome.com":
+            return url.with_host("www.erome.com")
+        return url
+
+    @override
+    async def fetch(self, scrape_item: ScrapeItem) -> None:
+        match scrape_item.url.parts[1:]:
+            case ["a", album_id, *_]:
+                await self.album(scrape_item, album_id)
+            case ["search", *_] if query := scrape_item.url.query.get("q"):
+                await self.search(scrape_item, query)
+            case [name]:
+                await self.profile(scrape_item, name)
+            case _:
+                raise ValueError
+
+    @override
+    @contextlib.asynccontextmanager
+    async def request(
+        self, url: AbsoluteHttpURL, /, method: HttpMethod = "GET", **kwargs: Unpack[RequestParams]
+    ) -> AsyncGenerator[AbstractResponse]:
+
+        async with super().request(url, method, **kwargs) as resp:
+            if self.csrf_token:
+                yield resp
+                return
+
+            async with self.csrf_token_lock:
+                if not self.csrf_token:
+                    token = await css.aselect(await resp.soup(parse_only="meta"), "meta[name='csrf-token']", "content")
+                    async with super().request(
+                        url.origin() / "user/disclaimer",
+                        "POST",
+                        headers={
+                            "X-CSRF-TOKEN": token,
+                            "Referer": str(url),
+                            "X-Requested-With": "XMLHttpRequest",
+                        },
+                    ):
+                        ...
+                    self.csrf_token = token
+                    self.update_cookies({"XSRF-TOKEN": token})
+
+            yield resp
+
+
+class EromeFanCrawler(EromeBaseCrawler):
     SUPPORTED_DOMAINS: ClassVar[SupportedDomains] = ("erome.fan",)
     SUPPORTED_PATHS: ClassVar[SupportedPaths] = {
         "Album": "/a/<album_id>",
@@ -153,8 +160,7 @@ class EromeFanCrawler(EromeCrawler):
     FOLDER_DOMAIN: ClassVar[str] = "Erome.fan"
     NEXT_PAGE_SELECTOR: ClassVar[str] = "a.next"
 
-    request = Crawler.request
-
+    @override
     async def fetch(self, scrape_item: ScrapeItem) -> None:
         match scrape_item.url.parts[1:]:
             case ["a", "category", name, *_]:
