@@ -144,13 +144,7 @@ def which(program: CMDArg) -> str | None:
     return shutil.which(program)  # noqa: TID251
 
 
-def subprocess_call(
-    cmd: CMD,
-    *,
-    timeout: float = 1.0,
-    cwd: os.PathLike[str] | None = None,
-    expect_json: bool = False,
-) -> SubprocessResult:
+def subprocess_call(cmd: CMD, *, timeout: float = 1.0, cwd: os.PathLike[str] | None = None) -> SubprocessResult:
     exe = prepare_subprocess_exec(cmd)
     process = subprocess.run(  # noqa: TID251, UP022
         [exe.path, *exe.args],
@@ -161,14 +155,12 @@ def subprocess_call(
         stderr=subprocess.PIPE,
         cwd=cwd,
     )
-    result = SubprocessResult(
+    return SubprocessResult(
+        cmd=exe,
         return_code=process.returncode,
         stdout=process.stdout.decode("utf-8", errors="ignore"),
         stderr=process.stderr.decode("utf-8", errors="ignore"),
-        expect_json=expect_json,
     )
-    log_subprocess_result(exe, result)
-    return result
 
 
 def _split_cmd(command: CMD) -> tuple[CMDArg, str, list[CMDArg]]:
@@ -193,26 +185,19 @@ class SubprocessCMD:
 
 @struct
 class SubprocessResult:
+    cmd: SubprocessCMD
     return_code: int | None
     stdout: str
     stderr: str
-    expect_json: bool = False
 
     @property
     def success(self) -> bool:
         return self.return_code == 0
 
     def __json__(self) -> dict[str, str | int | None]:
-        stdout = self.stdout
-        if self.expect_json:
-            try:
-                stdout = json.loads(self.stdout)
-            except ValueError:
-                pass
-
         return {
             "return_code": self.return_code,
-            "stdout": stdout,
+            "stdout": self.stdout,
             "stderr": self.stderr,
         }
 
@@ -227,8 +212,15 @@ def prepare_subprocess_exec(cmd: CMD) -> SubprocessCMD:
     return SubprocessCMD(process_id=process_id, name=name, path=path, args=args)
 
 
-def log_subprocess_result(exe: SubprocessCMD, result: SubprocessResult) -> None:
-    logger.debug("%s subprocess [id=%s] output:\n%s", exe.name, exe.process_id, result)
+def log_subprocess_result(result: SubprocessResult, *, expect_json: bool = False) -> None:
+    data = result.__json__()
+    if expect_json:
+        try:
+            data["stdout"] = json.loads(result.stdout)
+        except ValueError:
+            pass
+
+    logger.debug("%s subprocess [id=%s] output:\n%s", result.cmd.name, result.cmd.process_id, data)
 
 
 if __name__ == "__main__":

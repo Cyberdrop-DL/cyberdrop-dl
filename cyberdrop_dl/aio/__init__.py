@@ -728,7 +728,6 @@ async def subprocess_call(
     cmd: system.CMD,
     *,
     cwd: os.PathLike[str] | None = None,
-    expect_json: bool = False,
 ) -> system.SubprocessResult:
     exe = system.prepare_subprocess_exec(cmd)
     process = await asyncio.subprocess.create_subprocess_exec(
@@ -739,11 +738,9 @@ async def subprocess_call(
         cwd=cwd,
     )
     stdout, stderr = await process.communicate()
-    result = system.SubprocessResult(
+    return system.SubprocessResult(
+        cmd=exe,
         stdout=stdout.decode("utf-8", errors="ignore"),
         stderr=stderr.decode("utf-8", errors="ignore"),
         return_code=process.returncode,
-        expect_json=expect_json,
     )
-    system.log_subprocess_result(exe, result)
-    return result

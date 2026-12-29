@@ -15,10 +15,10 @@ from cyberdrop_dl.url_objects import AbsoluteHttpURL
 def mock_call() -> Generator[AsyncMock]:
     with patch("cyberdrop_dl.aio.subprocess_call", new_callable=AsyncMock) as m:
         m.return_value = system.SubprocessResult(
+            cmd=system.prepare_subprocess_exec(("test", "version")),
             stdout="{}",
             stderr="",
             return_code=0,
-            expect_json=True,
         )
         yield m
 

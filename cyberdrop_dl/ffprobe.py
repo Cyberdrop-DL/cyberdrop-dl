@@ -60,7 +60,9 @@ async def _run(cmd: system.CMD) -> system.SubprocessResult:
         "json",
         *cmd,
     )
-    return await aio.subprocess_call(cmd, expect_json=True)
+    result = await aio.subprocess_call(cmd)
+    system.log_subprocess_result(result, expect_json=True)
+    return result
 
 
 async def _probe(args: system.CMD) -> FFprobeResult:

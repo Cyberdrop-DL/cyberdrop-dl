@@ -34,7 +34,9 @@ async def _run(cmd: system.CMD) -> system.SubprocessResult:
     if not is_installed():
         raise RuntimeError("ffmpeg is not installed")
     cmd = "ffmpeg", "-y", "-nostats", "-loglevel", "warning", "-hide_banner", *cmd
-    return await aio.subprocess_call(cmd, expect_json=True)
+    result = await aio.subprocess_call(cmd)
+    system.log_subprocess_result(result, expect_json=True)
+    return result
 
 
 async def _aac_dts_fix_args(audio_stream: Path) -> tuple[str, ...]:
