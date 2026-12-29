@@ -11,6 +11,7 @@ from cyberdrop_dl.url_objects import AbsoluteHttpURL
 from cyberdrop_dl.utils import css
 from cyberdrop_dl.utils.dataclass import struct
 from cyberdrop_dl.utils.errors import error_handling_wrapper
+from cyberdrop_dl.utils.urls import name_from_url
 
 if TYPE_CHECKING:
     from collections.abc import Iterable
@@ -88,6 +89,8 @@ class PixHostCrawler(Crawler):
 
     async def _image(self, scrape_item: ScrapeItem, image: Image) -> None:
         _, ext = self.get_filename_and_ext(image.src.name)
+        if not scrape_item.album_id:
+            scrape_item.album_id = image.gallery_id
         await self.handle_file(
             image.src,
             scrape_item,
@@ -112,6 +115,7 @@ def _thumb_to_src(url: AbsoluteHttpURL) -> AbsoluteHttpURL:
 class Image:
     name: str
     src: AbsoluteHttpURL
+    gallery_id: str | None
     meta: dict[str, str]
 
 
@@ -139,15 +143,21 @@ def _extr_img(html: str) -> Image:
                 continue
             yield name, css.text(span)
 
+    if gal_url := css.select_or_none(show, ".show-gallery a", "href"):
+        gallery_id = name_from_url(PixHostCrawler.parse_url(gal_url))
+    else:
+        gallery_id = None
+
     return Image(
         name=css.select_text(show, ".show-title h1"),
         src=PixHostCrawler.parse_url(css.select(show, "img#image", "src")),
         meta=dict(get_meta()),
+        gallery_id=gallery_id,
     )
 
 
 @aio.to_thread
-def _extr_gallery(html: str, album_id: str) -> Gallery:
+def _extr_gallery(html: str, gallery_id: str) -> Gallery:
     gallery = css.select(css.soup(html), "#gallery")
 
     def images() -> Iterable[tuple[AbsoluteHttpURL, Image]]:
@@ -161,11 +171,12 @@ def _extr_gallery(html: str, album_id: str) -> Gallery:
                     name=css.attr(img, "alt"),
                     src=_thumb_to_src(thumb),
                     meta={},
+                    gallery_id=gallery_id,
                 ),
             )
 
     return Gallery(
-        id=album_id,
+        id=gallery_id,
         title=css.select_text(gallery, ".gallery-heading-row h1").strip(),
         images=dict(images()),
     )
