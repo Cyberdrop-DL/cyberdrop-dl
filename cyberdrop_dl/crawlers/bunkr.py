@@ -21,7 +21,7 @@ from cyberdrop_dl.utils.dataclass import struct
 from cyberdrop_dl.utils.errors import error_handling_wrapper
 
 if TYPE_CHECKING:
-    from collections.abc import Callable, Generator
+    from collections.abc import Callable, Generator, Iterable
 
     from bs4 import BeautifulSoup
 
@@ -90,7 +90,7 @@ class BunkrCrawler(Crawler):
 
     def __post_init__(self) -> None:
         self.api: BunkrAPI = BunkrAPI.from_crawler(self)
-        self._parse_files = _make_album_parser()
+        self._parse_files: Callable[[str], Iterable[File]] = _make_album_parser()
         self._redirect_lock: asyncio.Lock = asyncio.Lock()
 
     async def fetch(self, scrape_item: ScrapeItem) -> None:
@@ -121,14 +121,15 @@ class BunkrCrawler(Crawler):
             if not self._known_good_host:
                 async with self._redirect_lock:
                     if not self._known_good_host:
-                        _ = await self._request_soup_lenient(url)
+                        await self._request_html_lenient(url)
 
             assert self._known_good_host
             return await super().request_redirect(url.with_host(self._known_good_host), method, **kwargs)
 
     @error_handling_wrapper
     async def album(self, scrape_item: ScrapeItem, album_id: str) -> None:
-        soup = await self._request_soup_lenient(scrape_item.url.with_query(advanced=1))
+        html = await self._request_html_lenient(scrape_item.url.with_query(advanced=1))
+        soup = await css.asoup(html)
         name = open_graph.title(soup)
         scrape_item.setup_as_album(self.create_title(name, album_id), album_id=album_id)
 
@@ -196,7 +197,8 @@ class BunkrCrawler(Crawler):
         await self._download_file(scrape_item, dl)
 
     async def _download_from_html(self, url: AbsoluteHttpURL) -> FileDownload:
-        soup = await self._request_soup_lenient(url)
+        html = await self._request_html_lenient(url)
+        soup = await css.asoup(html)
         try:
             await css.aselect(soup, Selector.SERVER_UNDER_MAINTENANCE)
         except css.SelectorError:
@@ -246,10 +248,10 @@ class BunkrCrawler(Crawler):
             thumbnail=dl.thumbnail and _fix_thumb(dl.thumbnail),
         )
 
-    async def _try_request_soup(self, url: AbsoluteHttpURL) -> BeautifulSoup | None:
+    async def _try_request_html(self, url: AbsoluteHttpURL) -> str | None:
         try:
             async with self.request(url) as resp:
-                soup = await resp.soup()
+                html = await resp.html()
 
         except (ClientConnectorError, DDOSGuardError):
             known_bad_hosts.add(url.host)
@@ -259,29 +261,29 @@ class BunkrCrawler(Crawler):
             if not self._known_good_host:
                 type(self)._known_good_host = resp.url.host
             if url.query.get("advanced") and url.query != resp.url.query:
-                soup = await self.request_soup(resp.url.with_query(url.query))
-            return soup
+                html = await self.request_html(resp.url.with_query(url.query))
+            return html
 
-    async def _request_soup_lenient(self, url: AbsoluteHttpURL) -> BeautifulSoup:
-        """Request soup with re-trying logic to use multiple hosts.
+    async def _request_html_lenient(self, url: AbsoluteHttpURL) -> str:
+        """Request HTML with re-trying logic to use multiple hosts.
 
         We retry with a new host until we find one that's not DNS blocked nor DDoS-Guard protected
 
         If we find one, keep a reference to it and use it for all future requests"""
 
         if self._known_good_host:
-            return await self.request_soup(url.with_host(self._known_good_host))
+            return await self.request_html(url.with_host(self._known_good_host))
 
         async with self._startup_lock:
-            if url.host not in known_bad_hosts and (soup := await self._try_request_soup(url)):
+            if url.host not in known_bad_hosts and (soup := await self._try_request_html(url)):
                 return soup
 
             for host in _HOST_OPTIONS - known_bad_hosts:
-                if soup := await self._try_request_soup(url.with_host(host)):
+                if soup := await self._try_request_html(url.with_host(host)):
                     return soup
 
         # everything failed, do the request with the original URL to throw an exception
-        return await self.request_soup(url)
+        return await self.request_html(url)
 
 
 @HTTPConfig(
@@ -302,9 +304,9 @@ class BunkrAPI(API):
     async def file(self, file_id: str) -> SimpleFile:
         url = self.DL_ENDPOINT.origin() / "file" / file_id
         soup = await self.request_soup(url)
-        name = css.select(soup, "script[data-v]", "data-v")
+        name = await css.aselect(soup, "script[data-v]", "data-v")
         try:
-            script = css.select_text(soup, "script:-soup-contains-own('ogname')")
+            script = await css.aselect_text(soup, "script:-soup-contains-own('ogname')")
         except css.SelectorError:
             original = None
         else:

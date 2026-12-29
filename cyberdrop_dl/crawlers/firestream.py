@@ -68,11 +68,11 @@ class FireStreamAPI(API):
     async def video(self, video_id: str) -> Video:
         url = self.PRIMARY_URL / "e" / video_id
         soup = await self.request_soup(url)
-        video = json.loads(css.select_text(soup, "#video-data"))["video"]
+        video = json.loads(await css.aselect_text(soup, "#video-data"))["video"]
         return Video(
             id=video_id,
             name=video.get("originalName") or video["filename"],
-            token=css.select_text(soup, "#token-blob"),
+            token=await css.aselect_text(soup, "#token-blob"),
             thumb=self.parse_url(video["posterUrl"]),
         )
 

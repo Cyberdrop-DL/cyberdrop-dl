@@ -66,10 +66,10 @@ class CyberdropCrawler(Crawler):
     async def album(self, scrape_item: ScrapeItem, album_id: str) -> None:
         scrape_item.url = scrape_item.url.with_query("nojs")
         soup = await self.request_soup(scrape_item.url)
-        title = css.select_text(soup, Selector.ALBUM_TITLE)
+        title = await css.aselect_text(soup, Selector.ALBUM_TITLE)
 
         scrape_item.setup_as_album(self.create_title(title, album_id), album_id=album_id)
-        date = css.select_text(soup, Selector.ALBUM_DATE)
+        date = await css.aselect_text(soup, Selector.ALBUM_DATE)
         scrape_item.uploaded_at = self.parse_date(date, "%d.%m.%Y")
 
         sleep = aio.periodic_sleep(10)

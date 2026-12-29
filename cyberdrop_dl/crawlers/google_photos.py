@@ -13,8 +13,6 @@ from cyberdrop_dl.utils.errors import error_handling_wrapper
 if TYPE_CHECKING:
     from collections.abc import Generator
 
-    from bs4 import BeautifulSoup
-
     from cyberdrop_dl.url_objects import ScrapeItem
 
 
@@ -67,8 +65,8 @@ class GooglePhotosCrawler(Crawler):
     @error_handling_wrapper
     async def album(self, scrape_item: ScrapeItem, type_: str, album_id: str, photo_id: str | None = None) -> None:
         album_url = (self.PRIMARY_URL / type_ / album_id).with_query(scrape_item.url.query)
-        soup = await self.request_soup(album_url)
-        album_name, images = _parse_album(soup)
+        html = await self.request_html(album_url)
+        album_name, images = await _parse_album(html)
         if album_name:
             title = self.create_title(album_name, album_id)
             scrape_item.setup_as_album(title, album_id=album_id)
@@ -107,8 +105,9 @@ class GooglePhotosCrawler(Crawler):
         )
 
 
-def _parse_album(soup: BeautifulSoup) -> tuple[str | None, Generator[Image]]:
-    data = css.select_text(soup, "script[class='ds:1']:-soup-contains('AF_initDataCallback')")
+@aio.to_thread
+def _parse_album(html: str) -> tuple[str | None, Generator[Image]]:
+    data = css.select_text(css.soup(html), "script[class='ds:1']:-soup-contains('AF_initDataCallback')")
     start, end = data.find("["), data.rfind("]") + 1
     protobuf: list[Any] = json.loads(data[start:end])
     name: str | None = protobuf[3][1] or None

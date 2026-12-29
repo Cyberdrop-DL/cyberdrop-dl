@@ -132,28 +132,27 @@ class DoodStreamCrawler(Crawler):
         async with self.request(url, impersonate=True) as resp:
             soup = await resp.soup()
 
-        api_url = resp.url.origin() / "pass_md5" / _md5_pass(soup)
+        api_url = resp.url.origin() / "pass_md5" / await _md5_pass(soup)
         download_url = await self.request_text(api_url, impersonate=True)
+        random_padding = "".join(random.choices(string.ascii_letters + string.digits, k=10))
         return Video(
-            id=_file_id(soup),
+            id=await _file_id(soup),
             title=css.page_title(soup, "DoodStream"),
-            dl_link=self.parse_url(download_url + _random_padding()).with_query(
+            dl_link=self.parse_url(download_url + random_padding).with_query(
                 token=api_url.name,
                 expiry=int(time.time() * 1000),
             ),
         )
 
 
+@aio.to_thread
 def _md5_pass(soup: BeautifulSoup) -> str:
     js_text = css.select_text(soup, Selector.MD5_JS)
     return extr_text(js_text, "/pass_md5/", "'")
 
 
+@aio.to_thread
 def _file_id(soup: BeautifulSoup) -> str:
     js_text = css.select_text(soup, Selector.FILE_ID_JS)
     _, file_id, _ = js_text.split("'file_id'")[-1].split("'", 2)
     return file_id
-
-
-def _random_padding() -> str:
-    return "".join(random.choices(string.ascii_letters + string.digits, k=10))
