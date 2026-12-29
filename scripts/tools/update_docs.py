@@ -1,10 +1,10 @@
 from pathlib import Path
 
-from cyberdrop_dl import __app_name__, __version__
+from cyberdrop_dl import __app_name__, __version__, system
 from cyberdrop_dl.commands import supported_sites
 from cyberdrop_dl.constants import CDL_USER_AGENT
-from cyberdrop_dl.system import REPO_ROOT
 
+REPO_ROOT = system.REPO_ROOT
 CLI_ARGUMENTS_MD = REPO_ROOT / "docs/reference/cli-arguments.md"
 SUPPORTED_SITES_MD = REPO_ROOT / "docs/reference/supported-websites.md"
 NETWORK_MD = REPO_ROOT / "docs/reference/config/network.md"

@@ -5,8 +5,7 @@ import errno
 import logging
 from typing import TYPE_CHECKING
 
-from cyberdrop_dl import aio, ffprobe
-from cyberdrop_dl.aio import subprocess as aio_subprocess  # noqa: ICN003
+from cyberdrop_dl import aio, ffprobe, system
 from cyberdrop_dl.exceptions import InsufficientFreeSpaceError
 
 if TYPE_CHECKING:
@@ -18,7 +17,7 @@ logger = logging.getLogger(__name__)
 
 
 def which() -> str | None:
-    return aio_subprocess.which("ffmpeg")
+    return system.which("ffmpeg")
 
 
 def version() -> str | None:
@@ -30,12 +29,12 @@ def is_installed() -> bool:
     return bool(version()) and ffprobe.is_installed()
 
 
-async def _run(args: aio_subprocess.CMD) -> aio_subprocess.Result:
-    assert args, "Supply at least 1 argument"
+async def _run(cmd: system.CMD) -> system.SubprocessResult:
+    assert cmd, "Supply at least 1 argument"
     if not is_installed():
         raise RuntimeError("ffmpeg is not installed")
-    cmd = "ffmpeg", "-y", "-nostats", "-loglevel", "warning", "-hide_banner", *args
-    return await aio_subprocess.call(cmd)
+    cmd = "ffmpeg", "-y", "-nostats", "-loglevel", "warning", "-hide_banner", *cmd
+    return await aio.subprocess_call(cmd, expect_json=True)
 
 
 async def _aac_dts_fix_args(audio_stream: Path) -> tuple[str, ...]:
@@ -47,7 +46,7 @@ async def _aac_dts_fix_args(audio_stream: Path) -> tuple[str, ...]:
     return ()
 
 
-async def merge(video: Path, audio: Path, output: Path) -> aio_subprocess.Result:
+async def merge(video: Path, audio: Path, output: Path) -> system.SubprocessResult:
     inputs = "-i", video, "-i", audio, "-map", "0:v:0", "-map", "1:a:0", "-c", "copy", *(await _aac_dts_fix_args(audio))
     args = *inputs, "-movflags", "+faststart", output
     result = await _run(args)
@@ -75,7 +74,7 @@ def create_concat_doc(files: Iterable[Path]) -> str:
     return "\n".join(lines())
 
 
-async def concat(files: Sequence[Path], output: Path) -> aio_subprocess.Result:
+async def concat(files: Sequence[Path], output: Path) -> system.SubprocessResult:
     """Concatenate fragments of the same video.
 
     All files must have the same streams (same codecs, resolution, time base, etc..)"""
@@ -100,7 +99,7 @@ async def concat(files: Sequence[Path], output: Path) -> aio_subprocess.Result:
     return result
 
 
-async def optimize(file: Path) -> aio_subprocess.Result:
+async def optimize(file: Path) -> system.SubprocessResult:
     """
     - Make MP4s actual MP4s instead of MPEG-TS
     - Fix broken timestamps

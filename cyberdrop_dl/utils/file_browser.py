@@ -2,12 +2,11 @@ from __future__ import annotations
 
 import logging
 import os
-import shutil
 import subprocess
 import sys
 from typing import TYPE_CHECKING, ClassVar, Protocol
 
-from cyberdrop_dl import env, xdg
+from cyberdrop_dl import env, system, xdg
 from cyberdrop_dl.utils import cache_first_call
 from cyberdrop_dl.utils.dataclass import struct
 
@@ -159,14 +158,14 @@ def _get_file_browsers() -> Generator[FileBrowser]:
     if not logger.isEnabledFor(logging.INFO):
         logger.setLevel(logging.INFO)
 
-    if shutil.which("xdg-open"):
+    if system.which("xdg-open"):
         try:
             name = xdg.query_default("inode/directory").removesuffix(".desktop")
         except Exception:  # noqa: BLE001
             name = None
         yield SimpleFileBrowser("xdg-open", name=name)
 
-    if shutil.which("gio"):
+    if system.which("gio"):
         yield SimpleFileBrowser("gio", "open", "--")
 
 

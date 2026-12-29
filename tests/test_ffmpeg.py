@@ -7,18 +7,18 @@ from unittest.mock import AsyncMock, patch
 
 import pytest
 
-from cyberdrop_dl import ffmpeg, ffprobe
-from cyberdrop_dl.aio import subprocess as aio_subprocess  # noqa: ICN003
+from cyberdrop_dl import ffmpeg, ffprobe, system
 from cyberdrop_dl.url_objects import AbsoluteHttpURL
 
 
 @contextlib.contextmanager
 def mock_call() -> Generator[AsyncMock]:
-    with patch("cyberdrop_dl.aio.subprocess.call", new_callable=AsyncMock) as m:
-        m.return_value = aio_subprocess.Result(
+    with patch("cyberdrop_dl.aio.subprocess_call", new_callable=AsyncMock) as m:
+        m.return_value = system.SubprocessResult(
             stdout="{}",
             stderr="",
             return_code=0,
+            expect_json=True,
         )
         yield m
 

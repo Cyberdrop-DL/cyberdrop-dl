@@ -13,15 +13,13 @@ from hatchling.metadata.plugin.interface import MetadataHookInterface
 
 
 def git_head(repo: os.PathLike[str] | str) -> str | None:
+    cmd = ("git", "rev-parse", "HEAD")
     try:
-        return subprocess.run(
-            ("git", "rev-parse", "HEAD"),
-            capture_output=True,
-            cwd=repo,
-            timeout=0.5,
-            text=True,
-            check=True,
-        ).stdout.strip()
+        return (
+            subprocess.run(cmd, capture_output=True, cwd=repo, timeout=0.5, check=True)
+            .stdout.decode("utf-8", errors="ignore")
+            .strip()
+        )
 
     except Exception:  # noqa: BLE001
         pass
@@ -29,7 +27,7 @@ def git_head(repo: os.PathLike[str] | str) -> str | None:
 
 
 class Config(TypedDict, total=False):
-    commit: str | None
+    commit: str
     path: str
     urls: dict[str, str]
 

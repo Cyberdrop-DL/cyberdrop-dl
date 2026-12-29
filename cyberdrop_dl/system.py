@@ -1,21 +1,28 @@
 from __future__ import annotations
 
+import json
 import logging
 import os
 import platform
+import shutil
+import subprocess
 import sys
+import uuid
+from collections.abc import Sequence
 from pathlib import Path
 
 from cyberdrop_dl import _GIT_COMMIT_AT_BUILD_TIME, __app_name__, __version__, env
 from cyberdrop_dl._version import is_dev_release
-from cyberdrop_dl.utils import cache_first_call
+from cyberdrop_dl.utils import cache_first_call, fast_cache
+from cyberdrop_dl.utils.dataclass import struct
 
 __tracebackhide__ = True
 
 
 logger = logging.getLogger(__name__)
 REPO_ROOT = Path(__file__).parent.parent
-
+type CMDArg = str | Path
+type CMD = Sequence[CMDArg]
 
 if sys.version_info < (3, 13):
 
@@ -123,24 +130,105 @@ def git_head(*, short: bool = False) -> str | None:
 
 @cache_first_call
 def _git_head() -> str | None:
-    if not (REPO_ROOT / ".git").is_dir():
+    try:
+        if not (REPO_ROOT / ".git").is_dir():
+            return None
+
+        return subprocess_call(("git", "rev-parse", "HEAD"), cwd=REPO_ROOT).stdout.strip()
+    except (OSError, subprocess.SubprocessError):
         return None
 
-    import subprocess
 
-    try:
-        return subprocess.run(
-            ("git", "rev-parse", "HEAD"),
-            capture_output=True,
-            cwd=REPO_ROOT,
-            timeout=0.5,
-            text=True,
-            check=True,
-        ).stdout.strip()
+@fast_cache
+def which(program: CMDArg) -> str | None:
+    return shutil.which(program)  # noqa: TID251
 
-    except (OSError, subprocess.SubprocessError, TimeoutError):
-        pass
-    return None
+
+def subprocess_call(
+    cmd: CMD,
+    *,
+    timeout: float = 1.0,
+    cwd: os.PathLike[str] | None = None,
+    expect_json: bool = False,
+) -> SubprocessResult:
+    exe = prepare_subprocess_exec(cmd)
+    process = subprocess.run(  # noqa: TID251, UP022
+        [exe.path, *exe.args],
+        timeout=timeout,
+        check=False,
+        stdin=subprocess.PIPE,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        cwd=cwd,
+    )
+    result = SubprocessResult(
+        return_code=process.returncode,
+        stdout=process.stdout.decode("utf-8", errors="ignore"),
+        stderr=process.stderr.decode("utf-8", errors="ignore"),
+        expect_json=expect_json,
+    )
+    log_subprocess_result(exe, result)
+    return result
+
+
+def _split_cmd(command: CMD) -> tuple[CMDArg, str, list[CMDArg]]:
+    assert not isinstance(command, str), "A single string is not a valid CMD"
+    program, *args = command
+
+    path = which(program)
+    if not path:
+        raise ValueError(f"Unexpected program in command {command}")
+
+    assert path
+    return program, path, args
+
+
+@struct
+class SubprocessCMD:
+    process_id: str
+    name: CMDArg
+    path: str
+    args: list[CMDArg]
+
+
+@struct
+class SubprocessResult:
+    return_code: int | None
+    stdout: str
+    stderr: str
+    expect_json: bool = False
+
+    @property
+    def success(self) -> bool:
+        return self.return_code == 0
+
+    def __json__(self) -> dict[str, str | int | None]:
+        stdout = self.stdout
+        if self.expect_json:
+            try:
+                stdout = json.loads(self.stdout)
+            except ValueError:
+                pass
+
+        return {
+            "return_code": self.return_code,
+            "stdout": stdout,
+            "stderr": self.stderr,
+        }
+
+    def __str__(self) -> str:
+        return str(self.__json__())
+
+
+def prepare_subprocess_exec(cmd: CMD) -> SubprocessCMD:
+    name, path, args = _split_cmd(cmd)
+    process_id = str(uuid.uuid4())
+    logger.debug("Running %s subprocess [id=%s]:\n%s", name, process_id, (path, *map(str, args)))
+    return SubprocessCMD(process_id=process_id, name=name, path=path, args=args)
+
+
+def log_subprocess_result(exe: SubprocessCMD, result: SubprocessResult) -> None:
+    logger.debug("%s subprocess [id=%s] output:\n%s", exe.name, exe.process_id, result)
 
 
 if __name__ == "__main__":

@@ -208,6 +208,7 @@ banned-from = [
     "cyberdrop_dl.aio",
     "cyberdrop_dl.context",
     "cyberdrop_dl.stats",
+    "cyberdrop_dl.system",
     "cyberdrop_dl.tracebacks",
     "cyberdrop_dl.xdg",
     "dataclasses",
@@ -229,6 +230,13 @@ banned-from = [
 [tool.ruff.lint.flake8-tidy-imports.banned-api]
 "asyncio.gather".msg = "Use aio.gather instead"
 "base64".msg = "Use utils.b64"
+"shutil.which".msg = "Use system.which"
+"subprocess.call".msg = "Use system.subprocess_call"
+"subprocess.check_call".msg = "Use system.subprocess_call"
+"subprocess.check_output".msg = "Use system.subprocess_call"
+"subprocess.getoutput".msg = "Use system.subprocess_call"
+"subprocess.getstatusoutput".msg = "Use system.subprocess_call"
+"subprocess.run".msg = "Use system.subprocess_call"
 "xml.etree".msg = "Use utfils.xml instead"
 
 [tool.ruff.lint.per-file-ignores]

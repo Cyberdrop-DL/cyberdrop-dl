@@ -3,10 +3,10 @@ from __future__ import annotations
 import asyncio
 import datetime as dt
 import email.utils
-import shutil
-import subprocess
 import sys
 from typing import TYPE_CHECKING
+
+from cyberdrop_dl import aio, system
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -69,20 +69,12 @@ if sys.platform == "win32":
         return await asyncio.to_thread(_set_win_time, file, timestamp)
 
 
-elif sys.platform == "darwin" and (MAC_OS_SET_FILE := shutil.which("SetFile") or ""):
+elif sys.platform == "darwin" and (MAC_OS_SET_FILE := system.which("SetFile") or ""):
     # SetFile is non standard in macOS. Only users that have xcode installed will have SetFile
 
     async def set_creation_time(file: Path, timestamp: float) -> None:
         time_string = from_timestamp(timestamp).strftime("%m/%d/%Y %H:%M:%S")
-        process = await asyncio.subprocess.create_subprocess_exec(
-            MAC_OS_SET_FILE,
-            "-d",
-            time_string,
-            file,
-            stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL,
-        )
-        _ = await process.wait()
+        await aio.subprocess_call([MAC_OS_SET_FILE, "-d", time_string, file])
 
 else:
 
