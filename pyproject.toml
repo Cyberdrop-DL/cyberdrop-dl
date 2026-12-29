@@ -135,7 +135,7 @@ include = ["cyberdrop_dl"]
 
 [tool.hatch.metadata.hooks.custom]
 commit = ""
-path = "hatch_build.py"
+path = "scripts/hatch_build.py"
 
 [tool.hatch.metadata.hooks.custom.urls]
 Changelog = "https://github.com/Cyberdrop-DL/cyberdrop-dl/blob/main/CHANGELOG.md"
