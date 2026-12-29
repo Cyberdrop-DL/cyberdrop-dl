@@ -27,7 +27,6 @@ if TYPE_CHECKING:
         Callable,
         Coroutine,
         Iterable,
-        Iterator,
         Mapping,
         Sequence,
     )
@@ -334,24 +333,6 @@ def apply_limiter[T](limiter: RateLimiter) -> Callable[[AsyncIterable[T]], Async
                     yield value
 
     return new_gen
-
-
-@dataclasses.dataclass(slots=True, eq=False)
-class AsyncIteratorWrapper[T]:
-    _coro: Awaitable[Iterable[T]]
-    _iterator: Iterator[T] | None = dataclasses.field(default=None, init=False)
-
-    def __aiter__(self) -> Self:
-        return self
-
-    async def __anext__(self) -> T:
-        if self._iterator is None:
-            self._iterator = iter(await self._coro)
-        value = await asyncio.to_thread(next, self._iterator, MISSING)
-        if value is MISSING:
-            raise StopAsyncIteration from None
-
-        return cast("T", value)
 
 
 @overload

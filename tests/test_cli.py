@@ -107,3 +107,15 @@ def test_lazy_loaded_retry_cmd() -> None:
 
     register_lazy_modules(app)
     app.parse_args(cmd)
+
+
+def test_extract_does_not_show_up_in_help(capsys: pytest.CaptureFixture[str]) -> None:
+    from cyberdrop_dl.cli import app
+
+    try:
+        run_cdl(["--help"])
+    except SystemExit:
+        pass
+    output = capsys.readouterr().out
+    assert "extract" in app
+    assert "extract" not in output

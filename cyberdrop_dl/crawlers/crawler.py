@@ -5,6 +5,7 @@ import contextlib
 import functools
 import logging
 import re
+import sys
 from abc import ABC, abstractmethod
 from collections import Counter
 from collections.abc import Callable
@@ -34,7 +35,7 @@ from cyberdrop_dl.models.validators import strings
 from cyberdrop_dl.network.headers import get_content_disposition_filename
 from cyberdrop_dl.network.http import HTTPClient, HTTPConfig, HTTPContext, HTTPMixin
 from cyberdrop_dl.url_objects import AbsoluteHttpURL, ExtraInfo, MediaItem, MuxVideo, ScrapeItem, is_absolute_http_url
-from cyberdrop_dl.utils import css, dates, fast_cache, is_blob_or_svg, m3u8, strict_variadic, unique
+from cyberdrop_dl.utils import css, dates, fast_cache, is_blob_or_svg, json, m3u8, strict_variadic, unique
 from cyberdrop_dl.utils.dataclass import ConfigDataclass, DictDataclass, struct
 from cyberdrop_dl.utils.errors import OnExceptionCallback, error_handling_context
 from cyberdrop_dl.utils.urls import (
@@ -742,17 +743,36 @@ class Crawler(HTTPMixin, HLSMixin, ABC):
             if skip or context.SKIP_DOWNLOAD.get():
                 return
 
-            await self.downloader.run(media_item, streams)
+            if context.EXTRACT_ONLY.get():
+                async with self.catch_errors(media_item):
+                    await media_item.resolve()
+
+            else:
+                await self.downloader.run(media_item, streams)
 
         finally:
             await self.manager.post_download(media_item)
             await self.__write_to_jsonl(media_item)
 
     async def __write_to_jsonl(self, media_item: MediaItem) -> None:
-        if not self.config.dump_json:
+        if not (self.config.dump_json or context.EXTRACT_ONLY.get()):
             return
 
-        await self.manager.scrape_mapper.logs.write_jsonl([media_item.serialize()])
+        data = media_item.serialize()
+
+        @aio.to_thread
+        def write() -> None:
+            sys.stdout.write(json.dumps(data, separators=(",", ":")))
+            sys.stdout.write("\n")
+            sys.stdout.flush()
+
+        async with aio.non_cancelling_taskgroup() as tg:
+            if context.EXTRACT_ONLY.get():
+                tg.create_task(write())
+            if self.config.dump_json:
+                tg.create_task(
+                    self.manager.scrape_mapper.logs.write_jsonl([data]),
+                )
 
     @final
     async def check_complete(self, url: AbsoluteHttpURL, referer: AbsoluteHttpURL | None = None) -> bool:

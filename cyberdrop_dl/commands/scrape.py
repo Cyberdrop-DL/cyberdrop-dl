@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import asyncio
+import contextlib
+import dataclasses
 import logging
 from pathlib import Path
 from typing import TYPE_CHECKING, Annotated
@@ -9,11 +11,11 @@ import cyclopts.validators
 from cyclopts import Parameter, Token
 from cyclopts.group import Group
 
-from cyberdrop_dl import aio
+from cyberdrop_dl import aio, context
 from cyberdrop_dl.appdata import AppData
 from cyberdrop_dl.commands import CLIarguments
 from cyberdrop_dl.commands._compat import check_for_v9_files
-from cyberdrop_dl.config import Config
+from cyberdrop_dl.config import Config, _BaseConfig
 from cyberdrop_dl.exceptions import CDLConfigRuntimeErrorsGroup
 from cyberdrop_dl.logs import log_spacer, redact_from_logs, set_console_level, setup_file_logging
 from cyberdrop_dl.models.validators import to_yarl_url
@@ -24,7 +26,7 @@ from cyberdrop_dl.utils import cleanup
 logger = logging.getLogger(__name__)
 
 if TYPE_CHECKING:
-    from collections.abc import Sequence
+    from collections.abc import AsyncGenerator, Sequence
 
     from cyclopts.argument import ArgumentCollection
 
@@ -43,9 +45,9 @@ def scrape(manager: Manager, source: URLsSource | RetryScrapeSource) -> None:
         aio.run(_scrape(manager, source))
 
 
-async def _scrape(manager: Manager, source: URLsSource | RetryScrapeSource) -> None:
+@contextlib.asynccontextmanager
+async def _scrape_ctx(manager: Manager) -> AsyncGenerator[None]:
     from cyberdrop_dl import ffmpeg
-    from cyberdrop_dl.scrape_mapper import ScrapeMapper
 
     manager.log_config_settings()
     if not ffmpeg.is_installed():
@@ -59,7 +61,13 @@ async def _scrape(manager: Manager, source: URLsSource | RetryScrapeSource) -> N
             from cyberdrop_dl.database.common import pre_allocate_250mb
 
             await pre_allocate_250mb(manager.database.conn)
+        yield
 
+
+async def _scrape(manager: Manager, source: URLsSource | RetryScrapeSource) -> None:
+    from cyberdrop_dl.scrape_mapper import ScrapeMapper
+
+    async with _scrape_ctx(manager):
         async with ScrapeMapper(manager)() as scrape_mapper:
             stats = await scrape_mapper.run(source)
             scrape_mapper.shutdown()
@@ -71,6 +79,8 @@ async def _scrape(manager: Manager, source: URLsSource | RetryScrapeSource) -> N
 
 
 async def _post_runtime(manager: Manager) -> None:
+    if context.EXTRACT_ONLY.get():
+        return
     log_spacer()
     logger.info("Running Post-Download Processes\n", extra={"color": "green"})
 
@@ -141,20 +151,22 @@ def _file_or_url(_: object, tokens: Sequence[Token]) -> Path | AbsoluteHttpURL:
     raise ValueError(f"'{value}' if not a valid URL or file")
 
 
-type FileOrURL = Annotated[AbsoluteHttpURL | Path, Parameter(converter=_file_or_url)]
+type FileOrURL = Annotated[
+    AbsoluteHttpURL | Path,
+    Parameter(
+        converter=_file_or_url,
+        group=_inputs_group,
+        help="File(s)/ URL(s) to download",
+        show_default=False,
+        consume_multiple=True,
+        allow_repeating=False,
+    ),
+]
 
 
-def download(
-    *urls_or_files: Annotated[
-        FileOrURL,
-        Parameter(
-            group=_inputs_group,
-            help="File(s)/ URL(s) to download",
-            show_default=False,
-            consume_multiple=True,
-            allow_repeating=False,
-        ),
-    ],
+@Parameter(name="*")
+@dataclasses.dataclass(slots=True, frozen=True)
+class Inputs:
     input_file: Annotated[
         Path | None,
         Parameter(
@@ -162,7 +174,7 @@ def download(
             help="Text/HTML file with URL(s) to download",
             validator=cyclopts.validators.Path(exists=True, dir_okay=False),
         ),
-    ] = None,
+    ] = None
     input_folder: Annotated[
         Path | None,
         Parameter(
@@ -171,8 +183,8 @@ def download(
             All URLs within the same file will be grouped in the own subfolder (the filename) within the downloads folder""",
             validator=cyclopts.validators.Path(exists=True, dir_okay=True, file_okay=False),
         ),
-    ] = None,
-    input: Annotated[  # noqa: A002
+    ] = None
+    input: Annotated[
         Path | None,
         Parameter(
             group=_inputs_group,
@@ -180,19 +192,27 @@ def download(
             help="File/folder with URL(s) to download (non recursive)",
             validator=cyclopts.validators.Path(exists=True),
         ),
-    ] = None,
+    ] = None
+
+    def choose_source(self) -> Path | None:
+        src = self.input or self.input_folder or self.input_file
+        if src is not None:
+            return src.resolve().absolute()
+
+
+def download(
+    *urls_or_files: FileOrURL,
+    inputs: Inputs | None = None,
     cli_args: CLIarguments | None = None,
     cli_overrides: Config | None = None,
 ) -> None:
     "Download URLs"
-    source = input or input_folder or input_file
-    if source:
-        source = source.resolve().absolute()
+    source = inputs.choose_source() if inputs else None
     with prepare_manager(cli_args, cli_overrides)() as manager:
         scrape(manager, source or urls_or_files)
 
 
-def prepare_manager(cli_args: CLIarguments | None, cli_overrides: Config | None) -> Manager:
+def prepare_manager(cli_args: CLIarguments | None, cli_overrides: _BaseConfig | None) -> Manager:
     check_for_v9_files()
 
     from cyberdrop_dl.manager import Manager
@@ -205,7 +225,7 @@ def prepare_manager(cli_args: CLIarguments | None, cli_overrides: Config | None)
     return manager
 
 
-def _prepare_appdata_and_config(cli: CLIarguments, cli_overrides: Config | None = None) -> tuple[AppData, Config]:
+def _prepare_appdata_and_config(cli: CLIarguments, cli_overrides: _BaseConfig | None = None) -> tuple[AppData, Config]:
     appdata = AppData.create(
         config_file=cli.config_file,
         cache_file=cli.cache_file,

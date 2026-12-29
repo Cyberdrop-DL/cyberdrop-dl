@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import logging
 from pathlib import Path
-from typing import TYPE_CHECKING, Annotated, Any, Literal, final
+from typing import TYPE_CHECKING, Annotated, Any, Literal, Self, final
 
 from cyclopts import App, Parameter
 from cyclopts.bind import normalize_tokens
@@ -50,7 +50,7 @@ _ADDITIVE_ARGS: tuple[tuple[str, ...], ...] | None = None
 
 
 @Parameter(name="*")
-class Config(ConfigModel, title=f"{__app_name__} config"):
+class _BaseConfig(ConfigModel, title=f"{__app_name__} config"):
     __final__: Literal[True] = True
 
     auth: Authentication = Field(default_factory=Authentication)
@@ -70,12 +70,11 @@ class Config(ConfigModel, title=f"{__app_name__} config"):
     download_folder: Annotated[Path, Parameter(alias=("--output", "-o", "-d"))] = Path(f"downloads/{__app_name__}")
     "Base output path for all downloads"
 
-    downloads: Downloads = Field(default_factory=Downloads)
     dump_json: Annotated[bool, Parameter(alias="-j")] = False
     "Save details about each file (both skipped and downloaded) to a .jsonl file"
 
     filters: Filters = Field(default_factory=Filters)
-    hashing: Hashing = Field(default_factory=Hashing)
+
     ignore_history: bool = False
     "Download files even if the already are marked as downloaded on the database"
 
@@ -96,17 +95,6 @@ class Config(ConfigModel, title=f"{__app_name__} config"):
     max_thread_depth: NonNegativeInt = 0
     "Restricts how many levels of nested threads are scraped on a forum"
 
-    max_thread_folder_depth: NonNegativeInt | None = None
-    "Max number of nested folders CDL will create when maximum_thread_depth is greater that 0"
-
-    min_free_space: Annotated[ByteSizeSerilized, AfterValidator(lambda x: max(x, MIN_REQUIRED_FREE_SPACE))] = (
-        to_bytesize("5GiB")
-    )
-    "Minimum free space require to start new downloads"
-
-    mtime: bool = True
-    "Use original upload date as modification date for downloaded file"
-
     network: Network = Field(default_factory=Network)
     notifications: Notifications = Field(default_factory=Notifications)
 
@@ -115,9 +103,9 @@ class Config(ConfigModel, title=f"{__app_name__} config"):
         AfterValidator(remove_duplicates),
         Parameter(alias="restrict-filenames"),
     ] = ()
-    sort: Sort = Field(default_factory=Sort)
+
     subfolders: SubFolders = Field(default_factory=SubFolders)
-    ui: UIOptions = Field(default_factory=UIOptions)
+
     update_check: Annotated[bool, Parameter(alias=("-U"))] = True
     "Check for updates at the end of the session"
 
@@ -143,16 +131,16 @@ class Config(ConfigModel, title=f"{__app_name__} config"):
         file.parent.mkdir(parents=True, exist_ok=True)
         file.write_text(self.dump_yaml(), encoding="utf8")
 
-    @staticmethod
-    def load(data: dict[str, Any]) -> Config:
-        return Config.model_validate(data, by_alias=True, by_name=True)
+    @classmethod
+    def load(cls, data: dict[str, Any]) -> Self:
+        return cls.model_validate(data, by_alias=True, by_name=True)
 
-    @staticmethod
-    def from_file(file: Path) -> Config:
-        return Config.from_files(file, file.with_suffix(f".override{file.suffix}"))
+    @classmethod
+    def from_file(cls, file: Path) -> Self:
+        return cls.from_files(file, file.with_suffix(f".override{file.suffix}"))
 
-    @staticmethod
-    def from_files(file: Path, *overrides: Path) -> Config:
+    @classmethod
+    def from_files(cls, file: Path, *overrides: Path) -> Self:
         try:
             data = _load_yaml(file)
         except FileNotFoundError:
@@ -167,16 +155,9 @@ class Config(ConfigModel, title=f"{__app_name__} config"):
                     sources.append(override)
                     data = merge_dicts(data, _load_yaml(override))
 
-        config = Config.load(data)
+        config = cls.load(data)
         config._sources = tuple(sources)
         return config
-
-    @staticmethod
-    def parse_args(tokens: list[str] | tuple[str, ...] | str | None) -> Config:
-        app = _parser_app()
-        fn, bound, *_ = app.parse_args(["coerce", *normalize_aliases(tokens)])
-        assert fn is _coerce
-        return _coerce(*bound.args, **bound.kwargs)
 
     def resolve_paths(self) -> None:
         if self._resolved:
@@ -190,16 +171,42 @@ class Config(ConfigModel, title=f"{__app_name__} config"):
             cleanup.rm_empty_dirs(self.logs.effective_log_folder)
         self._resolved = True
 
+
+@Parameter(name="*")
+class Config(_BaseConfig, title=f"{__app_name__} config"):
+    __final__: Literal[True] = True
+
+    downloads: Downloads = Field(default_factory=Downloads)
+    hashing: Hashing = Field(default_factory=Hashing)
+
+    max_thread_folder_depth: NonNegativeInt | None = None
+    "Max number of nested folders CDL will create when maximum_thread_depth is greater that 0"
+
+    min_free_space: Annotated[ByteSizeSerilized, AfterValidator(lambda x: max(x, MIN_REQUIRED_FREE_SPACE))] = (
+        to_bytesize("5GiB")
+    )
+    "Minimum free space require to start new downloads"
+
+    mtime: bool = True
+    "Use original upload date as modification date for downloaded file"
+
+    ui: UIOptions = Field(default_factory=UIOptions)
+    sort: Sort = Field(default_factory=Sort)
+
+    @staticmethod
+    def parse_args(tokens: list[str] | tuple[str, ...] | str | None) -> Config:
+        app = _parser_app()
+        fn, bound, *_ = app.parse_args(["coerce", *normalize_aliases(tokens)])
+        assert fn is _coerce
+        return _coerce(*bound.args, **bound.kwargs)
+
     def _additive_args(self) -> tuple[tuple[str, ...], ...]:
         global _ADDITIVE_ARGS  # noqa: PLW0603
         if _ADDITIVE_ARGS is None:
             _ADDITIVE_ARGS = tuple(sorted(AdditiveArg.resolve(self)))  # pyright: ignore[reportConstantRedefinition]
         return _ADDITIVE_ARGS
 
-    def __or__(self, other: Config) -> Config:
-        if not isinstance(other, Config):
-            return NotImplemented
-
+    def __or__(self, other: _BaseConfig) -> Self:
         me = merge_models(self, other, self._additive_args())
         me._sources = self._sources
         me.logs._created_at = self.logs._created_at
