@@ -1,24 +1,21 @@
 from __future__ import annotations
 
 from http import HTTPStatus
-from typing import TYPE_CHECKING, ClassVar, final
+from typing import TYPE_CHECKING, ClassVar, override
 
+from cyberdrop_dl import aio
 from cyberdrop_dl.crawlers import Registry
 from cyberdrop_dl.crawlers.crawler import Crawler, SupportedPaths
 from cyberdrop_dl.network import etag
 from cyberdrop_dl.url_objects import AbsoluteHttpURL
 from cyberdrop_dl.utils import css
+from cyberdrop_dl.utils.dataclass import struct
 from cyberdrop_dl.utils.errors import error_handling_wrapper
 
 if TYPE_CHECKING:
+    from collections.abc import Iterable
+
     from cyberdrop_dl.url_objects import ScrapeItem
-
-
-@final
-class Selector:
-    GALLERY_TITLE = ".gallery-heading-row h1"
-    GALLERY_IMAGES = "div.images a img"
-    IMAGE = "img.image-img"
 
 
 etag.register(etag.ETag("5c4fb843-ece", "PixHost Removed Image", HTTPStatus.GONE))
@@ -36,45 +33,74 @@ class PixHostCrawler(Crawler):
     FOLDER_DOMAIN: ClassVar[str] = "PixHost"
     OLD_DOMAINS: ClassVar[tuple[str, ...]] = ("pixhost.org", "pixhost.to")
 
+    def __post_init__(self) -> None:
+        self.update_cookies({"pixhost_age_verified": 1, "lang": "en"})
+
+    @classmethod
+    @override
+    def transform_url(cls, url: AbsoluteHttpURL) -> AbsoluteHttpURL:
+        url = super().transform_url(url)
+        match url.parts[1:]:
+            case ["thumbs" | "images" as kind, _, *_] if cls.is_subdomain(url):
+                new_path = url.path.replace(f"/{kind}/", "/show/")
+                return cls.PRIMARY_URL.with_path(new_path)
+            case _:
+                return url
+
+    @override
     async def fetch(self, scrape_item: ScrapeItem) -> None:
         match scrape_item.url.parts[1:]:
-            case ["thumbs", _, *_] if self.is_subdomain(scrape_item.url):
-                src = _thumbnail_to_src(scrape_item.url)
-                scrape_item.url = _thumbnail_to_web_url(scrape_item.url)
-                await self.direct_file(scrape_item, src)
             case ["gallery", gallery_id]:
                 await self.gallery(scrape_item, gallery_id)
             case ["show", _, *_]:
                 await self.image(scrape_item)
-            case ["images", _, *_]:
-                await self.direct_file(scrape_item)
             case _:
                 raise ValueError
 
     @error_handling_wrapper
     async def gallery(self, scrape_item: ScrapeItem, album_id: str) -> None:
-        soup = await self.request_soup(scrape_item.url)
-        title = css.select_text(soup, Selector.GALLERY_TITLE)
-        title = self.create_title(title, album_id, force_album_id=title.casefold() == "untitled gallery")
+        html, completed = await aio.gather(self.request_html(scrape_item.url), self.get_completed_by_album(album_id))
+        gallery = await _extr_gallery(html, album_id)
+        title = self.create_title(
+            gallery.title,
+            album_id,
+            force_album_id=gallery.title.casefold() == "untitled gallery",
+        )
         scrape_item.setup_as_album(title, album_id=album_id)
-        should_download = await self.make_album_checker(album_id)
-        urls = map(_thumbnail_to_src, self.iter_urls(soup, Selector.GALLERY_IMAGES, "src"))
-        for src in filter(should_download, urls):
-            self.create_eager_task(self.direct_file(scrape_item, src))
-            scrape_item.add_children()
+        sleep = aio.periodic_sleep(10)
+        async with aio.non_cancelling_taskgroup() as tg:
+            for weburl, image in gallery.images.items():
+                if image.src in completed:
+                    continue
+
+                tg.create_task(self._image_task(scrape_item.create_child(weburl), image))
+                scrape_item.add_children()
+                await sleep()
 
     @error_handling_wrapper
     async def image(self, scrape_item: ScrapeItem) -> None:
         if await self.check_complete_from_referer(scrape_item.url):
             return
 
-        soup = await self.request_soup(scrape_item.url)
-        link_str = css.select(soup, Selector.IMAGE, "src")
-        link = self.parse_url(link_str)
-        await self.direct_file(scrape_item, link)
+        soup = await self.request_html(scrape_item.url)
+        image = await _extr_img(soup)
+        await self._image(scrape_item, image)
+
+    async def _image(self, scrape_item: ScrapeItem, image: Image) -> None:
+        _, ext = self.get_filename_and_ext(image.src.name)
+        await self.handle_file(
+            image.src,
+            scrape_item,
+            image.name,
+            ext,
+            custom_filename=self.create_custom_filename(image.name, ext),
+            metadata=image,
+        )
+
+    _image_task = error_handling_wrapper(_image)
 
 
-def _thumbnail_to_src(url: AbsoluteHttpURL) -> AbsoluteHttpURL:
+def _thumb_to_src(url: AbsoluteHttpURL) -> AbsoluteHttpURL:
     # https://t100.pixhost.to/thumbs/491/538303440_005.jpg -> https://img100.pixhost.to/images/491/538303440_005.jpg
     thumb_server_id = url.host.split(".", 1)[0].split("t")[-1]
     img_host = f"img{thumb_server_id}.{PixHostCrawler.PRIMARY_URL.host}"
@@ -82,6 +108,64 @@ def _thumbnail_to_src(url: AbsoluteHttpURL) -> AbsoluteHttpURL:
     return url.with_host(img_host).with_path(new_path)
 
 
-def _thumbnail_to_web_url(url: AbsoluteHttpURL) -> AbsoluteHttpURL:
-    new_path = url.path.replace("/thumbs/", "/show/")
-    return url.with_host(PixHostCrawler.PRIMARY_URL.host).with_path(new_path)
+@struct
+class Image:
+    name: str
+    src: AbsoluteHttpURL
+    meta: dict[str, str]
+
+
+@struct
+class Gallery:
+    id: str
+    title: str
+    images: dict[AbsoluteHttpURL, Image]
+
+
+@aio.to_thread
+def _extr_img(html: str) -> Image:
+    show = css.select(css.soup(html), "#show")
+
+    def get_meta() -> Iterable[tuple[str, str]]:
+        for span in css.iselect(css.select(show, ".image-meta"), "span"):
+            cls = max(css.select(span, "i").attrs["class"])
+            if cls == "fa-arrows-alt":
+                name = "resolution"
+            elif cls == "fa-file-image-o":
+                name = "type"
+            elif cls == "fa-hdd-o":
+                name = "size"
+            else:
+                continue
+            yield name, css.text(span)
+
+    return Image(
+        name=css.select_text(show, ".show-title h1"),
+        src=PixHostCrawler.parse_url(css.select(show, "img#image", "src")),
+        meta=dict(get_meta()),
+    )
+
+
+@aio.to_thread
+def _extr_gallery(html: str, album_id: str) -> Gallery:
+    gallery = css.select(css.soup(html), "#gallery")
+
+    def images() -> Iterable[tuple[AbsoluteHttpURL, Image]]:
+        for aimg in css.iselect(gallery, ".images > a"):
+            url = css.attr(aimg, "href")
+            img = css.select(aimg, "img")
+            thumb = PixHostCrawler.parse_url(css.attr(img, "src"))
+            yield (
+                PixHostCrawler.parse_url(url),
+                Image(
+                    name=css.attr(img, "alt"),
+                    src=_thumb_to_src(thumb),
+                    meta={},
+                ),
+            )
+
+    return Gallery(
+        id=album_id,
+        title=css.select_text(gallery, ".gallery-heading-row h1").strip(),
+        images=dict(images()),
+    )
