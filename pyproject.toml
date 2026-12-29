@@ -75,7 +75,7 @@ cyberdrop-dl = "cyberdrop_dl.__main__:main"
 
 [build-system]
 build-backend = "hatchling.build"
-requires = ["hatch-vcs>=0.4.0", "hatchling>=1.33.0"]
+requires = ["hatchling>=1.33.0"]
 
 [dependency-groups]
 dev = [
@@ -133,9 +133,12 @@ include = ["cyberdrop_dl"]
 [tool.hatch.build.targets.wheel.force-include]
 "vendor/aiosqlite/aiosqlite" = "cyberdrop_dl/_aiosqlite"
 
-[tool.hatch.metadata.hooks.vcs.urls]
+[tool.hatch.metadata.hooks.custom]
+commit = ""
+path = "hatch_build.py"
+
+[tool.hatch.metadata.hooks.custom.urls]
 Changelog = "https://github.com/Cyberdrop-DL/cyberdrop-dl/blob/main/CHANGELOG.md"
-Commit = "https://github.com/Cyberdrop-DL/cyberdrop-dl/commit/{commit_hash}"
 Funding = 'https://github.com/sponsors/jbsparrow'
 Issues = "https://github.com/Cyberdrop-DL/cyberdrop-dl/issues"
 Repository = "https://github.com/Cyberdrop-DL/cyberdrop-dl"
