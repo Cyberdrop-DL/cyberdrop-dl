@@ -197,7 +197,11 @@ class BunkrCrawler(Crawler):
 
     async def _download_from_html(self, url: AbsoluteHttpURL) -> FileDownload:
         soup = await self._request_soup_lenient(url)
-        if css.select_or_none(soup, Selector.SERVER_UNDER_MAINTENANCE):
+        try:
+            await css.aselect(soup, Selector.SERVER_UNDER_MAINTENANCE)
+        except css.SelectorError:
+            pass
+        else:
             raise ScrapeError("Bunkr Maintenance", "Server under maintenance")
 
         thumb = open_graph.get_image(soup)
@@ -205,11 +209,13 @@ class BunkrCrawler(Crawler):
         try:
             js_vars = await asyncio.to_thread(_extract_cdn_vars, soup)
         except css.SelectorError:
-            dl_url = css.select(soup, Selector.DOWNLOAD_BTN, "href")
+            dl_url = await css.aselect(soup, Selector.DOWNLOAD_BTN, "href")
             file_id = self.parse_url(dl_url).name
             dl = await self.api.download(file_id)
         else:
             thumb = js_vars.get("videoCoverUrl") or thumb
+            if sign_url := js_vars.get("signUrl"):
+                self.api.sign_endpoint = self.parse_url(sign_url)
             dl = FileDownload(src=self.parse_url(js_vars["jsCDN"]), name=open_graph.title(soup))
 
         if thumb:
@@ -286,7 +292,7 @@ class BunkrCrawler(Crawler):
 )
 class BunkrAPI(API):
     DL_ENDPOINT: ClassVar[AbsoluteHttpURL] = AbsoluteHttpURL("https://dl.bunkr.cr/api/_001_v2")
-    SIGN_ENDPOINT: ClassVar[AbsoluteHttpURL] = AbsoluteHttpURL("https://glb-apisign.cdn.cr/sign")
+    sign_endpoint: AbsoluteHttpURL = AbsoluteHttpURL("https://sign-1sze5u7f.cdn.cr/sign")
 
     async def download(self, file_id: str | int) -> FileDownload:
         resp = await self.request_json(self.DL_ENDPOINT, json={"id": str(file_id)})
@@ -313,7 +319,7 @@ class BunkrAPI(API):
         )
 
     async def sign(self, src: AbsoluteHttpURL) -> AbsoluteHttpURL:
-        api_url = self.SIGN_ENDPOINT.with_query(path=src.path)
+        api_url = self.sign_endpoint.with_query(path=src.path)
         resp = await self.request_json(api_url)
         return src.with_query(token=resp["token"], ex=resp["ex"])
 

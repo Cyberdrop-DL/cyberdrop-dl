@@ -53,6 +53,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - 1024p images being downloaded instead of full resolution (Flickr)
 - `502 Bad Gateaway` error when downloading multiple images (Flickr)
 - Extract video from astro component (pimpbunny)
+- `403 - Forbidden` error on all downloads (Bunkr)
 - Handle albums with nullable profile URLs (thirstpics)
 
 ## [10.18.0] - 2026-12-07
