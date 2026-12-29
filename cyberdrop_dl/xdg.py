@@ -4,8 +4,9 @@ from __future__ import annotations
 
 import os
 import posixpath
-import subprocess
 from pathlib import Path
+
+from cyberdrop_dl import system
 
 
 def _expand(name: str, default: str) -> Path:
@@ -31,13 +32,15 @@ DATA_DIRS: tuple[Path, ...] = _dirs("XDG_DATA_DIRS", "/usr/local/share/", "/usr/
 
 
 def set_default(app: str, mimetype: str) -> bool:
-    return subprocess.call(["xdg-mime", "default", app, mimetype]) == 0
+    try:
+        return system.subprocess_call(["xdg-mime", "default", app, mimetype]).success
+    except Exception:  # noqa: BLE001
+        return False
 
 
 def query_default(mimetype: str) -> str:
     cmd = "xdg-mime", "query", "default", mimetype
-    process = subprocess.run(cmd, capture_output=True, text=True, check=False)
-    return process.stdout.strip()
+    return system.subprocess_call(cmd).stdout.strip()
 
 
 def set_default_if_none(mimetype: str, *, fallback_mimetype: str = "text/plain") -> bool:

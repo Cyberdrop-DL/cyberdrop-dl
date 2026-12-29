@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING, Any, Literal, Self, TypedDict, override
 
 from multidict import CIMultiDict, CIMultiDictProxy
 
-from cyberdrop_dl.aio import subprocess as aio_subprocess  # noqa: ICN003
+from cyberdrop_dl import aio, system
 from cyberdrop_dl.utils import extr_text, fast_cache
 from cyberdrop_dl.utils.dataclass import DictDataclass, deserialize, struct
 
@@ -23,26 +23,17 @@ logger = logging.getLogger(__name__)
 
 @fast_cache
 def _get_bin_version(bin_path: str) -> str | None:
-    import subprocess
-
     try:
-        stdout = subprocess.run(
-            (bin_path, "-version"),
-            timeout=5,
-            check=True,
-            stdin=subprocess.PIPE,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.DEVNULL,
-        ).stdout.decode("utf-8", errors="ignore")
-
+        result = system.subprocess_call((bin_path, "-version"), timeout=5)
     except Exception:  # noqa: BLE001
         return None
-    else:
-        return extr_text(stdout, "version", "Copyright")
+
+    if result.success:
+        return extr_text(result.stdout, "version", "Copyright")
 
 
 def which() -> str | None:
-    return aio_subprocess.which("ffprobe")
+    return system.which("ffprobe")
 
 
 def version() -> str | None:
@@ -54,8 +45,8 @@ def is_installed() -> bool:
     return bool(version())
 
 
-async def _run(args: aio_subprocess.CMD) -> aio_subprocess.Result:
-    assert args, "Supply at least 1 argument"
+async def _run(cmd: system.CMD) -> system.SubprocessResult:
+    assert cmd, "Supply at least 1 argument"
     if not is_installed():
         raise RuntimeError("ffprobe is not installed")
     cmd = (
@@ -67,12 +58,14 @@ async def _run(args: aio_subprocess.CMD) -> aio_subprocess.Result:
         "-show_format",
         "-print_format",
         "json",
-        *args,
+        *cmd,
     )
-    return await aio_subprocess.call(cmd)
+    result = await aio.subprocess_call(cmd)
+    system.log_subprocess_result(result, expect_json=True)
+    return result
 
 
-async def _probe(args: aio_subprocess.CMD) -> FFprobeResult:
+async def _probe(args: system.CMD) -> FFprobeResult:
     result = await _run(args)
     if not result.success:
         return _EMPTY_FFPROBE_RESULT

@@ -12,12 +12,13 @@ from weakref import WeakValueDictionary
 
 from aiolimiter.leakybucket import AsyncLimiter
 
-from cyberdrop_dl import context, env
+from cyberdrop_dl import context, env, system
 from cyberdrop_dl.aio import _common  # noqa: ICN003
 from cyberdrop_dl.aio import path as path  # noqa: ICN003
 from cyberdrop_dl.constants import MISSING
 
 if TYPE_CHECKING:
+    import os
     from collections.abc import (
         AsyncGenerator,
         AsyncIterable,
@@ -702,3 +703,25 @@ def discard(fut: asyncio.Future[Any], /, grace_timeout: float = 0.01) -> asyncio
             return
 
     return asyncio.shield(wait_or_cancel())
+
+
+async def subprocess_call(
+    cmd: system.CMD,
+    *,
+    cwd: os.PathLike[str] | None = None,
+) -> system.SubprocessResult:
+    exe = system.prepare_subprocess_exec(cmd)
+    process = await asyncio.subprocess.create_subprocess_exec(
+        exe.path,
+        *exe.args,
+        stdout=asyncio.subprocess.PIPE,
+        stderr=asyncio.subprocess.PIPE,
+        cwd=cwd,
+    )
+    stdout, stderr = await process.communicate()
+    return system.SubprocessResult(
+        cmd=exe,
+        stdout=stdout.decode("utf-8", errors="ignore"),
+        stderr=stderr.decode("utf-8", errors="ignore"),
+        return_code=process.returncode,
+    )

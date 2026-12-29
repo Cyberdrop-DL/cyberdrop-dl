@@ -2,12 +2,11 @@ from __future__ import annotations
 
 import logging
 import os
-import shutil
 import subprocess
 import sys
 from typing import TYPE_CHECKING, final
 
-from cyberdrop_dl import xdg
+from cyberdrop_dl import env, system, xdg
 from cyberdrop_dl.utils import cache_first_call
 
 if TYPE_CHECKING:
@@ -47,7 +46,9 @@ def open(file_path: Path) -> None:  # noqa: A001
     bin_path = cmd[0]
     pretty_name = f"the OS's default editor ('{bin_path}')" if type(bin_path) is OSDefaultCMD else f"'{bin_path}'"
     logger.info("Opening '%s' with %s...", file_path, pretty_name)
-    _ = subprocess.call(cmd, stderr=subprocess.DEVNULL)
+    if env.DEBUG_MODE:
+        system.prepare_subprocess_exec(cmd)
+    _ = subprocess.call(cmd, stderr=subprocess.DEVNULL)  # noqa: TID251
 
 
 @cache_first_call
@@ -57,13 +58,13 @@ def editor_cmd() -> CMD | None:
 
 def _editor_cmd() -> CMD | None:
     if editor := os.environ.get("EDITOR"):
-        if cmd := shutil.which(editor):
+        if cmd := system.which(editor):
             return (cmd,)
 
         import shlex
 
         cmd, *args = shlex.split(editor)
-        if cmd and (bin_path := shutil.which(cmd)):
+        if cmd and (bin_path := system.which(cmd)):
             return bin_path, *args
 
         msg = f"Editor '{editor}' from env var $EDITOR is not available. Ignoring"
@@ -87,10 +88,10 @@ def _find_win_editor() -> CMD | None:
             "notepad++.exe",
         ],
     ):
-        if notepad_pp := shutil.which(path):
+        if notepad_pp := system.which(path):
             return notepad_pp, "-multiInst", "-noPlugin", "-notabbar", "-nosession"
 
-    if notepad := shutil.which("notepad.exe"):
+    if notepad := system.which("notepad.exe"):
         return (notepad,)
 
 
@@ -100,5 +101,5 @@ def _find_unix_editor() -> CMD | None:
         return (OSDefaultCMD("xdg-open"),)
 
     for bin_path, *args in _UNIX_TEXT_EDITORS:
-        if full_path := shutil.which(bin_path):
+        if full_path := system.which(bin_path):
             return full_path, *args

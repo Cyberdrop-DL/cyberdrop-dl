@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import dataclasses
 from typing import TYPE_CHECKING, Any, ClassVar, Final, Self, override
 
 from cyberdrop_dl import aio
@@ -11,6 +10,7 @@ from cyberdrop_dl.url_objects import AbsoluteHttpURL
 from cyberdrop_dl.utils import css
 from cyberdrop_dl.utils.dataclass import struct
 from cyberdrop_dl.utils.errors import error_handling_wrapper
+from cyberdrop_dl.utils.urls import URLDeduper
 
 if TYPE_CHECKING:
     from collections.abc import AsyncGenerator, Mapping
@@ -160,14 +160,15 @@ class KickAPI(API):
         self.vod: VODEndpoint = VODEndpoint(self)
 
     async def clip(self, clip_id: str) -> Clip:
-        url = self.V2 / "clips" / clip_id
+        url = self.V1 / "clips" / clip_id
         resp = await self.request_json(url)
-        return Clip.parse(resp["clip"])
+        return Clip.parse(resp["data"])
 
     async def pager(self, url: AbsoluteHttpURL, query: Mapping[str, str]) -> AsyncGenerator[dict[str, Any]]:
         url = url.update_query(_filter_pag_query(query))
+        request_json = URLDeduper().wrap_paginated(self.request_json)
         while True:
-            data = (await self.request_json(url))["data"]
+            data = (await request_json(url))["data"]
             yield data
             cursor = data.get("cursor")
             if not cursor:
@@ -267,7 +268,7 @@ class ChannelEndpoint(API.Endpoint[KickAPI]):
         return map(VODMetadata.parse, (v for v in data if not v.get("is_live")))
 
 
-@dataclasses.dataclass(kw_only=True, frozen=True, slots=True)
+@struct
 class Clip:
     id: str
     title: str
@@ -283,7 +284,7 @@ class Clip:
         return type_adapter(cls).validate_python(clip)
 
 
-@dataclasses.dataclass(kw_only=True, frozen=True, slots=True)
+@struct
 class VODMetadata:
     id: str
     title: str
@@ -301,7 +302,7 @@ class VODMetadata:
         return type_adapter(cls).validate_python(vod)
 
 
-@dataclasses.dataclass(kw_only=True, frozen=True, slots=True, order=True)
+@struct(order=True)
 class User:
     id: int
     slug: str

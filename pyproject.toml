@@ -76,7 +76,7 @@ cyberdrop-dl = "cyberdrop_dl.__main__:main"
 
 [build-system]
 build-backend = "hatchling.build"
-requires = ["hatch-vcs>=0.4.0", "hatchling>=1.33.0"]
+requires = ["hatchling>=1.33.0"]
 
 [dependency-groups]
 dev = [
@@ -134,9 +134,12 @@ include = ["cyberdrop_dl"]
 [tool.hatch.build.targets.wheel.force-include]
 "vendor/aiosqlite/aiosqlite" = "cyberdrop_dl/_aiosqlite"
 
-[tool.hatch.metadata.hooks.vcs.urls]
+[tool.hatch.metadata.hooks.custom]
+commit = ""
+path = "scripts/hatch_build.py"
+
+[tool.hatch.metadata.hooks.custom.urls]
 Changelog = "https://github.com/Cyberdrop-DL/cyberdrop-dl/blob/main/CHANGELOG.md"
-Commit = "https://github.com/Cyberdrop-DL/cyberdrop-dl/commit/{commit_hash}"
 Funding = 'https://github.com/sponsors/jbsparrow'
 Issues = "https://github.com/Cyberdrop-DL/cyberdrop-dl/issues"
 Repository = "https://github.com/Cyberdrop-DL/cyberdrop-dl"
@@ -206,6 +209,7 @@ banned-from = [
     "cyberdrop_dl.aio",
     "cyberdrop_dl.context",
     "cyberdrop_dl.stats",
+    "cyberdrop_dl.system",
     "cyberdrop_dl.tracebacks",
     "cyberdrop_dl.xdg",
     "dataclasses",
@@ -227,6 +231,13 @@ banned-from = [
 [tool.ruff.lint.flake8-tidy-imports.banned-api]
 "asyncio.gather".msg = "Use aio.gather instead"
 "base64".msg = "Use utils.b64"
+"shutil.which".msg = "Use system.which"
+"subprocess.call".msg = "Use system.subprocess_call"
+"subprocess.check_call".msg = "Use system.subprocess_call"
+"subprocess.check_output".msg = "Use system.subprocess_call"
+"subprocess.getoutput".msg = "Use system.subprocess_call"
+"subprocess.getstatusoutput".msg = "Use system.subprocess_call"
+"subprocess.run".msg = "Use system.subprocess_call"
 "xml.etree".msg = "Use utils.xml instead"
 
 [tool.ruff.lint.per-file-ignores]

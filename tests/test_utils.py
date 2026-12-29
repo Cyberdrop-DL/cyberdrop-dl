@@ -7,6 +7,7 @@ from typing import Any
 
 import pytest
 
+from cyberdrop_dl import system
 from cyberdrop_dl.exceptions import InvalidExtensionError, NoExtensionError
 from cyberdrop_dl.filepath import get_filename_and_ext
 from cyberdrop_dl.url_objects import AbsoluteHttpURL
@@ -161,6 +162,7 @@ class TestTextEditor:
         assert cmd == ("C:\\Windows\\system32\\notepad.exe",)
         np = tmp_cwd / "notepad++.exe"
         np.write_text("test", encoding="utf8")
+        system.which.cache_clear()
         cmd = text_editor._find_win_editor()
         assert cmd
         assert cmd[1:] == (

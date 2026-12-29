@@ -4,15 +4,16 @@ import itertools
 from typing import TYPE_CHECKING, Any, ClassVar
 
 from cyberdrop_dl import aio
-from cyberdrop_dl.cache import disk_cached_method
+from cyberdrop_dl.cache import cached_method
 from cyberdrop_dl.crawlers.crawler import API, Crawler, SupportedPaths
+from cyberdrop_dl.exceptions import ScrapeError
 from cyberdrop_dl.mediaprops import Resolution
 from cyberdrop_dl.url_objects import AbsoluteHttpURL
 from cyberdrop_dl.utils import extr_text
 from cyberdrop_dl.utils.errors import error_handling_wrapper
 
 if TYPE_CHECKING:
-    from collections.abc import AsyncGenerator
+    from collections.abc import AsyncGenerator, Iterable
 
     from cyberdrop_dl.url_objects import ScrapeItem
 
@@ -88,7 +89,10 @@ class FlickrCrawler(Crawler):
             return self.parse_url(original)
         if photo["media"] == "video":
             return await self.api.video_source(photo["id"], photo["secret"])
-        return await self.api.photo_source(photo["id"])
+        return await self.api.photo_source(
+            photo["id"],
+            large_sizes_token=photo.get("large_sizes_token"),
+        )
 
 
 class FlickrAPI(API):
@@ -97,7 +101,7 @@ class FlickrAPI(API):
     def __repr__(self) -> str:
         return f"{type(self).__name__}(api_key={self.api_key.get()!r})"
 
-    @disk_cached_method(ttl=86400 * 15)
+    @cached_method()
     async def api_key(self) -> str:
         prints = self.PRIMARY_URL / "photos/jillblack33"
         text = await self.request_text(prints)
@@ -119,9 +123,29 @@ class FlickrAPI(API):
         resp = await self._request("photos.getInfo", photo_id=photo_id)
         return resp["photo"]
 
-    async def photo_source(self, photo_id: str) -> AbsoluteHttpURL:
-        resp = await self._request("photos.getSizes", photo_id=photo_id)
-        best_src = resp["sizes"]["size"][-1]["source"]
+    async def photo_source(self, photo_id: str, large_sizes_token: str | None = None) -> AbsoluteHttpURL:
+        sizes: list[dict[str, Any]] = []
+        if large_sizes_token:
+            resp = await self._request("photos.getLargeSizes", photo_id=photo_id, large_sizes_token=large_sizes_token)
+            sizes.extend(resp["sizes"]["size"])
+        else:
+            self.log.warning(
+                "Unable to get large sizes for image %s. Downloaded image will be limited to 1024p", photo_id
+            )
+
+        if not sizes:
+            resp = await self._request("photos.getSizes", photo_id=photo_id)
+            sizes.extend(resp["sizes"]["size"])
+
+        if not sizes:
+            raise ScrapeError(204, "Unable to find any image source")
+
+        def parse_sizes() -> Iterable[tuple[Resolution, str]]:
+            for img in sizes:
+                res = Resolution.from_dict(img)
+                yield res, img["source"]
+
+        _, best_src = max(parse_sizes())
         return self.parse_url(best_src)
 
     async def video_source(self, video_id: str, secret: str) -> AbsoluteHttpURL:
