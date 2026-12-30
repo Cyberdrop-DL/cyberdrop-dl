@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import itertools
-from typing import TYPE_CHECKING, Any, ClassVar
+from typing import TYPE_CHECKING, Any, ClassVar, cast, override
 
 from cyberdrop_dl import aio
 from cyberdrop_dl.cache import cached_method
@@ -11,6 +11,7 @@ from cyberdrop_dl.mediaprops import Resolution
 from cyberdrop_dl.url_objects import AbsoluteHttpURL
 from cyberdrop_dl.utils import extr_text
 from cyberdrop_dl.utils.errors import error_handling_wrapper
+from cyberdrop_dl.utils.urls import name_from_url
 
 if TYPE_CHECKING:
     from collections.abc import AsyncGenerator, Iterable
@@ -27,6 +28,7 @@ class FlickrCrawler(Crawler):
     DOMAIN: ClassVar[str] = "flickr"
     PRIMARY_URL: ClassVar[AbsoluteHttpURL] = AbsoluteHttpURL("https://www.flickr.com")
 
+    @override
     async def fetch(self, scrape_item: ScrapeItem) -> None:
         match scrape_item.url.parts[1:]:
             case ["photos", user, "albums", photoset_id, *_]:
@@ -37,6 +39,7 @@ class FlickrCrawler(Crawler):
             case _:
                 raise ValueError
 
+    @override
     async def __async_post_init__(self) -> None:
         self.api: FlickrAPI = FlickrAPI.from_crawler(self)
         async with self.catch_errors(self.api.ENDPOINT), self.disable_on_error("Unable to get public API key"):
@@ -44,15 +47,13 @@ class FlickrCrawler(Crawler):
 
     @error_handling_wrapper
     async def photoset(self, scrape_item: ScrapeItem, user: str, photoset_id: str) -> None:
-        title: str = ""
-        first_page, pages = await aio.peek_next(self.api.photoset(photoset_id))
-        name = first_page["title"]
-        title = self.create_title(name["_content"] if isinstance(name, dict) else name, photoset_id)
+        photoset, pages = await aio.peek_next(self.api.photoset(photoset_id))
+        title = self.create_title(_flatten_prop(photoset["title"]), photoset_id)
         scrape_item.setup_as_album(title, album_id=photoset_id)
 
         sleep = aio.periodic_sleep(10)
-        async with aio.non_cancelling_taskgroup() as tg:
-            tg.create_task(self.write_metadata(scrape_item, photoset_id, first_page))
+        async with aio.non_cancelling_taskgroup() as tg, aio.maybe_aclosing(pages):
+            tg.create_task(self.write_metadata(scrape_item, photoset_id, photoset))
             async for page in pages:
                 for photo in page["photo"]:
                     web_url = self.PRIMARY_URL / "photos" / user / photo["id"]
@@ -72,26 +73,16 @@ class FlickrCrawler(Crawler):
     @error_handling_wrapper
     async def _photo(self, scrape_item: ScrapeItem, photo: dict[str, Any]) -> None:
         scrape_item.uploaded_at = int(photo.get("dateuploaded") or photo["dateupload"])
-        title = photo["title"]
-        name: str = (title["_content"] if isinstance(title, dict) else title) or photo["media"]
-        source = await self._get_source(photo)
+        name: str = _flatten_prop(photo["title"]) or photo["media"]
+        source = await self.api.get_source(photo)
+        name = name_from_url(source)
         await self.handle_file(
             source,
             scrape_item,
             name,
-            source.suffix,
-            custom_filename=self.create_custom_filename(name, source.suffix, file_id=photo["id"]),
+            ext := self.get_filename_and_ext(name).suffix,
+            custom_filename=self.create_custom_filename(name, ext, file_id=photo["id"]),
             metadata=photo,
-        )
-
-    async def _get_source(self, photo: dict[str, Any]) -> AbsoluteHttpURL:
-        if original := photo.get("url_o"):
-            return self.parse_url(original)
-        if photo["media"] == "video":
-            return await self.api.video_source(photo["id"], photo["secret"])
-        return await self.api.photo_source(
-            photo["id"],
-            large_sizes_token=photo.get("large_sizes_token"),
         )
 
 
@@ -107,7 +98,7 @@ class FlickrAPI(API):
         text = await self.request_text(prints)
         return extr_text(text, 'flickr.api.site_key = "', '"')
 
-    async def _request(self, method: str, **params: Any) -> dict[str, Any]:
+    async def method(self, method: str, **params: Any) -> dict[str, Any]:
         api_url = self.ENDPOINT.with_query(
             method="flickr." + method,
             format="json",
@@ -120,13 +111,23 @@ class FlickrAPI(API):
         return await self.request_json(api_url)
 
     async def photo(self, photo_id: str) -> dict[str, Any]:
-        resp = await self._request("photos.getInfo", photo_id=photo_id)
+        resp = await self.method("photos.getInfo", photo_id=photo_id)
         return resp["photo"]
+
+    async def get_source(self, photo: dict[str, Any]) -> AbsoluteHttpURL:
+        if original := photo.get("url_o"):
+            return self.parse_url(original)
+        if photo["media"] == "video":
+            return await self.video_source(photo["id"], photo["secret"])
+        return await self.photo_source(
+            photo["id"],
+            large_sizes_token=photo.get("large_sizes_token"),
+        )
 
     async def photo_source(self, photo_id: str, large_sizes_token: str | None = None) -> AbsoluteHttpURL:
         sizes: list[dict[str, Any]] = []
         if large_sizes_token:
-            resp = await self._request("photos.getLargeSizes", photo_id=photo_id, large_sizes_token=large_sizes_token)
+            resp = await self.method("photos.getLargeSizes", photo_id=photo_id, large_sizes_token=large_sizes_token)
             sizes.extend(resp["sizes"]["size"])
         else:
             self.log.warning(
@@ -134,7 +135,7 @@ class FlickrAPI(API):
             )
 
         if not sizes:
-            resp = await self._request("photos.getSizes", photo_id=photo_id)
+            resp = await self.method("photos.getSizes", photo_id=photo_id)
             sizes.extend(resp["sizes"]["size"])
 
         if not sizes:
@@ -149,24 +150,29 @@ class FlickrAPI(API):
         return self.parse_url(best_src)
 
     async def video_source(self, video_id: str, secret: str) -> AbsoluteHttpURL:
-        resp = await self._request("video.getStreamInfo", photo_id=video_id, secret=secret)
-        streams: dict[str, str] = {s["type"]: s["_content"] for s in resp["streams"]["stream"]}
+        resp = await self.method("video.getStreamInfo", photo_id=video_id, secret=secret)
+        streams: dict[str, str] = {s["type"]: _flatten_prop(s) for s in resp["streams"]["stream"]}
         best_src = max(streams, key=_parse_resolution)
         return self.parse_url(streams[best_src])
 
     async def photoset(self, photoset_id: str) -> AsyncGenerator[dict[str, Any]]:
         for page in itertools.count(1):
-            data = (
-                await self._request(
-                    "photosets.getPhotos",
-                    photoset_id=photoset_id,
-                    page=page,
-                    extras="date_upload,media,url_o",
-                )
-            )["photoset"]
+            resp = await self.method(
+                "photosets.getPhotos",
+                photoset_id=photoset_id,
+                page=page,
+                extras="date_upload,media,url_o",
+            )
+            data = resp["photoset"]
             yield data
             if page >= data["pages"]:
                 break
+
+
+def _flatten_prop[T](prop: dict[str, T] | T) -> T:
+    if isinstance(prop, dict) and "_content" in prop:
+        return prop["_content"]
+    return cast("T", prop)
 
 
 def _parse_resolution(stream_name: str) -> Resolution:
