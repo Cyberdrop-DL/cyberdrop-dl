@@ -205,6 +205,10 @@ async def _download_m3u8(
     files = [i.path for i in m_segments]
     await _merge_segments(files, output, m3u8._sections())
     await aio.path.unlink(folder / _PLAYLIST_FILE, missing_ok=True)
+    try:
+        await aio.path.unlink(folder)
+    except OSError:
+        pass
     return output
 
 
