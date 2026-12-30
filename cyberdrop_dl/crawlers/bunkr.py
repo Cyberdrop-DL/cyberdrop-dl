@@ -10,6 +10,7 @@ from typing import TYPE_CHECKING, Any, ClassVar, Unpack, final, override
 from aiohttp import ClientConnectorError
 
 from cyberdrop_dl import aio
+from cyberdrop_dl.cache import async_lru_cache
 from cyberdrop_dl.constants import FileExt
 from cyberdrop_dl.crawlers import Registry
 from cyberdrop_dl.crawlers.crawler import API, Crawler, DownloadConfig, SupportedDomains, SupportedPaths, auto_task_id
@@ -19,6 +20,7 @@ from cyberdrop_dl.url_objects import AbsoluteHttpURL
 from cyberdrop_dl.utils import css, open_graph
 from cyberdrop_dl.utils.dataclass import struct
 from cyberdrop_dl.utils.errors import error_handling_wrapper
+from cyberdrop_dl.utils.urls import name_from_url
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Generator, Iterable
@@ -41,6 +43,7 @@ class Selector:
     DOWNLOAD_BTN = "a.btn.ic-download-01"
     SERVER_UNDER_MAINTENANCE = "h2:-soup-contains('Server under maintenance')"
     JS_VARS = "script:-soup-contains-own('var jsCDN')"
+    ALBUM_FROM_FILE = "h2.files-album a[href*='/a/']"
 
 
 @HTTPConfig(rate_limit=(5, 1))
@@ -69,8 +72,6 @@ class BunkrCrawler(Crawler):
         "bunkrr.su",
     )
 
-    _known_good_host: ClassVar[str | None] = None
-
     @staticmethod
     @override
     def __db_path__(url: AbsoluteHttpURL, /) -> str:
@@ -90,9 +91,8 @@ class BunkrCrawler(Crawler):
 
     def __post_init__(self) -> None:
         self.api: BunkrAPI = BunkrAPI.from_crawler(self)
-        self._parse_files: Callable[[str], Iterable[File]] = _make_album_parser()
-        self._redirect_lock: asyncio.Lock = asyncio.Lock()
 
+    @override
     async def fetch(self, scrape_item: ScrapeItem) -> None:
         match scrape_item.url.parts[1:]:
             case ["file", file_id] if scrape_item.url.host == self.api.DL_ENDPOINT.host:
@@ -112,34 +112,28 @@ class BunkrCrawler(Crawler):
     async def request_redirect(
         self, url: AbsoluteHttpURL, method: HttpMethod = "GET", **kwargs: Unpack[RequestParams]
     ) -> AbsoluteHttpURL:
-        try:
-            return await super().request_redirect(url, method, **kwargs)
-        except (ClientConnectorError, DDOSGuardError):
-            if self.is_subdomain(url):
-                raise
-
-            if not self._known_good_host:
-                async with self._redirect_lock:
-                    if not self._known_good_host:
-                        await self._request_html_lenient(url)
-
-            assert self._known_good_host
-            return await super().request_redirect(url.with_host(self._known_good_host), method, **kwargs)
+        return await self.api.request_redirect(url, method, **kwargs)
 
     @error_handling_wrapper
-    async def album(self, scrape_item: ScrapeItem, album_id: str) -> None:
-        html = await self._request_html_lenient(scrape_item.url.with_query(advanced=1))
-        soup = await css.asoup(html)
-        name = open_graph.title(soup)
-        scrape_item.setup_as_album(self.create_title(name, album_id), album_id=album_id)
+    async def album(self, scrape_item: ScrapeItem, album_id: str, file_slug: str | None = None) -> None:
+        album, downloaded = await aio.gather(
+            self.api.album_by_url(scrape_item.url),
+            self.get_completed_by_album(album_id),
+        )
+        scrape_item.setup_as_album(self.create_title(album.name, album_id), album_id=album_id)
+
+        if file_slug:
+            file = album.files.get(file_slug)
+            if file is None:
+                raise ScrapeError(404, f"No file with slug '{file_slug}' existing in album {album_id}")
+            files = [file]
+        else:
+            files = album.files.values()
 
         origin = scrape_item.url.origin()
         sleep = aio.periodic_sleep(10)
-
-        downloaded = await self.get_completed_by_album(album_id)
-        files = await css.aselect_text(soup, Selector.ALBUM_FILES)
         async with aio.non_cancelling_taskgroup() as tg:
-            for file in self._parse_files(files):
+            for file in files:
                 # This is not the real src but our custom __db_path__ will resolve it to the same db entry
                 if self.parse_url(file.cdnEndpoint) in downloaded:
                     continue
@@ -168,7 +162,7 @@ class BunkrCrawler(Crawler):
             return
 
         if self.config.filters.files.thumbnails:
-            dl = await self._download_from_html(cdn_url)
+            dl = await self.api.download_from_url(cdn_url)
 
         await self._download_file(scrape_item, dl)
 
@@ -177,7 +171,7 @@ class BunkrCrawler(Crawler):
         if await self.check_complete_from_referer(scrape_item.url):
             return
 
-        dl = await self._download_from_html(scrape_item.url)
+        dl = await self.api.download_from_url(scrape_item.url)
         await self._download_file(scrape_item, dl)
 
     @auto_task_id
@@ -190,40 +184,11 @@ class BunkrCrawler(Crawler):
         is_video = file.extension.lower() == "video" or AbsoluteHttpURL(file.name).suffix.lower() in FileExt.VIDEO
         if is_video and self.config.filters.files.thumbnails:
             # Get proper 'grid' thumbnail of videos
-            dl = await self._download_from_html(scrape_item.url)
+            dl = await self.api.download_from_url(scrape_item.url)
         else:
             dl = dataclasses.replace(await self.api.download(file.id), thumbnail=self.parse_url(file.thumbnail))
 
         await self._download_file(scrape_item, dl)
-
-    async def _download_from_html(self, url: AbsoluteHttpURL) -> FileDownload:
-        html = await self._request_html_lenient(url)
-        soup = await css.asoup(html)
-        try:
-            await css.aselect(soup, Selector.SERVER_UNDER_MAINTENANCE)
-        except css.SelectorError:
-            pass
-        else:
-            raise ScrapeError("Bunkr Maintenance", "Server under maintenance")
-
-        thumb = open_graph.get_image(soup)
-
-        try:
-            js_vars = await asyncio.to_thread(_extract_cdn_vars, soup)
-        except css.SelectorError:
-            dl_url = await css.aselect(soup, Selector.DOWNLOAD_BTN, "href")
-            file_id = self.parse_url(dl_url).name
-            dl = await self.api.download(file_id)
-        else:
-            thumb = js_vars.get("videoCoverUrl") or thumb
-            if sign_url := js_vars.get("signUrl"):
-                self.api.sign_endpoint = self.parse_url(sign_url)
-            dl = FileDownload(src=self.parse_url(js_vars["jsCDN"]), name=open_graph.title(soup))
-
-        if thumb:
-            dl = dataclasses.replace(dl, thumbnail=self.parse_url(thumb))
-
-        return dl
 
     async def _download_file(self, scrape_item: ScrapeItem, dl: FileDownload) -> None:
         referer = scrape_item.url
@@ -233,6 +198,10 @@ class BunkrCrawler(Crawler):
 
         if await self.check_complete(src, referer):
             return
+
+        if dl.album_id and scrape_item.is_loose_file:
+            album_name = await self.api.album_name(dl.album_id)
+            scrape_item.setup_as_album(self.create_title(album_name, dl.album_id), album_id=dl.album_id)
 
         name = src.query.get("n") or dl.name or src.name
         src = src.update_query(n=name)
@@ -248,43 +217,6 @@ class BunkrCrawler(Crawler):
             thumbnail=dl.thumbnail and _fix_thumb(dl.thumbnail),
         )
 
-    async def _try_request_html(self, url: AbsoluteHttpURL) -> str | None:
-        try:
-            async with self.request(url) as resp:
-                html = await resp.html()
-
-        except (ClientConnectorError, DDOSGuardError):
-            known_bad_hosts.add(url.host)
-            if not _HOST_OPTIONS - known_bad_hosts:
-                raise
-        else:
-            if not self._known_good_host:
-                type(self)._known_good_host = resp.url.host
-            if url.query.get("advanced") and url.query != resp.url.query:
-                html = await self.request_html(resp.url.with_query(url.query))
-            return html
-
-    async def _request_html_lenient(self, url: AbsoluteHttpURL) -> str:
-        """Request HTML with re-trying logic to use multiple hosts.
-
-        We retry with a new host until we find one that's not DNS blocked nor DDoS-Guard protected
-
-        If we find one, keep a reference to it and use it for all future requests"""
-
-        if self._known_good_host:
-            return await self.request_html(url.with_host(self._known_good_host))
-
-        async with self._startup_lock:
-            if url.host not in known_bad_hosts and (soup := await self._try_request_html(url)):
-                return soup
-
-            for host in _HOST_OPTIONS - known_bad_hosts:
-                if soup := await self._try_request_html(url.with_host(host)):
-                    return soup
-
-        # everything failed, do the request with the original URL to throw an exception
-        return await self.request_html(url)
-
 
 @HTTPConfig(
     headers={
@@ -295,11 +227,60 @@ class BunkrCrawler(Crawler):
 class BunkrAPI(API):
     DL_ENDPOINT: ClassVar[AbsoluteHttpURL] = AbsoluteHttpURL("https://dl.bunkr.cr/api/_001_v2")
     sign_endpoint: AbsoluteHttpURL = AbsoluteHttpURL("https://sign-1sze5u7f.cdn.cr/sign")
+    _known_good_host: ClassVar[str | None] = None
+
+    def __post_init__(self) -> None:
+        self._parse_files: Callable[[str], Iterable[File]] = _make_album_parser()
+        self._redirect_lock: asyncio.Lock = asyncio.Lock()
+        self._startup_lock: asyncio.Lock = asyncio.Lock()
+        self.album_name = async_lru_cache(self._album_name)
+
+    async def sign(self, src: AbsoluteHttpURL) -> AbsoluteHttpURL:
+        api_url = self.sign_endpoint.with_query(path=src.path)
+        resp = await self.request_json(api_url)
+        return src.with_query(token=resp["token"], ex=resp["ex"])
 
     async def download(self, file_id: str | int) -> FileDownload:
         resp = await self.request_json(self.DL_ENDPOINT, json={"id": str(file_id)})
         url = self.parse_url(resp["mediafiles"]).with_path(resp["path"])
         return FileDownload(src=url, name=resp.get("original"))
+
+    async def download_from_url(self, url: AbsoluteHttpURL) -> FileDownload:
+        html = await self.request_html_lenient(url)
+        soup = await css.asoup(html)
+        try:
+            await css.aselect(soup, Selector.SERVER_UNDER_MAINTENANCE)
+        except css.SelectorError:
+            pass
+        else:
+            raise ScrapeError("Bunkr Maintenance", "Server under maintenance")
+
+        thumb = open_graph.get_image(soup)
+
+        try:
+            js_vars = await asyncio.to_thread(_extract_cdn_vars, soup)
+        except css.SelectorError:
+            dl_url = await css.aselect(soup, Selector.DOWNLOAD_BTN, "href")
+            file_id = name_from_url(self.parse_url(dl_url))
+            dl = await self.download(file_id)
+        else:
+            thumb = js_vars.get("videoCoverUrl") or thumb
+            if sign_url := js_vars.get("signUrl"):
+                self.sign_endpoint = self.parse_url(sign_url)
+            dl = FileDownload(src=self.parse_url(js_vars["jsCDN"]), name=open_graph.title(soup))
+
+        if thumb:
+            dl = dataclasses.replace(dl, thumbnail=self.parse_url(thumb))
+
+        try:
+            album = await css.aselect(soup, Selector.ALBUM_FROM_FILE, "href")
+        except css.SelectorError:
+            pass
+        else:
+            album_id = name_from_url(self.parse_url(album, url))
+            dl = dataclasses.replace(dl, album_id=album_id)
+
+        return dl
 
     async def file(self, file_id: str) -> SimpleFile:
         url = self.DL_ENDPOINT.origin() / "file" / file_id
@@ -320,10 +301,80 @@ class BunkrAPI(API):
             cdnEndpoint=f"/{name}",
         )
 
-    async def sign(self, src: AbsoluteHttpURL) -> AbsoluteHttpURL:
-        api_url = self.sign_endpoint.with_query(path=src.path)
-        resp = await self.request_json(api_url)
-        return src.with_query(token=resp["token"], ex=resp["ex"])
+    async def _album_name(self, album_id: str) -> str:
+        origin = self.origin
+        if BunkrCrawler.is_subdomain(origin):
+            origin = self.PRIMARY_URL
+        url = origin / "a" / album_id
+        html = await self.request_html_lenient(url)
+        return open_graph.title(await css.asoup(html))
+
+    async def album_by_url(self, url: AbsoluteHttpURL) -> Album:
+        html = await self.request_html_lenient(url.with_query(advanced=1))
+        soup = await css.asoup(html)
+        files = await css.aselect_text(soup, Selector.ALBUM_FILES)
+        album_id = name_from_url(url)
+        self.album_name.cache[album_id] = album_name = open_graph.title(soup)
+        return Album(
+            id=album_id,
+            name=album_name,
+            files={f.slug: f for f in self._parse_files(files)},
+        )
+
+    async def request_html_lenient(self, url: AbsoluteHttpURL) -> str:
+        """Request HTML with re-trying logic to use multiple hosts.
+
+        We retry with a new host until we find one that's not DNS blocked nor DDoS-Guard protected
+
+        If we find one, keep a reference to it and use it for all future requests"""
+
+        if self._known_good_host:
+            return await self.request_html(url.with_host(self._known_good_host))
+
+        async with self._startup_lock:
+            if url.host not in known_bad_hosts and (html := await self._try_request_html(url)):
+                return html
+
+            for host in _HOST_OPTIONS - known_bad_hosts:
+                if html := await self._try_request_html(url.with_host(host)):
+                    return html
+
+        # everything failed, do the request with the original URL to throw an exception
+        return await self.request_html(url)
+
+    async def _try_request_html(self, url: AbsoluteHttpURL) -> str | None:
+        try:
+            async with self.request(url) as resp:
+                html = await resp.html()
+
+        except (ClientConnectorError, DDOSGuardError):
+            known_bad_hosts.add(url.host)
+            if not _HOST_OPTIONS - known_bad_hosts:
+                raise
+        else:
+            if not self._known_good_host:
+                type(self)._known_good_host = resp.url.host
+            if url.query.get("advanced") and url.query != resp.url.query:
+                html = await self.request_html(resp.url.with_query(url.query))
+            return html
+
+    @override
+    async def request_redirect(
+        self, url: AbsoluteHttpURL, method: HttpMethod = "GET", **kwargs: Unpack[RequestParams]
+    ) -> AbsoluteHttpURL:
+        try:
+            return await super().request_redirect(url, method, **kwargs)
+        except (ClientConnectorError, DDOSGuardError):
+            if BunkrCrawler.is_subdomain(url):
+                raise
+
+            if not self._known_good_host:
+                async with self._redirect_lock:
+                    if not self._known_good_host:
+                        await self.request_html_lenient(url)
+
+            assert self._known_good_host
+            return await super().request_redirect(url.with_host(self._known_good_host), method, **kwargs)
 
 
 @struct
@@ -349,6 +400,14 @@ class FileDownload:
     src: AbsoluteHttpURL
     name: str | None = None
     thumbnail: AbsoluteHttpURL | None = None
+    album_id: str | None = None
+
+
+@struct
+class Album:
+    id: str
+    name: str
+    files: dict[str, File]
 
 
 def _make_album_parser() -> Callable[[str], Generator[File]]:
