@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import contextlib
-import json
 import logging
 import queue
 import sys
@@ -22,7 +21,7 @@ from rich.text import Text, TextType
 from cyberdrop_dl import context, env, tracebacks
 from cyberdrop_dl.constants import MODE_755
 from cyberdrop_dl.exceptions import CDLConfigRuntimeErrorsGroup
-from cyberdrop_dl.utils import dates, truncated_preview
+from cyberdrop_dl.utils import dates, json, truncated_preview
 
 if TYPE_CHECKING:
     import datetime as dt
