@@ -15,12 +15,12 @@ from cyberdrop_dl.exceptions import DownloadError, ScrapeError
 from cyberdrop_dl.mediaprops import Resolution
 from cyberdrop_dl.network.http import HTTPConfig
 from cyberdrop_dl.utils import css, extr_text, json_ld, open_graph
-from cyberdrop_dl.utils.dataclass import DictDataclass, struct
+from cyberdrop_dl.utils.dataclass import ConfigDataclass, DictDataclass, struct
 from cyberdrop_dl.utils.errors import error_handling_wrapper
 from cyberdrop_dl.utils.urls import name_from_url, parse_http_url
 
 if TYPE_CHECKING:
-    from collections.abc import AsyncIterator, Generator, Sequence
+    from collections.abc import AsyncIterator, Generator, Iterable, Sequence
 
     from bs4 import BeautifulSoup
 
@@ -36,6 +36,45 @@ class KVSVideo:
     uploaded_at: int | None = None
 
 
+@struct(kw_only=False)
+class KVSThumbGenerator(ConfigDataclass):
+    """Auto generate thumbnails for sites running an old KVS version
+
+    To know if this works for a site, put your mouse over any video in the homepage or the 'related videos' section.
+    If you see an slideshow of images instead of a video preview, it should work.
+
+    Get the value of 'resolution' from the network requests triggered by the mouse over
+    """
+
+    __attr_name__: ClassVar[str] = "_KVS_THUMBS"
+    resolution: str  # ex: 320x180
+    suffix: str = ".jpg"
+    count: int = 6
+
+    def generate(self, preview: AbsoluteHttpURL, count: int | None = None) -> Iterable[AbsoluteHttpURL]:
+        base = preview.parent
+        count = count if count is not None else self.count
+        for idx in range(1, count + 1):
+            yield base / f"{self.resolution}/{idx}{self.suffix}"
+
+    def extract(
+        self, crawler: Crawler, soup: BeautifulSoup, video: KVSVideo | None = None
+    ) -> tuple[str, AbsoluteHttpURL, Iterable[AbsoluteHttpURL]]:
+        preview = crawler.parse_url(open_graph.image(soup))
+        title = (video and video.title) or css.rstrip_domain(open_graph.title(soup), crawler.DOMAIN)
+        video_id = (video and video.id) or preview.parent.name
+        if not video_id.isdigit():
+            raise ScrapeError(422, "Unable to get video id")
+
+        filename = crawler.create_custom_filename(title, ".mp4", file_id=video_id)
+        counts = [int(css.attr(t, "data-cnt")) for t in soup.select("img[data-cnt]")]
+        return (
+            filename,
+            preview,
+            self.generate(preview, min(counts) if counts else None),
+        )
+
+
 @final
 class Selector:
     UNAUTHORIZED = "div.video-holder:-soup-contains('This video is a private video')"
@@ -44,11 +83,13 @@ class Selector:
     IMAGE = "div.photo-holder > img"
     THUMBNAILS = "a.tumbpu"
 
+    @final
     class Album:
         NAME = "div.headline > h1"
         IMAGES = "div.album-list > a, .images a"
         ID = "script:-soup-contains('album_id')"
 
+    @final
     class Videos:
         PUBLIC = "div#list_videos_public_videos_items"
         PRIVATE = "div#list_videos_private_videos_items"
@@ -69,6 +110,7 @@ class KernelVideoSharingCrawler(Crawler, is_abc=True):
     }
     NEXT_PAGE_SELECTOR: ClassVar[str] = "li.pagination-next > a"
     THUMBNAIL_SELECTOR: ClassVar[str] = Selector.THUMBNAILS
+    _KVS_THUMBS: KVSThumbGenerator | None = None
 
     def __init_subclass__(cls, *, ensure_trailing_slash: bool = False, **kwargs: Any) -> None:
         super().__init_subclass__(**kwargs)
@@ -175,10 +217,29 @@ class KernelVideoSharingCrawler(Crawler, is_abc=True):
             return
 
         soup = await self.request_soup(scrape_item.url)
-        video = await asyncio.to_thread(extract_kvs_video, self, soup)
+        video = None
+        try:
+            video = await asyncio.to_thread(extract_kvs_video, self, soup)
+            scrape_item.uploaded_at = self._extract_upload_date(soup)
+            await self._video(scrape_item, video)
+        finally:
+            # Download thumbs even from private videos
+            if self.config.filters.files.thumbnails and self._KVS_THUMBS:
+                try:
+                    filename, preview, thumbs = self._KVS_THUMBS.extract(self, soup, video)
+                except ScrapeError:
+                    pass
+                else:
+                    for kind, urls in zip(
+                        ["preview", "thumb"],
+                        [[preview], thumbs],
+                        strict=True,
+                    ):
+                        await self.handle_thumbs(urls, filename, scrape_item, suffix=kind)
+
+    async def _video(self, scrape_item: ScrapeItem, video: KVSVideo) -> None:
         name = name_from_url(video.url)
         filename, ext = self.get_filename_and_ext(name)
-        scrape_item.uploaded_at = self._extract_upload_date(soup)
 
         await self.handle_file(
             scrape_item.url,

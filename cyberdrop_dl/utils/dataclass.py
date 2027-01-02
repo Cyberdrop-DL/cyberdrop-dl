@@ -164,7 +164,6 @@ class ConfigDataclass:
         if not fields_names(cls):  # Not a dataclass yet, wait until the @dataclass decorator recreates the class
             return
         assert cls.__attr_name__
-        assert cls.__attr_name__.startswith("__"), f"{cls.__attr_name__ = } must be a dunder name"
         assert cls.__attr_name__ not in CONFIG_REGISTRY, (
             f"A config with {cls.__attr_name__ = } already exists: {CONFIG_REGISTRY[cls.__attr_name__]!r}"
         )

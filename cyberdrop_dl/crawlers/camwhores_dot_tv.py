@@ -1,8 +1,8 @@
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, ClassVar
+from typing import TYPE_CHECKING, ClassVar, final
 
-from cyberdrop_dl.crawlers._kvs import KernelVideoSharingCrawler, KVSAjaxPagination
+from cyberdrop_dl.crawlers._kvs import KernelVideoSharingCrawler, KVSAjaxPagination, KVSThumbGenerator
 from cyberdrop_dl.url_objects import AbsoluteHttpURL, ScrapeItem
 from cyberdrop_dl.utils import css
 from cyberdrop_dl.utils.errors import error_handling_wrapper
@@ -11,11 +11,13 @@ if TYPE_CHECKING:
     from cyberdrop_dl.crawlers.crawler import SupportedPaths
 
 
+@final
 class Selector:
     TITLE = ".main-container .headline h1"
     VIDEOS = ".list-videos .item a"
 
 
+@KVSThumbGenerator("180x135")
 class CamwhoresTVCrawler(KernelVideoSharingCrawler, ensure_trailing_slash=True):
     SUPPORTED_PATHS: ClassVar[SupportedPaths] = {
         "Search": "/search/<query>/",

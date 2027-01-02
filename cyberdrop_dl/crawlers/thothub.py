@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, ClassVar, final
 
-from cyberdrop_dl.crawlers._kvs import KernelVideoSharingCrawler, KVSAjaxPagination
+from cyberdrop_dl.crawlers._kvs import KernelVideoSharingCrawler, KVSAjaxPagination, KVSThumbGenerator
 from cyberdrop_dl.crawlers.crawler import URLConfig
 from cyberdrop_dl.url_objects import AbsoluteHttpURL
 from cyberdrop_dl.utils import css
@@ -19,6 +19,7 @@ class Selector:
     VIDEOS = ".list-videos .item a"
 
 
+@KVSThumbGenerator("320x180")
 @URLConfig(trim=False)
 class ThotHubCrawler(KernelVideoSharingCrawler, ensure_trailing_slash=True):
     SUPPORTED_PATHS: ClassVar[SupportedPaths] = {
