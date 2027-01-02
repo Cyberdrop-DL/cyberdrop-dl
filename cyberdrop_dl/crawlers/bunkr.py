@@ -10,7 +10,7 @@ from typing import TYPE_CHECKING, Any, ClassVar, Unpack, final, override, reveal
 from aiohttp import ClientConnectorError
 
 from cyberdrop_dl import aio
-from cyberdrop_dl.cache import async_lru_cache
+from cyberdrop_dl.cache import cached_method
 from cyberdrop_dl.constants import FileExt
 from cyberdrop_dl.crawlers import Registry
 from cyberdrop_dl.crawlers.crawler import API, Crawler, DownloadConfig, SupportedDomains, SupportedPaths, auto_task_id
@@ -301,7 +301,7 @@ class BunkrAPI(API):
             cdnEndpoint=f"/{name}",
         )
 
-    @async_lru_cache()
+    @cached_method()
     async def album_name(self, album_id: str) -> str:
         origin = self.origin
         if BunkrCrawler.is_subdomain(origin):

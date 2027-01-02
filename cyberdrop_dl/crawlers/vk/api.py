@@ -9,7 +9,7 @@ from typing import TYPE_CHECKING, Any, ClassVar, Final, Literal, Unpack, overrid
 
 from typing_extensions import deprecated
 
-from cyberdrop_dl.cache import async_lru_cache, disk_cached_method
+from cyberdrop_dl.cache import cached_method, disk_cached_method
 from cyberdrop_dl.crawlers.crawler import API
 from cyberdrop_dl.crawlers.vk import full_res_img, try_parse_url
 from cyberdrop_dl.crawlers.vk.types import (
@@ -116,7 +116,7 @@ class VKAPI(API):
         else:
             return await self.owner_by_id(owner_id)
 
-    @async_lru_cache()
+    @cached_method()
     async def owner_by_id(self, owner_id: int) -> Owner:
         errors: list[Exception] = []
         for method in (self.get_user, self.get_group):

@@ -1,40 +1,29 @@
 from __future__ import annotations
 
-import asyncio
 import contextlib
 import dataclasses
-import functools
 import json
 import logging
 import time
 import types
 from collections.abc import Awaitable, Callable
-from types import CoroutineType
 from typing import TYPE_CHECKING, Any, Concatenate, Generic, Protocol, Self, TypedDict, cast, final, overload, override
 
 from typing_extensions import Sentinel, TypeVar
 
 from cyberdrop_dl import __app_name__, __version__, aio
 from cyberdrop_dl.constants import MISSING
+from cyberdrop_dl.signature import dataclass_repr
 
 if TYPE_CHECKING:
     from collections.abc import Awaitable, Callable, Coroutine, Generator, Mapping
     from pathlib import Path
-    from types import CoroutineType
 
 
+_T = TypeVar("_T", default=str)
+_R = TypeVar("_R", default=Any)
+_KWARGS_MARKER = Sentinel("_KWARGS_MARKER")
 logger = logging.getLogger(__name__)
-_IN_MEMORY_CACHE: dict[str, Any] = {}
-
-
-class CachedAsyncFunc[T](Protocol):
-    def __call__(self) -> CoroutineType[Any, Any, T]: ...
-
-    def clear(self) -> None: ...
-
-    def get(self) -> T | None: ...
-
-    def save(self, val: T) -> None: ...
 
 
 class _CachedValue[T](TypedDict):
@@ -78,15 +67,42 @@ def cache_context(cache_file: Path, cache: dict[str, Any]) -> Generator[None]:
         _dump_cache(cache_file, cache)
 
 
-_T = TypeVar("_T", default=str)
-_R = TypeVar("_R", default=Any)
+@final
+@dataclass_repr("_values")
+class HashKey:
+    __slots__ = "_hash", "_values"
+
+    def __init__(self, values: tuple[Any, ...]) -> None:
+        self._values: tuple[Any] = values
+        self._hash: int = hash(values)
+
+    @override
+    def __hash__(self) -> int:
+        return self._hash
+
+    @override
+    def __eq__(self, other: object, /) -> bool:
+        if type(other) is not HashKey:
+            return NotImplemented
+        return self._values == other._values
 
 
-@dataclasses.dataclass(slots=True)
+def make_key(args: tuple[Any, ...], kwargs: Mapping[str, Any] | None = None) -> HashKey:
+    """This is NOT the same logic as lru_cache
+    - We sort the kwargs
+    - We always ignore types"""
+    if not kwargs:
+        return HashKey(args)
+
+    return HashKey((*args, _KWARGS_MARKER, *sorted(kwargs.items())))
+
+
+@dataclass_repr("_cache", "_keys")
 class TTLCacheAdapter(Generic[_T, _R]):
-    _cache: dict[_T, Any]
-    _keys: tuple[_T, ...] = ()
-    __root: dict[_T, _CachedValue[_R]] = dataclasses.field(init=False, repr=False)
+    def __init__(self, cache: dict[_T, Any], keys: tuple[_T, ...] = ()) -> None:
+        self._cache: dict[_T, Any] = cache
+        self._keys: tuple[_T, ...] = keys
+        self.__root: dict[_T, _CachedValue[_R]] | None = None
 
     def __has_expired(self, value: _CachedValue[Any], ttl: float | Sentinel | None = MISSING) -> bool:
         """Check expiry against `ttl`, falling back to the TTL stored in the entry.
@@ -108,22 +124,22 @@ class TTLCacheAdapter(Generic[_T, _R]):
     def _lookup_path(self, *keys: _T) -> tuple[_T, ...]:
         return *self._keys, *keys
 
+    def __resolve_root(self) -> dict[_T, Any]:
+        root = self._cache
+        for key in self._keys:
+            try:
+                root = root.setdefault(key, {})
+            except (KeyError, TypeError, ValueError, AttributeError):
+                logger.exception(f"Invalid cache entry {self._lookup_path()}, ignoring")
+                return {}
+
+        return root
+
     @property
     def _root(self) -> dict[_T, _CachedValue[_R]]:
-        try:
-            return self.__root
-        except AttributeError:
-            root = self._cache
-            for key in self._keys:
-                try:
-                    root = root.setdefault(key, {})
-                except (KeyError, TypeError, ValueError, AttributeError):
-                    logger.exception(f"Invalid cache entry {self._lookup_path()}, ignoring")
-                    root = {}
-                    break
-
-            self.__root = root
-            return self.__root
+        if self.__root is None:
+            self.__root = self.__resolve_root()
+        return self.__root
 
     def __getitem__(self, key: _T, /) -> _R:
         return self.get_value(key)
@@ -161,7 +177,6 @@ class TTLCacheAdapter(Generic[_T, _R]):
         return None if cache_hit is MISSING else cache_hit["value"]
 
     def save(self, key: _T, value: _R, *, ttl: float | None = None) -> None:
-        """NOTE: cached values MUST be JSON serializable"""
         self._root[key] = {
             "value": value,
             "ttl": ttl,
@@ -169,7 +184,6 @@ class TTLCacheAdapter(Generic[_T, _R]):
         }
 
     def __setitem__(self, key: _T, value: _R) -> None:
-        """NOTE: cached values MUST be JSON serializable"""
         self.save(key, value, ttl=None)
 
     def discard(self, key: _T) -> None:
@@ -179,98 +193,27 @@ class TTLCacheAdapter(Generic[_T, _R]):
             return
 
 
-def _ttl_from_callable[T](fn: Callable[..., Awaitable[T]]) -> TTLCacheAdapter[str, T]:
-    *parts, _ = ".".join([fn.__module__, fn.__qualname__]).split(".")
-    return TTLCacheAdapter(_IN_MEMORY_CACHE, tuple(parts))
-
-
-class _HasTTLCache[T](Protocol):
-    @property
-    def cache(self) -> TTLCacheAdapter[str, T]: ...
-
-
-type _SupportsDiskCacheCallable[T] = Callable[[_HasTTLCache[Any]], Awaitable[T]]
-
-
-class _CachedMethod[T, R]:
-    """Use as a method decorator."""
-
-    def __init__(self, fn: Callable[[Any], Awaitable[R]], key: tuple[str, ...] | str | None, ttl: float | None) -> None:
-        self.wrapped: Callable[[Any], Awaitable[R]] = fn
-        self.__doc__ = fn.__doc__
-        self.name: str = fn.__name__
-        self.key: tuple[str, ...] | str = key or fn.__name__
-        self.ttl: float | None = ttl
-        self._cached_fn: CachedAsyncFunc[R] | None = None
-
-    def _get_cache(self, inst: T) -> TTLCacheAdapter[str, R]:  # pyright: ignore[reportUnusedParameter]
-        raise NotImplementedError
-
-    @overload
-    def __get__(self, inst: None, owner: type[object] | None = None) -> Self: ...
-
-    @overload
-    def __get__(self, inst: T, owner: type[object] | None = None) -> CachedAsyncFunc[R]: ...
-
-    def __get__(self, inst: T | None, owner: type[object] | None = None) -> CachedAsyncFunc[R] | Self:
-        if inst is None:
-            return self
-
-        if self._cached_fn is None:
-            bound_method = types.MethodType(self.wrapped, inst)
-            self._cached_fn = _async_lru_cache_no_args(bound_method, self._get_cache(inst), key=self.key, ttl=self.ttl)
-
-        return self._cached_fn
-
-
-@final
-class HashKey:
-    __slots__ = "_hash", "_values"
-
-    def __init__(self, values: tuple[Any, ...]) -> None:
-        self._values: tuple[Any] = values
-        self._hash: int = hash(values)
-
-    @override
-    def __hash__(self) -> int:
-        return self._hash
-
-    @override
-    def __eq__(self, other: object, /) -> bool:
-        if type(other) is not HashKey:
-            return NotImplemented
-        return self._values == other._values
-
-
-_KWARGS_MARKER = Sentinel("_KWARGS_MARKER")
-
-
-def make_key(args: tuple[Any, ...], kwargs: Mapping[str, Any] | None = None) -> HashKey:
-    """This is NOT the same logic as lru_cache
-    - We sort the kwargs
-    - We always ignore types"""
-    if not kwargs:
-        return HashKey(args)
-
-    return HashKey((*args, _KWARGS_MARKER, *sorted(kwargs.items())))
-
-
 @dataclasses.dataclass(frozen=True, eq=False)
-class AsyncLRUCache[**P, R]:
+class _AsyncLRUCache[**P, R, KeyT: str | HashKey]:
     """Like functools.lru_cache but for async callables
 
     Params for `fn` must be hashable"""
 
     fn: Callable[P, Awaitable[R]]
     ttl: float | None = None
-    cache: TTLCacheAdapter[HashKey, R] = dataclasses.field(default_factory=lambda: TTLCacheAdapter({}))
-    locks: aio.WeakAsyncLocks[HashKey] = dataclasses.field(default_factory=aio.WeakAsyncLocks)
+    cache: TTLCacheAdapter[KeyT, R] = dataclasses.field(default_factory=lambda: TTLCacheAdapter({}))
+    locks: aio.WeakAsyncLocks[KeyT] = dataclasses.field(default_factory=aio.WeakAsyncLocks)
 
-    def __setitem__(self, key: HashKey, value: R) -> None:
+    def __post_init__(self) -> None: ...
+
+    def __setitem__(self, key: KeyT, value: R) -> None:
         self.cache.save(key, value, ttl=self.ttl)
 
+    def _make_key(self, *args: P.args, **kwargs: P.kwargs) -> KeyT:
+        raise NotImplementedError
+
     async def __call__(self, *args: P.args, **kwargs: P.kwargs) -> R:
-        key = make_key(args, kwargs)
+        key = self._make_key(*args, **kwargs)
         with contextlib.suppress(LookupError):
             return self.cache.get_value(key, self.ttl)
 
@@ -282,11 +225,11 @@ class AsyncLRUCache[**P, R]:
             return result
 
     def get(self, *args: P.args, **kwargs: P.kwargs) -> R | None:
-        key = make_key(args, kwargs)
+        key = self._make_key(*args, **kwargs)
         return self.cache.get(key, self.ttl)
 
     def save(self, value: R, *args: P.args, **kwargs: P.kwargs) -> None:
-        key = make_key(args, kwargs)
+        key = self._make_key(*args, **kwargs)
         self[key] = value
 
     # stdlib.lru_cache API
@@ -297,10 +240,18 @@ class AsyncLRUCache[**P, R]:
         return self.cache_clear()
 
 
+class AsyncLRUCache[**P, R](_AsyncLRUCache[P, R, HashKey]):
+    @override
+    def _make_key(self, *args: P.args, **kwargs: P.kwargs) -> HashKey:
+        return make_key(args, kwargs)
+
+
+@dataclass_repr("_method", "_ttl", "_name")
 class AsyncLRUMethodWrapper[T, **P, R]:
     def __init__(self, method: Callable[Concatenate[T, P], Awaitable[R]], ttl: float | None) -> None:
-        self.method: Callable[Concatenate[T, P], Awaitable[R]] = method
-        self.ttl: float | None = ttl
+        self._method: Callable[Concatenate[T, P], Awaitable[R]] = method
+        self._ttl: float | None = ttl
+        self._name: str = f"_async_lru_.{method.__name__}_{id(self)}"
         self.__doc__ = method.__doc__
 
     @overload
@@ -313,36 +264,18 @@ class AsyncLRUMethodWrapper[T, **P, R]:
         if inst is None:
             return self
 
-        name = f"_async_lru_.{self.method.__name__}_{id(self)}"
-        cached_method: AsyncLRUCache[P, R] | None = getattr(inst, name, None)
+        cached_method: AsyncLRUCache[P, R] | None = getattr(inst, self._name, None)
         if cached_method is None:
-            bound_method: Callable[P, Awaitable[R]] = types.MethodType(self.method, inst)
-            cached_method = AsyncLRUCache(bound_method, ttl=self.ttl)
-            setattr(inst, name, cached_method)
+            bound_method: Callable[P, Awaitable[R]] = types.MethodType(self._method, inst)
+            cached_method = AsyncLRUCache(bound_method, ttl=self._ttl)
+            setattr(inst, self._name, cached_method)
 
         return cached_method
 
 
-def async_lru_cache[T, **P, R](
-    ttl: float | None = None,
-) -> Callable[[Callable[Concatenate[T, P], Awaitable[R]]], AsyncLRUMethodWrapper[T, P, R]]:
-
-    def wrapper(method: Callable[Concatenate[T, P], Awaitable[R]]) -> AsyncLRUMethodWrapper[T, P, R]:
-        return AsyncLRUMethodWrapper(method, ttl=ttl)
-
-    return wrapper
-
-
-class _InMemoryCachedMethod[R](_CachedMethod[object, R]):
-    @override
-    def _get_cache(self, inst: object) -> TTLCacheAdapter[str, R]:
-        return _ttl_from_callable(self.wrapped)
-
-
-class _DiskCachedMethod[R](_CachedMethod[_HasTTLCache[Any], R]):
-    @override
-    def _get_cache(self, inst: _HasTTLCache[Any]) -> TTLCacheAdapter[str, R]:
-        return inst.cache
+class _HasTTLCache[T](Protocol):
+    @property
+    def cache(self) -> TTLCacheAdapter[str, T]: ...
 
 
 def _normalize_key(key: tuple[str, ...] | str) -> tuple[list[str], str]:
@@ -360,53 +293,90 @@ def _async_lru_cache_no_args[T](
     *,
     key: tuple[str, ...] | str | None = None,
     ttl: float | None = None,
-) -> CachedAsyncFunc[T]:
+) -> _AsyncLRUCache[[], T, str]:
 
     parent_keys, key = _normalize_key(key or fn.__name__)
-    cache = (cache or _ttl_from_callable(fn)).create_child(*parent_keys)
-    lock = asyncio.Lock()
+    if cache is None:
+        cache = TTLCacheAdapter({})
 
-    @functools.wraps(fn)
-    async def wrapper() -> T:
-        with contextlib.suppress(KeyError):
-            return cache.get_value(key, ttl)
+    class SingleKeyAsyncLRUCache[R](_AsyncLRUCache[[], R, str]):
+        # Use the key as-is to make sure the cache is JSONable
+        @override
+        def _make_key(self) -> str:
+            return key
 
-        async with lock:
-            with contextlib.suppress(KeyError):
-                return cache.get_value(key, ttl)
+        @override
+        def cache_clear(self) -> None:
+            # Do not clear the entire cache, just our entry
+            self.cache.discard(key)
 
-            value = await fn()
-            cache.save(key, value, ttl=ttl)
-            return value
-
-    call = cast("CachedAsyncFunc[T]", cast("object", wrapper))
-    call.clear = lambda: cache.discard(key)
-    call.get = lambda: cache.get(key, ttl)
-    call.save = lambda val: cache.save(key, val, ttl=ttl)
-    return call
+    return SingleKeyAsyncLRUCache(fn, ttl, cache=cache.create_child(*parent_keys))
 
 
-def cached_method[T](
-    key: tuple[str, ...] | str | None = None, *, ttl: float | None = None
-) -> Callable[[Callable[[Any], Coroutine[Any, Any, T]]], _InMemoryCachedMethod[T]]:
-    """Keep the last result of this method in memory until TTL expires
+@dataclass_repr("_method", "_ttl", "_key", "_name")
+class _DiskCachedMethod[T: _HasTTLCache[Any], R]:
+    """Use as a method decorator."""
 
-    TTL == None -> never expires"""
+    def __init__(
+        self, method: Callable[[Any], Awaitable[R]], key: tuple[str, ...] | str | None, ttl: float | None
+    ) -> None:
+        self._method: Callable[[Any], Awaitable[R]] = method
+        self._key: tuple[str, ...] | str = key or method.__name__
+        self._ttl: float | None = ttl
+        self._name: str = f"_cached_method_.{method.__name__}_{id(self)}"
+        self.__doc__ = method.__doc__
 
-    def wrapper(method: Callable[[object], Awaitable[T]]) -> _InMemoryCachedMethod[T]:
-        return _InMemoryCachedMethod(method, key, ttl)
+    def _get_cache(self, inst: T, /) -> TTLCacheAdapter[str, R]:
+        return inst.cache
+
+    @overload
+    def __get__(self, inst: None, owner: type[object] | None = None) -> Self: ...
+
+    @overload
+    def __get__(self, inst: T, owner: type[object] | None = None) -> _AsyncLRUCache[[], R, str]: ...
+
+    def __get__(self, inst: T | None, owner: type[object] | None = None) -> _AsyncLRUCache[[], R, str] | Self:
+        if inst is None:
+            return self
+
+        cached_method: _AsyncLRUCache[[], R, str] | None = getattr(inst, self._name, None)
+        if cached_method is None:
+            bound_method: Callable[[], Awaitable[R]] = types.MethodType(self._method, inst)
+            cache = self._get_cache(inst)
+            cached_method = _async_lru_cache_no_args(bound_method, cache, key=self._key, ttl=self._ttl)
+            setattr(inst, self._name, cached_method)
+
+        return cached_method
+
+
+def cached_method[T, **P, R](
+    ttl: float | None = None,
+) -> Callable[[Callable[Concatenate[T, P], Awaitable[R]]], AsyncLRUMethodWrapper[T, P, R]]:
+    """Like `functools.lru_cache` but for async callables
+
+    - `self` is ignored from params
+    - Each instance will have its own unique cache
+    - Params in the method must be hashable
+
+    Multiple concurrent calls with the same args will only execute the inner method once.
+    """
+
+    def wrapper(method: Callable[Concatenate[T, P], Awaitable[R]]) -> AsyncLRUMethodWrapper[T, P, R]:
+        return AsyncLRUMethodWrapper(method, ttl=ttl)
 
     return wrapper
 
 
-def disk_cached_method[T](
+def disk_cached_method[T: _HasTTLCache[Any], R](
     key: tuple[str, ...] | str | None = None, *, ttl: float | None = None
-) -> Callable[[Callable[[Any], Coroutine[Any, Any, T]]], _DiskCachedMethod[T]]:
+) -> Callable[[Callable[[T], Coroutine[Any, Any, R]]], _DiskCachedMethod[T, R]]:
     """Keep the last result of this method in memory until TTL expires
 
-    Cached values will persist across runs (saved to cache.json file)"""
+    Cached values will persist across runs (saved to `cache.json` file)
 
-    def wrapper(method: _SupportsDiskCacheCallable[T]) -> _DiskCachedMethod[T]:
+    Only works with methods that take no arguments (other that `self`)"""
+
+    def wrapper(method: Callable[[T], Awaitable[R]]) -> _DiskCachedMethod[T, R]:
         return _DiskCachedMethod(method, key, ttl)
 
     return wrapper

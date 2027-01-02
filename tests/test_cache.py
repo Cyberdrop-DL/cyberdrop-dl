@@ -9,7 +9,6 @@ import pytest
 from cyberdrop_dl import __version__
 from cyberdrop_dl.appdata import AppData
 from cyberdrop_dl.cache import (
-    _IN_MEMORY_CACHE,
     AsyncLRUCache,
     AsyncLRUMethodWrapper,
     HashKey,
@@ -17,8 +16,8 @@ from cyberdrop_dl.cache import (
     _async_lru_cache_no_args,
     _DiskCachedMethod,
     _normalize_key,
-    async_lru_cache,
     cache_context,
+    cached_method,
     disk_cached_method,
     make_key,
 )
@@ -118,46 +117,47 @@ def test_invalid_cache(logs: pytest.LogCaptureFixture) -> None:
     assert logs.messages == ["Invalid cache entry ('a', 'b'), ignoring"]
 
 
-def local_cache() -> dict[str, Any]:
-    return _IN_MEMORY_CACHE["tests"]["test_cache"]
-
-
-async def test_cache_fn() -> None:
-
+async def test_cache_fn_no_args() -> None:
     call = 0
+    cache = {}
+    adapter = TTLCacheAdapter(cache, keys=("nested",))
 
     async def update() -> int:
         nonlocal call
         call += 1
         return call
 
-    fn = _async_lru_cache_no_args(update)
+    fn = _async_lru_cache_no_args(update, adapter)
     assert await fn() == 1
     assert await fn() == 1
 
-    fn = _async_lru_cache_no_args(update, ttl=0.2)
+    fn = _async_lru_cache_no_args(update, adapter, ttl=0.2)
     assert await fn() == 1
     assert await fn() == 1
 
-    fn2 = _async_lru_cache_no_args(update, key="update2", ttl=0.2)
+    fn2 = _async_lru_cache_no_args(update, adapter, key="update2", ttl=0.2)
     assert await fn2() == 2
     assert await fn2() == 2
     await asyncio.sleep(0.2 + 0.1)
     assert await fn2() == 3
-    assert local_cache()["test_cache_fn"]["<locals>"] == {
-        "update": {
-            "value": 1,
-            "ttl": None,
-            "created_at": mock.ANY,
-        },
-        "update2": {
-            "value": 3,
-            "ttl": 0.2,
-            "created_at": mock.ANY,
-        },
+    assert cache == {
+        "nested": {
+            "update": {
+                "value": 1,
+                "ttl": None,
+                "created_at": mock.ANY,
+            },
+            "update2": {
+                "value": 3,
+                "ttl": 0.2,
+                "created_at": mock.ANY,
+            },
+        }
     }
     fn.clear()
-    assert "update" not in local_cache()["test_cache_fn"]["<locals>"]
+    plain = cache["nested"]
+    assert "update" not in plain
+    assert "update2" in plain
     assert await fn() == 4
 
 
@@ -255,18 +255,20 @@ def test_longer_ttl_keeps_an_entry_saved_with_a_shorter_one() -> None:
 
 
 async def test__async_lru_cache_w_key_uses_its_own_ttl_over_the_stored_one() -> None:
-    cache: dict[str, Any] = {}
+    cache = {}
     adapter: TTLCacheAdapter[Any] = TTLCacheAdapter(cache)
     spy = Spy("new")
 
     # Simulates an entry written by an older version that used a much longer TTL.
-    adapter.save("token", "stale", ttl=3600)
-    cache["token"]["created_at"] = time.time() - 600
+    key = "token"
+    adapter.save(key, "stale", ttl=3600)
+    cache[key]["created_at"] = time.time() - 600
 
-    fn = _async_lru_cache_no_args(spy, adapter, key="token", ttl=60)
+    new_ttl = 60
+    fn = _async_lru_cache_no_args(spy, adapter, key=key, ttl=new_ttl)
     assert await fn() == "new"
     assert spy.calls == 1
-    assert cache["token"]["ttl"] == 60
+    assert cache[key]["ttl"] == new_ttl
 
 
 @pytest.mark.parametrize(
@@ -584,7 +586,7 @@ async def test_method_is_cached_per_instance() -> None:
         def __init__(self) -> None:
             self.calls: int = 0
 
-        @async_lru_cache()
+        @cached_method()
         async def calculate(self, value: int) -> int:
             self.calls += 1
             return value * 2
@@ -601,7 +603,7 @@ async def test_method_is_cached_per_instance() -> None:
 
 async def test_different_instances_have_independent_caches() -> None:
     class TestClass:
-        @async_lru_cache()
+        @cached_method()
         async def calculate(self, _: int) -> object:
             return object()
 
@@ -616,11 +618,11 @@ async def test_different_instances_have_independent_caches() -> None:
 
 async def test_different_methods_have_independent_caches() -> None:
     class TestClass:
-        @async_lru_cache()
+        @cached_method()
         async def first(self) -> str:
             return "first"
 
-        @async_lru_cache()
+        @cached_method()
         async def second(self) -> str:
             return "second"
 
@@ -632,12 +634,12 @@ async def test_different_methods_have_independent_caches() -> None:
 
 async def test_same_method_name_in_different_classes() -> None:
     class First:
-        @async_lru_cache()
+        @cached_method()
         async def calculate(self) -> str:
             return "first"
 
     class Second:
-        @async_lru_cache()
+        @cached_method()
         async def calculate(self) -> str:
             return "second"
 
@@ -647,7 +649,7 @@ async def test_same_method_name_in_different_classes() -> None:
 
 async def test_descriptor_class_access() -> None:
     class TestClass:
-        @async_lru_cache()
+        @cached_method()
         async def calculate(self, value: int) -> int:
             return value
 
@@ -662,7 +664,7 @@ async def test_method_ttl() -> None:
         def __init__(self) -> None:
             self.calls: int = 0
 
-        @async_lru_cache()
+        @cached_method()
         async def calculate(self) -> int:
             self.calls += 1
             return self.calls

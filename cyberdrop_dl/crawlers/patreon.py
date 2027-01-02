@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING, Any, ClassVar, NotRequired, TypedDict, cast, o
 from typing_extensions import ReadOnly
 
 from cyberdrop_dl import aio
-from cyberdrop_dl.cache import async_lru_cache
+from cyberdrop_dl.cache import cached_method
 from cyberdrop_dl.crawlers.crawler import API, Crawler, SupportedDomains, SupportedPaths, URLConfig, auto_task_id
 from cyberdrop_dl.exceptions import MaxChildrenError, NoExtensionError, ScrapeError
 from cyberdrop_dl.network.headers import get_content_disposition_filename
@@ -370,7 +370,7 @@ class PatreonV1API(API):
 
         return Media(media_id, attrs.get("file_name"), self.parse_url(url, self.origin), attrs)
 
-    @async_lru_cache()
+    @cached_method()
     async def campaign_id(self, url: AbsoluteHttpURL) -> str:
         async with self.request(url, impersonate=True) as resp:
             html = await resp.text()
