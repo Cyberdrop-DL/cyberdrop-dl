@@ -12,7 +12,7 @@ from cyberdrop_dl.mediaprops import ISO639Subtitle
 from cyberdrop_dl.url_objects import AbsoluteHttpURL, ScrapeItem
 from cyberdrop_dl.utils import css, unique
 from cyberdrop_dl.utils.errors import error_handling_wrapper
-from cyberdrop_dl.utils.urls import is_within_domain, parse_http_url, remove_query_params
+from cyberdrop_dl.utils.urls import filter_query, is_within_domain, parse_http_url
 
 if TYPE_CHECKING:
     from collections.abc import AsyncIterable, Generator, Iterable
@@ -53,7 +53,7 @@ class RedditImagesCrawler(Crawler, wiki_site="RedditImages"):
             url = url.with_query(None)
 
         elif "external" not in url.host:
-            url = remove_query_params(url, keep=("s",))
+            url = filter_query(url, keep=("s",))
 
         return url
 

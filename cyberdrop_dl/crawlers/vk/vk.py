@@ -26,7 +26,7 @@ from cyberdrop_dl.exceptions import DownloadError, ScrapeError
 from cyberdrop_dl.url_objects import AbsoluteHttpURL
 from cyberdrop_dl.utils import b64
 from cyberdrop_dl.utils.errors import error_handling_wrapper
-from cyberdrop_dl.utils.urls import is_ip_address, remove_query_params
+from cyberdrop_dl.utils.urls import filter_query, is_ip_address
 
 if TYPE_CHECKING:
     from collections.abc import AsyncIterable
@@ -120,7 +120,7 @@ class VKBaseCrawler(Crawler, is_abc=True):
             case [] | [""] if (sub_id := query.get("subId")) and (vid := query.get("id")):
                 return f"vksubtitle://{VKVideoCrawler.PRIMARY_URL.host}?vid={vid}&subId={sub_id}"
             case [slug] if re.match(_PAGE_REGEX, slug):
-                return remove_query_params(url, keep=("list",)).path_qs
+                return filter_query(url, keep=("list",)).path_qs
             case ["s", "v1", *__]:
                 return url.path_qs
             case _:

@@ -11,7 +11,7 @@ from cyberdrop_dl.url_objects import AbsoluteHttpURL
 from cyberdrop_dl.utils import extr_text
 from cyberdrop_dl.utils.dataclass import deserialize, struct
 from cyberdrop_dl.utils.errors import error_handling_wrapper
-from cyberdrop_dl.utils.urls import remove_query_params
+from cyberdrop_dl.utils.urls import filter_query
 
 if TYPE_CHECKING:
     from collections.abc import AsyncGenerator
@@ -30,7 +30,7 @@ class PicDropCrawler(Crawler):
     @staticmethod
     @override
     def __db_path__(url: AbsoluteHttpURL, /) -> str:
-        return remove_query_params(url, keep=("file",)).path_qs
+        return filter_query(url, keep=("file",)).path_qs
 
     def __post_init__(self) -> None:
         self.api: PicDropAPI = PicDropAPI.from_crawler(self)

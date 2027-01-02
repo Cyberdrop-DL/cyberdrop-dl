@@ -12,7 +12,7 @@ from cyberdrop_dl.url_objects import AbsoluteHttpURL
 from cyberdrop_dl.utils import css, extr_text, is_uuid
 from cyberdrop_dl.utils.dataclass import struct
 from cyberdrop_dl.utils.errors import error_handling_wrapper
-from cyberdrop_dl.utils.urls import remove_query_params
+from cyberdrop_dl.utils.urls import filter_query
 
 if TYPE_CHECKING:
     from collections.abc import Generator
@@ -45,7 +45,7 @@ class BunnyCDNCrawler(Crawler):
     @classmethod
     @override
     def transform_url(cls, url: AbsoluteHttpURL) -> AbsoluteHttpURL:
-        url = remove_query_params(super().transform_url(url), keep=("token", "secret", "token_path", "expires"))
+        url = filter_query(super().transform_url(url), keep=("token", "secret", "token_path", "expires"))
         match url.parts[1:]:
             case ["play", _, _]:
                 return url.with_path(url.path.replace("/play/", "/embed/"), keep_query=True)

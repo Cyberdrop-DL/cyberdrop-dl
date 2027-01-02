@@ -10,7 +10,7 @@ from cyberdrop_dl.url_objects import AbsoluteHttpURL
 from cyberdrop_dl.utils import Deduper, traversal, unique
 from cyberdrop_dl.utils.dataclass import deserialize, struct
 from cyberdrop_dl.utils.errors import error_handling_wrapper
-from cyberdrop_dl.utils.urls import parse_http_url, remove_query_params
+from cyberdrop_dl.utils.urls import filter_query, parse_http_url
 
 if TYPE_CHECKING:
     from collections.abc import Generator
@@ -38,7 +38,7 @@ class IdagioCrawler(Crawler):
     @classmethod
     @override
     def transform_url(cls, url: AbsoluteHttpURL) -> AbsoluteHttpURL:
-        url = remove_query_params(super().transform_url(url), keep=("trackId",))
+        url = filter_query(super().transform_url(url), keep=("trackId",))
         match url.parts[1:]:
             case [_lang, "recordings" | "works" | "albums" as kind, rid]:
                 return (cls.PRIMARY_URL / kind / rid).with_query(url.query)

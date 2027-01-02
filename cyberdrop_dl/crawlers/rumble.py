@@ -14,7 +14,7 @@ from cyberdrop_dl.url_objects import AbsoluteHttpURL
 from cyberdrop_dl.utils import css, m3u8, traversal
 from cyberdrop_dl.utils.dataclass import struct
 from cyberdrop_dl.utils.errors import error_handling_wrapper
-from cyberdrop_dl.utils.urls import parse_http_url, remove_query_params
+from cyberdrop_dl.utils.urls import filter_query, parse_http_url
 
 if TYPE_CHECKING:
     from collections.abc import AsyncGenerator, Generator, Iterable
@@ -111,14 +111,14 @@ class RumbleCrawler(Crawler):
     @override
     @classmethod
     def transform_url(cls, url: AbsoluteHttpURL) -> AbsoluteHttpURL:
-        return remove_query_params(super().transform_url(url), keep=("page",))
+        return filter_query(super().transform_url(url), keep=("page",))
 
     @override
     @classmethod
     def parse_url(
         cls, url: yarl.URL | str, /, relative_to: AbsoluteHttpURL | None = None, *, trim: bool | None = None
     ) -> AbsoluteHttpURL:
-        return remove_query_params(super().parse_url(url, relative_to, trim=trim), keep=("page",))
+        return filter_query(super().parse_url(url, relative_to, trim=trim), keep=("page",))
 
     @error_handling_wrapper
     async def channel(self, scrape_item: ScrapeItem) -> None:

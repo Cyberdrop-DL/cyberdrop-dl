@@ -3,7 +3,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Concatenate, overload
 
 import yarl
-from typing_extensions import TypeIs, deprecated
+from typing_extensions import TypeIs
 
 from cyberdrop_dl.exceptions import ScrapeError
 from cyberdrop_dl.utils import Deduper, b64, is_blob_or_svg
@@ -110,11 +110,6 @@ def matches_any_host(url: yarl.URL, hosts: StringContainerButNotString) -> bool:
 
 def _is_absolute_http_url(url: yarl.URL) -> TypeIs[AbsoluteHttpURL]:
     return url.absolute and url.scheme in {"http", "https"}
-
-
-@deprecated("use filter_query")
-def remove_query_params[T: yarl.URL](url: T, keep: tuple[str, ...]) -> T:
-    return filter_query(url, keep=keep)
 
 
 def is_ip_address(address: str) -> bool:
