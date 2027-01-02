@@ -185,13 +185,29 @@ def _drive_as_path(drive: str) -> Path:
     return Path(f"{drive}/" if is_mapped_drive else drive)
 
 
-SYSTEM_MOUNTS = tuple(map(Path, ("/sys", "/dev", "/proc", "/boot", "/var")))
+SYSTEM_MOUNTS_TO_IGNORE = tuple(
+    map(
+        Path,
+        (
+            "/sys",
+            "/dev",
+            "/proc",
+            "/boot",
+            "/var",
+            "/run/credentials",
+        ),
+    )
+)
+SYSTEM_PATHS_TO_IGNORE = (Path("/tmp"),)  # noqa: S108
 
 
 def _get_mounts(*, physical_devices_only: bool) -> Iterable[tuple[Path, sdiskpart]]:
     for diskpart in psutil.disk_partitions(all=not physical_devices_only):
         mount = Path(os.path.normpath(diskpart.mountpoint))
-        if not psutil.WINDOWS and any(mount.is_relative_to(m) for m in SYSTEM_MOUNTS):
+        if not psutil.WINDOWS and (
+            any(mount == m for m in SYSTEM_PATHS_TO_IGNORE)
+            or any(mount.is_relative_to(m) for m in SYSTEM_MOUNTS_TO_IGNORE)
+        ):
             continue
         yield mount, diskpart
 
