@@ -10,7 +10,7 @@ from cyclopts.core import App
 from cyclopts.exceptions import CommandCollisionError
 from cyclopts.help import DefaultFormatter
 
-from cyberdrop_dl import __app_name__, __version__, env
+from cyberdrop_dl import __app_name__, __version__, aio, env
 from cyberdrop_dl.commands import CLIarguments
 from cyberdrop_dl.commands.cache import app as cache_app
 from cyberdrop_dl.commands.cleanup import app as cleanup_app
@@ -29,7 +29,7 @@ def make_app() -> App:
     return App(
         name=__app_name__,
         version=__version__,
-        backend="asyncio",
+        backend=aio.run,
         default_parameter=DEFAULT_PARAMETER,
         help_prologue=f"{__app_name__} [blue]v{__version__}[/blue]\nBulk [cyan]asynchronous[/cyan] downloader for multiple file hosts",
         help_format="rich",

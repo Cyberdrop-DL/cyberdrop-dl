@@ -1,6 +1,6 @@
 [project]
 name = "cyberdrop-dl"
-version = "10.19.0dev4"
+version = "10.19.0dev5"
 authors = [{name = "Jacob B", email = "admin@script-ware.net"}]
 classifiers = [
     "Development Status :: 5 - Production/Stable",
@@ -26,23 +26,23 @@ dependencies = [
     "brotli >=1.2.1; implementation_name=='cpython' and sys_platform!='ios'",
     "certifi >=2026.11.20",
     "cffi == 2.1.1",
-    "curl-cffi >=0.17.1,<0.18.0; implementation_name == 'cpython' ",
-    "cyclopts>=5.9.0,<6.0.0",
+    "curl-cffi >=0.18.0,<0.19.0; implementation_name == 'cpython' ",
+    "cyclopts>=5.11.0,<6.0.0",
     "idna>=3.22",
-    "imagesize >= 2.0.1",
+    "imagesize >= 2.0.3",
     "m3u8 >=6.0.0",
     "markdown>=3.11.1",
     "multidict>=7.3.0",
     "propcache>=0.5.4",
     "psutil >=7.2.1; sys_platform != 'android'",
     "pycparser >= 3.12.0",
-    "pycryptodome >=4.8.0",
+    "pycryptodome >=4.8.1",
     "pydantic >= 2.14.1,<2.16.0",
     "pyyaml >=6.0.5",
     "questionary>=2.1.1",
     "rich >=15.0.0",
     "rich-rst==2.2.0",
-    "send2trash >=2.2.0",
+    "send2trash >=2.3.0",
     "soupsieve >=4.1.6",
     "typing-extensions>=4.16.0",
     "wassima>=2.1.5",
