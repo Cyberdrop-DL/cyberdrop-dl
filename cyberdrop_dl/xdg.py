@@ -3,32 +3,37 @@
 from __future__ import annotations
 
 import os
-import posixpath
 from pathlib import Path
 
 from cyberdrop_dl import system
 
 
-def _expand(name: str, default: str) -> Path:
-    return Path(os.environ.get(name, default)).expanduser().resolve()
+def _expand(path: str) -> Path:
+    return Path(path).expanduser()
 
 
-def _dirs(name: str, *defaults: str) -> tuple[Path, ...]:
-    try:
-        paths = os.environ[name].split(os.pathsep)
-    except KeyError:
-        paths = defaults
+def _get_env(name: str, default: str) -> Path:
+    if env_val := os.environ.get(name):
+        path = _expand(env_val)
+        if path.is_absolute():
+            return path.resolve()
 
-    return tuple(Path(path) for path in paths if posixpath.isabs(path))
+    return _expand(default).resolve()
 
 
-CACHE_HOME: Path = _expand("XDG_CACHE_HOME", "~/.cache")
-CONFIG_HOME: Path = _expand("XDG_CONFIG_HOME", "~/.config")
-DATA_HOME: Path = _expand("XDG_DATA_HOME", "~/.local/share")
-STATE_HOME: Path = _expand("XDG_STATE_HOME", "~/.local/state")
+def _get_env_dirs(name: str, *defaults: str) -> tuple[Path, ...]:
+    env_value = os.environ.get(name)
+    paths = env_value.split(os.pathsep) if env_value else defaults
+    return tuple(path.resolve() for path in map(_expand, paths) if path.is_absolute())
 
-CONFIG_DIRS: tuple[Path, ...] = _dirs("XDG_CONFIG_DIRS", "/etc/xdg")
-DATA_DIRS: tuple[Path, ...] = _dirs("XDG_DATA_DIRS", "/usr/local/share/", "/usr/share/")
+
+CACHE_HOME: Path = _get_env("XDG_CACHE_HOME", "~/.cache")
+CONFIG_HOME: Path = _get_env("XDG_CONFIG_HOME", "~/.config")
+DATA_HOME: Path = _get_env("XDG_DATA_HOME", "~/.local/share")
+STATE_HOME: Path = _get_env("XDG_STATE_HOME", "~/.local/state")
+
+CONFIG_DIRS: tuple[Path, ...] = _get_env_dirs("XDG_CONFIG_DIRS", "/etc/xdg")
+DATA_DIRS: tuple[Path, ...] = _get_env_dirs("XDG_DATA_DIRS", "/usr/local/share/", "/usr/share/")
 
 
 def set_default(app: str, mimetype: str) -> bool:
@@ -58,3 +63,8 @@ def set_default_if_none(mimetype: str, *, fallback_mimetype: str = "text/plain")
         return False
 
     return set_default(fallback_app, mimetype)
+
+
+if __name__ == "__main__":
+    xdg_vars = {name: value for name, value in globals().items() if not name.startswith("_") and name == name.upper()}
+    print(*xdg_vars.items(), sep="\n")  # noqa: T201
