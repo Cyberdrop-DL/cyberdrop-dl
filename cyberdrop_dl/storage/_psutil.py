@@ -120,7 +120,7 @@ def _partitions() -> tuple[DiskPartition, ...]:
     if not _PARTITIONS:
         _PARTITIONS.extend(sorted(_get_disk_partitions(), key=lambda s: str(s.mountpoint).casefold()))
         if env.DEBUG_MODE:
-            logger.debug("%s", {"SYSTEM PARTITIONS": (p.__json__() for p in _PARTITIONS)})
+            logger.debug("%s", {"SYSTEM PARTITIONS": tuple(p.__json__() for p in _PARTITIONS)})
     return tuple(_PARTITIONS)
 
 
