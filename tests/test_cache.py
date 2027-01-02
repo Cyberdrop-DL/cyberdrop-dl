@@ -10,12 +10,17 @@ from cyberdrop_dl import __version__
 from cyberdrop_dl.appdata import AppData
 from cyberdrop_dl.cache import (
     _IN_MEMORY_CACHE,
+    AsyncLRUCache,
+    AsyncLRUMethodWrapper,
+    HashKey,
     TTLCacheAdapter,
+    _async_lru_cache_no_args,
     _DiskCachedMethod,
     _normalize_key,
+    async_lru_cache,
     cache_context,
-    cached_fn,
     disk_cached_method,
+    make_key,
 )
 from cyberdrop_dl.manager import Manager
 from cyberdrop_dl.utils import json
@@ -52,7 +57,7 @@ def test_ttl_cache_creation() -> None:
 def test_ttl_cache_add() -> None:
     cache = {}
     ttl_cache = TTLCacheAdapter(cache, ("a", "b"))
-    assert ttl_cache._lookup_path("account") == "a.b.account"
+    assert ttl_cache._lookup_path("account") == ("a", "b", "account")
     ttl_cache.save("account", 123, ttl=60)
     assert cache == {
         "a": {
@@ -110,7 +115,7 @@ def test_invalid_cache(logs: pytest.LogCaptureFixture) -> None:
             "created_at": pytest.approx(time.time()),
         },
     }
-    assert logs.messages == ["Invalid cache entry a.b, ignoring"]
+    assert logs.messages == ["Invalid cache entry ('a', 'b'), ignoring"]
 
 
 def local_cache() -> dict[str, Any]:
@@ -126,15 +131,15 @@ async def test_cache_fn() -> None:
         call += 1
         return call
 
-    fn = cached_fn(update)
+    fn = _async_lru_cache_no_args(update)
     assert await fn() == 1
     assert await fn() == 1
 
-    fn = cached_fn(update, ttl=0.2)
+    fn = _async_lru_cache_no_args(update, ttl=0.2)
     assert await fn() == 1
     assert await fn() == 1
 
-    fn2 = cached_fn(update, key="update2", ttl=0.2)
+    fn2 = _async_lru_cache_no_args(update, key="update2", ttl=0.2)
     assert await fn2() == 2
     assert await fn2() == 2
     await asyncio.sleep(0.2 + 0.1)
@@ -166,14 +171,14 @@ class Spy[T]:
         return self.value
 
 
-async def test_cached_fn_concurrent_calls_execute_only_once() -> None:
+async def test__async_lru_cache_w_key_concurrent_calls_execute_only_once() -> None:
     spy = Spy("test 2")
 
     async def factory() -> object:
         await asyncio.sleep(0.02)
         return await spy()
 
-    factory = cached_fn(factory, ttl=60)
+    factory = _async_lru_cache_no_args(factory, ttl=60)
     results = await asyncio.gather(*(factory() for _ in range(10)))
     assert len(set(results)) == 1
     assert spy.calls == 1
@@ -183,7 +188,7 @@ async def test_cache_returns_same_value_while_not_expired() -> None:
     ttl = 0.5
     spy = Spy("test 1")
 
-    factory = cached_fn(spy.__call__, ttl=ttl)
+    factory = _async_lru_cache_no_args(spy.__call__, ttl=ttl)
     first = await factory()
     second = await factory()
 
@@ -249,7 +254,7 @@ def test_longer_ttl_keeps_an_entry_saved_with_a_shorter_one() -> None:
     assert ttl_cache.get("account") is None
 
 
-async def test_cached_fn_uses_its_own_ttl_over_the_stored_one() -> None:
+async def test__async_lru_cache_w_key_uses_its_own_ttl_over_the_stored_one() -> None:
     cache: dict[str, Any] = {}
     adapter: TTLCacheAdapter[Any] = TTLCacheAdapter(cache)
     spy = Spy("new")
@@ -258,7 +263,7 @@ async def test_cached_fn_uses_its_own_ttl_over_the_stored_one() -> None:
     adapter.save("token", "stale", ttl=3600)
     cache["token"]["created_at"] = time.time() - 600
 
-    fn = cached_fn(spy, adapter, key="token", ttl=60)
+    fn = _async_lru_cache_no_args(spy, adapter, key="token", ttl=60)
     assert await fn() == "new"
     assert spy.calls == 1
     assert cache["token"]["ttl"] == 60
@@ -315,3 +320,355 @@ def test_ttl_child() -> None:
             }
         }
     }
+
+
+class TestHashKey:
+    def test_hash_key_equality(self) -> None:
+        a = HashKey((1, "hello"))
+        b = HashKey((1, "hello"))
+
+        assert a == b
+        assert hash(a) == hash(b)
+
+    def test_hash_key_inequality(self) -> None:
+        assert HashKey((1,)) != HashKey((2,))
+        assert HashKey((1,)) != HashKey((1, 2))
+
+    def test_hash_key_only_equals_hash_key(self) -> None:
+        key = HashKey((1,))
+
+        assert key != (1,)
+        assert key != object()
+
+
+class TestMakeKey:
+    def test_make_key_without_kwargs(self) -> None:
+        assert make_key((1, 2)) == make_key((1, 2), {})
+        assert make_key((1, 2)) != make_key((1,))
+
+    def test_make_key_sorts_kwargs(self) -> None:
+        a = make_key((), {"a": 1, "b": 2})
+        b = make_key((), {"b": 2, "a": 1})
+
+        assert a == b
+        assert hash(a) == hash(b)
+
+    def test_make_key_distinguishes_args_from_kwargs(self) -> None:
+        assert make_key((1,)) != make_key((), {"a": 1})
+
+    def test_make_key_distinguishes_kwargs_values(self) -> None:
+        assert make_key((), {"a": 1}) != make_key((), {"a": 2})
+
+    def test_make_key_ignores_argument_types_when_equal(self) -> None:
+        assert make_key((1,)) == make_key((True,))
+
+
+async def test_cache_miss_calls_function() -> None:
+    calls = 0
+
+    async def fn(value: int) -> int:
+        nonlocal calls
+        calls += 1
+        return value * 2
+
+    cached = AsyncLRUCache(fn)
+
+    assert await cached(5) == 10
+    assert calls == 1
+
+
+async def test_cache_hit_does_not_call_function_again() -> None:
+    calls = 0
+
+    async def fn(value: int) -> int:
+        nonlocal calls
+        calls += 1
+        return value * 2
+
+    cached = AsyncLRUCache(fn)
+
+    assert await cached(5) == 10
+    assert await cached(5) == 10
+    assert calls == 1
+
+
+async def test_different_arguments_have_different_entries() -> None:
+    calls = 0
+
+    async def fn(value: int) -> int:
+        nonlocal calls
+        calls += 1
+        return value * 2
+
+    cached = AsyncLRUCache(fn)
+
+    assert await cached(1) == 2
+    assert await cached(2) == 4
+    assert calls == 2
+
+
+async def test_kwargs_order_does_not_affect_cache_key() -> None:
+    calls = 0
+
+    async def fn(**kwargs: int) -> int:
+        nonlocal calls
+        calls += 1
+        return sum(kwargs.values())
+
+    cached = AsyncLRUCache(fn)
+
+    assert await cached(a=1, b=2) == 3
+    assert await cached(b=2, a=1) == 3
+    assert calls == 1
+
+
+async def test_concurrent_calls_are_deduplicated() -> None:
+    calls = 0
+
+    async def fn(value: int) -> int:
+        nonlocal calls
+        calls += 1
+        await asyncio.sleep(0.05)
+        return value * 2
+
+    cached = AsyncLRUCache(fn)
+    count = 20
+    results = await asyncio.gather(*(cached(5) for _ in range(count)))
+
+    assert results == [10] * count
+    assert calls == 1
+
+
+async def test_different_keys_can_run_concurrently() -> None:
+    started: set[int] = set()
+    release = asyncio.Event()
+
+    async def fn(value: int) -> int:
+        started.add(value)
+        await release.wait()
+        return value
+
+    cached = AsyncLRUCache(fn)
+
+    tasks = [
+        asyncio.create_task(cached(1)),
+        asyncio.create_task(cached(2)),
+    ]
+
+    try:
+        for _ in range(100):
+            if len(started) == 2:
+                break
+            await asyncio.sleep(0.001)
+
+        assert started == {1, 2}
+    finally:
+        release.set()
+
+    assert await asyncio.gather(*tasks) == [1, 2]
+
+
+async def test_failed_call_is_not_cached() -> None:
+    calls = 0
+
+    async def fn(value: int) -> int:
+        nonlocal calls
+        calls += 1
+
+        if calls == 1:
+            raise ValueError("boom")
+
+        return value
+
+    cached = AsyncLRUCache(fn)
+
+    with pytest.raises(ValueError, match="boom"):
+        await cached(5)
+
+    assert await cached(5) == 5
+    assert calls == 2
+
+
+async def test_cache_clear() -> None:
+    calls = 0
+
+    async def fn(value: int) -> int:
+        nonlocal calls
+        calls += 1
+        return value
+
+    cached = AsyncLRUCache(fn)
+
+    await cached(1)
+    cached.cache_clear()
+    await cached(1)
+    assert calls == 2
+
+
+async def test_cache_clear_alias() -> None:
+    calls = 0
+
+    async def fn(value: int) -> int:
+        nonlocal calls
+        calls += 1
+        return value
+
+    cached = AsyncLRUCache(fn)
+
+    await cached(1)
+    cached.clear()
+    await cached(1)
+
+    assert calls == 2
+
+
+async def test_get_and_save() -> None:
+    async def fn(value: int) -> int:
+        return value * 2
+
+    cached = AsyncLRUCache(fn)
+    assert cached.get(5) is None
+    cached.save(100, 5)
+    assert cached.get(5) == 100
+    assert await cached(5) == 100
+
+
+async def test_cached_none() -> None:
+    calls = 0
+
+    async def fn() -> None:
+        nonlocal calls
+        calls += 1
+
+    cached = AsyncLRUCache(fn)
+    assert await cached() is None
+    assert await cached() is None
+    assert calls == 1
+
+
+async def test_cache_expires_after_ttl() -> None:
+    calls = 0
+
+    async def fn(value: int) -> int:
+        nonlocal calls
+        calls += 1
+        return value
+
+    ttl = 0.05
+    cached = AsyncLRUCache(fn, ttl)
+
+    assert await cached(1) == 1
+    assert await cached(1) == 1
+    assert calls == 1
+
+    await asyncio.sleep(ttl * 2)
+
+    assert await cached(1) == 1
+    assert calls == 2
+
+
+async def test_get_respects_ttl() -> None:
+    async def fn(value: int) -> int:
+        return value
+
+    ttl = 0.05
+    cached = AsyncLRUCache(fn, ttl)
+    cached.save(123, 1)
+    assert cached.get(1) == 123
+    await asyncio.sleep(ttl * 2)
+    assert cached.get(1) is None
+
+
+async def test_method_is_cached_per_instance() -> None:
+    class TestClass:
+        def __init__(self) -> None:
+            self.calls: int = 0
+
+        @async_lru_cache()
+        async def calculate(self, value: int) -> int:
+            self.calls += 1
+            return value * 2
+
+    a = TestClass()
+    b = TestClass()
+
+    assert await a.calculate(5) == 10
+    assert await a.calculate(5) == 10
+    assert a.calls == 1
+    assert await b.calculate(2) == 4
+    assert b.calls == 1
+
+
+async def test_different_instances_have_independent_caches() -> None:
+    class TestClass:
+        @async_lru_cache()
+        async def calculate(self, _: int) -> object:
+            return object()
+
+    a = TestClass()
+    b = TestClass()
+
+    result_a = await a.calculate(1)
+    result_b = await b.calculate(1)
+
+    assert result_a is not result_b
+
+
+async def test_different_methods_have_independent_caches() -> None:
+    class TestClass:
+        @async_lru_cache()
+        async def first(self) -> str:
+            return "first"
+
+        @async_lru_cache()
+        async def second(self) -> str:
+            return "second"
+
+    obj = TestClass()
+
+    assert await obj.first() == "first"
+    assert await obj.second() == "second"
+
+
+async def test_same_method_name_in_different_classes() -> None:
+    class First:
+        @async_lru_cache()
+        async def calculate(self) -> str:
+            return "first"
+
+    class Second:
+        @async_lru_cache()
+        async def calculate(self) -> str:
+            return "second"
+
+    assert await First().calculate() == "first"
+    assert await Second().calculate() == "second"
+
+
+async def test_descriptor_class_access() -> None:
+    class TestClass:
+        @async_lru_cache()
+        async def calculate(self, value: int) -> int:
+            return value
+
+    assert isinstance(TestClass.calculate, AsyncLRUMethodWrapper)
+
+    obj = TestClass()
+    assert isinstance(obj.calculate, AsyncLRUCache)
+
+
+async def test_method_ttl() -> None:
+    class TestClass:
+        def __init__(self) -> None:
+            self.calls: int = 0
+
+        @async_lru_cache()
+        async def calculate(self) -> int:
+            self.calls += 1
+            return self.calls
+
+    obj = TestClass()
+    assert obj.calculate.ttl is None
+    assert await obj.calculate() == 1
+    assert await obj.calculate() == 1
+    assert obj.calls == 1

@@ -615,7 +615,7 @@ class maybe_aclosing[T](contextlib.AbstractAsyncContextManager[Any, None]):  # n
 
     async def __aexit__(self, *_: object) -> None:
         if callable(aclose := getattr(self.thing, "aclose", None)):
-            await aclose()  # pyright: ignore[reportGeneralTypeIssues]
+            await cast("Awaitable[None]", aclose())
 
 
 class _HasAsyncClose(Protocol):

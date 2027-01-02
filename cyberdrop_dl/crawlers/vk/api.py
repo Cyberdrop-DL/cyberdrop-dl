@@ -63,7 +63,6 @@ class VKAPI(API):
     ENTRYPOINT: ClassVar[AbsoluteHttpURL] = AbsoluteHttpURL("https://web.api.vk.ru")
 
     def __post_init__(self) -> None:
-        self.owner_by_id = async_lru_cache(self._owner_by_id)
         self.legacy: VKLegacy = VKLegacy(self)
         self.catalog: VKCatalog = VKCatalog(self)
         self.audio: VKAudio = VKAudio(self)
@@ -117,7 +116,8 @@ class VKAPI(API):
         else:
             return await self.owner_by_id(owner_id)
 
-    async def _owner_by_id(self, owner_id: int) -> Owner:
+    @async_lru_cache()
+    async def owner_by_id(self, owner_id: int) -> Owner:
         errors: list[Exception] = []
         for method in (self.get_user, self.get_group):
             try:
@@ -130,9 +130,6 @@ class VKAPI(API):
     async def owner_by_screen_name(self, screen_name: str) -> Owner:
         screen_name = screen_name.removeprefix("@")
         assert screen_name
-        for found in self.owner_by_id.cache.values():
-            if found.screen_name == screen_name:
-                return found
 
         if not (owner := await self.method("utils.resolveScreenName", {"screen_name": screen_name})):
             raise ScrapeError(404, f"No user found with {screen_name = }")

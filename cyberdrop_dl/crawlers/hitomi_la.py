@@ -11,7 +11,7 @@ from struct import unpack as struct_unpack
 from typing import TYPE_CHECKING, Any, ClassVar
 
 from cyberdrop_dl import aio
-from cyberdrop_dl.cache import cached_fn
+from cyberdrop_dl.cache import async_lru_cache
 from cyberdrop_dl.crawlers.crawler import API, Crawler, SupportedPaths, auto_task_id
 from cyberdrop_dl.exceptions import ScrapeError
 from cyberdrop_dl.filepath import get_filename_and_ext
@@ -216,16 +216,9 @@ class Gallery(DictDataclass):
     videofilename: str | None = None
 
 
-@HTTPConfig(
-    headers={
-        "Referer": "https://hitomi.la",
-        "Origin": "https://hitomi.la",
-    }
-)
+@HTTPConfig(headers={"Referer": "https://hitomi.la", "Origin": "https://hitomi.la"})
 class HitomiAPI(API):
-    def __post_init__(self) -> None:
-        self.servers = cached_fn(self.servers, ttl=40 * 60)
-
+    @async_lru_cache(ttl=40 * 60)
     async def servers(self) -> Servers:
         # https://ltn.gold-usergeneratedcontent.net/gg.js
         gg_url = _LTN_SERVER / "gg.js"

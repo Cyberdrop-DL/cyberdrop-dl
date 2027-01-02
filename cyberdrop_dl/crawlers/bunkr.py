@@ -5,7 +5,7 @@ import dataclasses
 import json
 import re
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, ClassVar, Unpack, final, override
+from typing import TYPE_CHECKING, Any, ClassVar, Unpack, final, override, reveal_type
 
 from aiohttp import ClientConnectorError
 
@@ -233,7 +233,7 @@ class BunkrAPI(API):
         self._parse_files: Callable[[str], Iterable[File]] = _make_album_parser()
         self._redirect_lock: asyncio.Lock = asyncio.Lock()
         self._startup_lock: asyncio.Lock = asyncio.Lock()
-        self.album_name = async_lru_cache(self._album_name)
+        reveal_type(self.album_name)
 
     async def sign(self, src: AbsoluteHttpURL) -> AbsoluteHttpURL:
         api_url = self.sign_endpoint.with_query(path=src.path)
@@ -301,7 +301,8 @@ class BunkrAPI(API):
             cdnEndpoint=f"/{name}",
         )
 
-    async def _album_name(self, album_id: str) -> str:
+    @async_lru_cache()
+    async def album_name(self, album_id: str) -> str:
         origin = self.origin
         if BunkrCrawler.is_subdomain(origin):
             origin = self.PRIMARY_URL
@@ -314,7 +315,8 @@ class BunkrAPI(API):
         soup = await css.asoup(html)
         files = await css.aselect_text(soup, Selector.ALBUM_FILES)
         album_id = name_from_url(url)
-        self.album_name.cache[album_id] = album_name = open_graph.title(soup)
+        album_name = open_graph.title(soup)
+        self.album_name.save(album_id, album_name)
         return Album(
             id=album_id,
             name=album_name,

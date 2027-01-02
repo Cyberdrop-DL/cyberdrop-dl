@@ -351,9 +351,6 @@ class PatreonV1API(API):
     # https://docs.patreon.com/#apiv2-resource-endpoints
     ENTRYPOINT: ClassVar[AbsoluteHttpURL] = AbsoluteHttpURL("https://www.patreon.com/api")
 
-    def __post_init__(self) -> None:
-        self.campaign_id = async_lru_cache(self._campaign_id)
-
     async def post(self, post_id: str) -> dict[str, Any]:
         url = (self.ENTRYPOINT / "posts" / post_id).with_query(_API_PARAMS)
         return await self.request_json(url)
@@ -373,7 +370,8 @@ class PatreonV1API(API):
 
         return Media(media_id, attrs.get("file_name"), self.parse_url(url, self.origin), attrs)
 
-    async def _campaign_id(self, url: AbsoluteHttpURL) -> str:
+    @async_lru_cache()
+    async def campaign_id(self, url: AbsoluteHttpURL) -> str:
         async with self.request(url, impersonate=True) as resp:
             html = await resp.text()
             soup = await resp.soup()
