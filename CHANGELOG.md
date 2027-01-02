@@ -55,6 +55,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Extract video from astro component (pimpbunny)
 - `403 - Forbidden` error on all downloads (Bunkr)
 - Handle albums with nullable profile URLs (thirstpics)
+- Video sources extraction (tokyomotion)
 
 ## [10.18.0] - 2026-12-07
 

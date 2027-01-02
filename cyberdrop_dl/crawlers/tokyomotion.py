@@ -202,8 +202,11 @@ def _extr_video(html: str, video_id: str) -> Video:
         raise ScrapeError(401, "Private - Requires being friends with the owner")
 
     soup = css.soup(html)
-    hd = css.select_or_none(soup, "source[title='HD']", "src")
-    sd = css.select(soup, "source[title='SD']", "src")
+    # This is a template and soupsive won't recurse into it unless we make it the current root tag
+    # https://facelessuser.github.io/soupsieve/faq/#how-does-template-handling-work
+    sources = css.select(soup, "#playback-sources")
+    hd = css.select_or_none(sources, "source[title='HD']", "src")
+    sd = css.select(sources, "source[title='SD']", "src")
     thumb = TokyoMotionCrawler.parse_url(open_graph.image(soup))
 
     return Video(
