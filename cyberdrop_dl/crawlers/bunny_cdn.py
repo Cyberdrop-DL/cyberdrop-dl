@@ -9,7 +9,7 @@ from cyberdrop_dl.downloader.bunny_cdn import BunnyCDNDownloader
 from cyberdrop_dl.exceptions import DownloadError
 from cyberdrop_dl.mediaprops import ISO639Subtitle
 from cyberdrop_dl.url_objects import AbsoluteHttpURL
-from cyberdrop_dl.utils import css, extr_text
+from cyberdrop_dl.utils import css, extr_text, is_uuid
 from cyberdrop_dl.utils.dataclass import struct
 from cyberdrop_dl.utils.errors import error_handling_wrapper
 from cyberdrop_dl.utils.urls import remove_query_params
@@ -56,7 +56,7 @@ class BunnyCDNCrawler(Crawler):
         match scrape_item.url.parts[1:]:
             case ["embed", _, video_uuid]:
                 await self.video(scrape_item, video_uuid)
-            case [video_uuid, "playlist.m3u8"]:
+            case [video_uuid, *_, slug] if is_uuid(video_uuid) and slug.endswith(".m3u8"):
                 await self.generic_m3u8(scrape_item, name=video_uuid, keep_query=True)
             case _:
                 raise ValueError

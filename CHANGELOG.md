@@ -56,6 +56,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `403 - Forbidden` error on all downloads (Bunkr)
 - Handle albums with nullable profile URLs (thirstpics)
 - Video sources extraction (tokyomotion)
+- Some m3u8 URL formats being reported as `Unsupported` (BunnyCDN)
 
 ## [10.18.0] - 2026-12-07
 

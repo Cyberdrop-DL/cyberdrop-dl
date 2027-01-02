@@ -297,3 +297,15 @@ def decode_custom_base(text: str, alphabet: str) -> int:
     for char in text:
         out = out * base + alphabet_map[char]
     return out
+
+
+def is_uuid(string: str) -> bool:
+    import re
+
+    return bool(
+        re.fullmatch(
+            r"[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-"
+            r"[0-9a-fA-F]{4}-[0-9a-fA-F]{12}",
+            string,
+        )
+    )
