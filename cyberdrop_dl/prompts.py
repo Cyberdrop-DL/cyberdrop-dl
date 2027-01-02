@@ -1,13 +1,14 @@
 from __future__ import annotations
 
 import os
-import sys
 from pathlib import Path
 from typing import TYPE_CHECKING
 
 import questionary
 from rich.console import Console
 from rich.text import Text
+
+from cyberdrop_dl import env
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Iterable
@@ -59,7 +60,7 @@ console = _ConsoleWrapper()
 
 
 def enter_to_continue() -> None:
-    if "pytest" in sys.modules:
+    if env.IS_PYTEST:
         return
     console.rule()
     console.input("Press <ENTER> to continue")

@@ -3,7 +3,6 @@ from __future__ import annotations
 import contextlib
 import dataclasses
 import shutil
-import sys
 from abc import ABC, abstractmethod
 from typing import TYPE_CHECKING, Any, Protocol, Self
 
@@ -153,7 +152,7 @@ class LiveUI(ABC):
             return
 
         with disable_console_logging():
-            if "pytest" in sys.modules and not force:
+            if env.IS_PYTEST and not force:
                 yield
                 return
 

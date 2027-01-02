@@ -5,7 +5,6 @@ import contextlib
 import dataclasses
 import logging
 import signal
-import sys
 import time
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Literal, Self, override
@@ -167,7 +166,7 @@ class ScrapeMapper:
         if "peertube" not in self.crawlers:
             return
 
-        if "pytest" in sys.modules:
+        if env.IS_PYTEST:
             return
 
         from cyberdrop_dl.crawlers._peertube import PeerTubeCrawler

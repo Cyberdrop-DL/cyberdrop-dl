@@ -3,7 +3,6 @@ from __future__ import annotations
 import dataclasses
 import logging
 import os
-import sys
 from pathlib import Path
 from typing import TYPE_CHECKING, final
 
@@ -88,7 +87,7 @@ class AppDirs:
 
 
 def _default_app_dir() -> AppDirs:
-    if "pytest" in sys.modules:
+    if env.IS_PYTEST:
         import atexit
         import tempfile
 

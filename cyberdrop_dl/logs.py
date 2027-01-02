@@ -3,7 +3,6 @@ from __future__ import annotations
 import contextlib
 import logging
 import queue
-import sys
 from collections.abc import MutableMapping
 from contextvars import ContextVar
 from enum import StrEnum
@@ -361,7 +360,7 @@ def setup_console_logging() -> Generator[None]:
             q_handler.addFilter(lambda _: _LOG_TO_CONSOLE.get())
             yield
     finally:
-        if "pytest" not in sys.modules:
+        if not env.IS_PYTEST:
             # Re add it as a normal handler to make sure uncatched exceptions show up
             logging.getLogger().addHandler(handler)
 
@@ -378,7 +377,7 @@ def setup_file_logging(
     import mega
 
     LOG_HTTP_TRAFFIC.set(log_http_traffic)
-    if "pytest" not in sys.modules:
+    if not env.IS_PYTEST:
         logging.captureWarnings(capture=True)
 
     with (
